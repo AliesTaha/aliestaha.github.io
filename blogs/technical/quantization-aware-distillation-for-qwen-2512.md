@@ -7,5 +7,5 @@ category: technical
 permalink: /writing/quantization-aware-distillation-for-qwen-2512/
 external_url: "https://x.com/AliesTaha/status/2030074784894308770"
 external_source: "X"
-views: "200K views"
+views: "240K views"
 ---

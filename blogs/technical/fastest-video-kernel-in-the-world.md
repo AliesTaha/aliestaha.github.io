@@ -7,5 +7,5 @@ category: technical
 permalink: /writing/fastest-video-kernel-in-the-world/
 external_url: "https://x.com/waterloo_intern/status/2070643039668974060?s=20"
 external_source: "X"
-views: "1.8M views"
+views: "3.2M views"
 ---
