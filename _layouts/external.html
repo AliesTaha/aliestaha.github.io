@@ -11,4 +11,11 @@ layout: default
   <a class="external-link" href="{{ page.external_url }}">
     Read on {{ page.external_source | default: "the original site" }} ↗
   </a>
+  {% if page.technical_report_url %}
+    <div>
+      <a class="external-link" href="{{ page.technical_report_url }}" rel="external">
+        Read the technical report ↗
+      </a>
+    </div>
+  {% endif %}
 </main>
