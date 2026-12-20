@@ -42,7 +42,7 @@
   margin: 0;
 }
 
-.log-summary strong, .gap-link strong {
+.log-summary strong, .log-average strong {
   color: var(--accent);
   font: 21px/1.2 Georgia, serif;
   letter-spacing: -.025em;
@@ -219,39 +219,15 @@
 }
 
 .log-reading span:first-child { color: var(--accent); }
-.log-gaps {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(218px, 1fr));
-  align-items: baseline;
-  gap: 3px 32px;
-  padding: 14px 0;
+.log-average {
+  margin: 0;
+  padding: 12px 0;
   border-block: 1px solid var(--line);
 }
 
-.gap-title { grid-column: 1 / -1; margin-bottom: 4px; }
-.gap-link small { display: block; color: var(--muted); font-size: 11px; }
-
-.gap-link {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 7px;
-  padding: 5px 0;
-  text-align: left;
-  color: inherit;
-  border: none;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.gap-link strong {
-  color: var(--health-accent);
-  font-size: 18px;
-  white-space: nowrap;
-}
-
-.gap-link:hover, .strength-best:hover { text-decoration: underline; text-underline-offset: 4px; }
+.log-average strong { color: var(--health-accent); }
+.log-average span { color: var(--muted); }
+.strength-best:hover { text-decoration: underline; text-underline-offset: 4px; }
 .volume-disclosure summary, .body-method summary {
   color: var(--accent);
   cursor: pointer;

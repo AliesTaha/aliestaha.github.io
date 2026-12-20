@@ -169,7 +169,7 @@
       if (to - from < minimumBreak) continue;
       const gap = {
         start: days[from].date, end: days[to - 1].date,
-        from, count: to - from, isolated
+        from, count: to - from
       };
       gaps.push(gap);
       for (let j = from; j < to; j++) days[j].gap = gap;
@@ -196,7 +196,6 @@
   const scroller = $("[data-history-scroll]");
   const calendar = $("[data-calendar]");
   const bars = $("[data-weeks]");
-  const gapList = $("[data-gaps]");
   let weeks = [];
   let cells = [];
   let selectedDay = null;
@@ -289,6 +288,23 @@
     showPost(postDays[next], true);
   }));
 
+  function renderWeeklyAverage() {
+    const year = rows.at(-1).date.slice(0, 4);
+    const known = rows.filter(row => row.date.startsWith(year) && row.sessions !== null);
+    const average = $("[data-log-average]");
+    average.hidden = !known.length;
+    if (!known.length) return;
+
+    // Count each gym date once. Days off and partial weeks belong in the denominator.
+    const visits = known.filter(row => row.sessions > 0).length;
+    const rate = (7 * visits / known.length).toFixed(1);
+    average.replaceChildren(
+      part("strong", "", rate), rate === "1.0" ? " gym day per week" : " gym days per week",
+      part("span", "", " · " + year + " average")
+    );
+    average.title = visits + " of " + known.length + " days · " + dateSpan(known[0].date, known.at(-1).date);
+  }
+
   function renderLog() {
     if (body.hidden || logRenderedFor === rows) return;
     // Load the entire strip before the first swipe, including offscreen stations.
@@ -302,6 +318,7 @@
       part("strong", "", number(trained)), trained === 1 ? " day" : " days",
       unknown ? " · " + number(unknown) + " days unavailable" : ""
     );
+    renderWeeklyAverage();
     // Extend just the display for posts that predate Hevy. Outlined dates
     // never enter gap detection, training totals, strength or Vitals.
     const extra = firstPost && firstPost < rows[0].date
@@ -387,9 +404,6 @@
     publicationPanel.hidden = !postDays.length;
     if (postDays.length) showPost(postDays.includes(currentPostDay) ? currentPostDay : postDays.at(-1));
     bars.replaceChildren(ticks, histogram);
-    gapList.replaceChildren();
-    gapList.hidden = !gaps.length;
-    if (gaps.length) gapList.append(part("span", "gap-title", "Gaps in the log"));
     gaps.forEach(gap => {
       // Shade only the affected fraction of each week, underneath its session count.
       const start = extra + gap.from;
@@ -397,17 +411,6 @@
       band.style.left = 100 * (offset + start) / (7 * total) + "%";
       band.style.width = 100 * gap.count / (7 * total) + "%";
       histogram.append(band);
-
-      const button = part("button", "gap-link");
-      button.type = "button";
-      const dates = part("span", "", dateSpan(gap.start, gap.end));
-      if (gap.isolated) dates.append(part("small", "", "1 day logged"));
-      button.append(dates, part("strong", "", gap.count + " days"));
-      button.addEventListener("click", () => {
-        inspectLog(start);
-        revealWeek(weekForDay(start + Math.floor(gap.count / 2)), true);
-      });
-      gapList.append(button);
     });
     if (atEnd) scroller.scrollLeft = scroller.scrollWidth;
     logRenderedFor = rows;
