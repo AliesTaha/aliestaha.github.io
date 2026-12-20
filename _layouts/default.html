@@ -37,7 +37,7 @@
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-normal.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-italic.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ site.asset_version }}">
-    {% if page.category == 'personal' and page.layout == 'post' %}
+    {% if page.health_dashboard or page.category == 'personal' and page.layout == 'post' %}
       <link rel="stylesheet" href="{{ '/assets/css/journal.css' | relative_url }}?v={{ site.asset_version }}">
     {% endif %}
     {% if page.health_dashboard %}

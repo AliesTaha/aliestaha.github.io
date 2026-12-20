@@ -63,6 +63,23 @@ permalink: /
         {% if category == 'personal' %}{% assign section = 'soul' %}{% endif %}
         <div class="writing-page" id="{{ section }}-posts" data-page="{{ section }}"{% unless forloop.first %} hidden{% endunless %}>
           <p class="filter-status">{{ entries | size }} posts</p>
+          {% if category == 'personal' %}
+            <div class="soul-reader" hidden>
+              <a href="#soul" class="soul-back"><span aria-hidden="true">←</span> All posts</a>
+              {% for post in entries %}
+                {% unless post.external_url %}
+                  {% assign slug = post.url | split: '/' | last %}
+                  <article class="post-journal" data-entry="{{ slug | escape }}" aria-labelledby="title-{{ slug | escape }}" hidden>
+                    <header class="post-header">
+                      <time class="post-byline" datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%B %-d, %Y" }}</time>
+                      <h2 id="title-{{ slug | escape }}" tabindex="-1">{{ post.title | escape }}</h2>
+                    </header>
+                    <div class="post-body">{{ post.content | markdownify }}</div>
+                  </article>
+                {% endunless %}
+              {% endfor %}
+            </div>
+          {% endif %}
           <div class="post-list">
             {% for post in entries %}
               <article
@@ -83,10 +100,15 @@ permalink: /
                     {% assign display_title = post.title | escape | replace: '-', '&#8209;' | replace: 'part ', 'part&nbsp;' %}
                     {% if post.external_url %}
                       <a href="{{ post.external_url }}" rel="external">{{ display_title }}</a>
+                    {% elsif category == 'personal' %}
+                      <a href="{{ post.url | relative_url }}" data-soul-post="{{ post.url | split: '/' | last | escape }}">{{ display_title }}</a>
                     {% else %}
                       <a href="{{ post.url | relative_url }}">{{ display_title }}</a>
                     {% endif %}
                   </h3>
+                  {% if category == 'personal' and post.description %}
+                    <p class="soul-description">{{ post.description | escape }}</p>
+                  {% endif %}
                   {% if post.technical_report_url %}
                     <div class="post-meta">
                       <a href="{{ post.technical_report_url }}" rel="external">Technical report</a>

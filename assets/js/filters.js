@@ -8,6 +8,12 @@
 
   const tabs = Array.from(bodyPanel.querySelectorAll(".body-switch [role=tab]"));
   const currentView = () => tabs.find(tab => tab.getAttribute("aria-selected") === "true").getAttribute("aria-controls");
+  const soul = document.getElementById("soul-posts");
+  const reader = soul.querySelector(".soul-reader");
+  const entries = new Map(Array.from(reader.querySelectorAll("[data-entry]"), entry => [entry.dataset.entry, entry]));
+  const titles = Array.from(soul.querySelectorAll("a[data-soul-post]"));
+  const siteTitle = document.title;
+  let activeEntry = null;
 
   // The pages share a grid cell. Only the visible page can receive input.
   function show(element, active) {
@@ -50,7 +56,22 @@
     tabs[0].focus({ preventScroll: true });
   });
 
-  function applySection(section, view) {
+  function showEntry(entry) {
+    if (entry === activeEntry) return;
+    if (activeEntry) activeEntry.hidden = true;
+    activeEntry = entry;
+    reader.hidden = !entry;
+    soul.classList.toggle("reading", !!entry);
+    soul.querySelector(".filter-status").hidden = !!entry;
+    for (const title of titles) {
+      title.closest(".post-row").hidden = title.dataset.soulPost === entry?.dataset.entry;
+    }
+    if (entry) entry.hidden = false;
+    document.title = entry ? entry.querySelector("h2").textContent + " · " + siteTitle : siteTitle;
+  }
+
+  function applySection(section, view, entry = null) {
+    showEntry(entry);
     shell.dataset.section = section;
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === section)));
     pages.forEach(page => show(page, page.dataset.page === section));
@@ -65,8 +86,39 @@
     document.dispatchEvent(new CustomEvent("site:sectionchange", { detail: { section } }));
   }
 
+  function openEntry(entry) {
+    const previous = activeEntry;
+    history.pushState(null, "", entry ? "#soul/" + entry.dataset.entry : "#soul");
+    applySection("soul", currentView(), entry);
+    const focus = entry ? entry.querySelector("h2") : titles.find(title => title.dataset.soulPost === previous?.dataset.entry);
+    focus?.focus({ preventScroll: true });
+
+    // Keep the title below the sticky illustrated navigation on narrow screens.
+    const nav = document.querySelector(".writing-heading");
+    const inset = getComputedStyle(nav).position === "sticky" ? nav.offsetHeight : 0;
+    const top = soul.getBoundingClientRect().top;
+    if (top < inset) window.scrollBy({ top: top - inset - 8, behavior: "instant" });
+  }
+
+  // Calendar entries copy the original links. Leave modified clicks and
+  // standalone permalinks available for opening the writing in a new tab.
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[data-soul-post], .soul-back");
+    if (!link) return;
+    const entry = entries.get(link.dataset.soulPost);
+    if (!entry && !link.matches(".soul-back")) return;
+    event.preventDefault();
+    openEntry(entry || null);
+  });
+
+  document.addEventListener("keydown", event => {
+    if (activeEntry && event.key === "Escape") openEntry(null);
+  });
+
   buttons.forEach(button => button.addEventListener("click", () => {
     const section = button.dataset.filter;
+    if (section === "soul" && activeEntry) return openEntry(null);
     if (shell.dataset.section === section) return;
     const view = currentView();
     history.pushState(null, "", "#" + (section === "body" && view === "vitals" ? view : section));
@@ -75,6 +127,7 @@
 
   function readLocation() {
     const hash = location.hash.slice(1).toLowerCase();
+    if (hash.startsWith("soul/")) return applySection("soul", currentView(), entries.get(hash.slice(5)));
     const section = hash === "vitals" || hash === "strength" ? "body" :
       buttons.some(button => button.dataset.filter === hash) ? hash : aliases[hash] || "mind";
     applySection(section, hash === "vitals" ? "vitals" : "strength");

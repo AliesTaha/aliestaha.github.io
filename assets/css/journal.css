@@ -76,3 +76,164 @@
     font-size: 20px;
   }
 }
+
+/* Soul uses one full-width row per note. Its dot, stem and date share
+   an axis even when the title wraps or the two sides alternate. */
+#soul-posts {
+  --axis: 50%;
+  --branch: 28px;
+  --date-line: 8px;
+  --dot: 6px;
+}
+#soul-posts .post-list {
+  align-self: stretch;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+#soul-posts:not(.reading) .post-list {
+  grid-auto-rows: 1fr;
+  align-content: stretch;
+  align-items: stretch;
+  padding-top: clamp(24px, 6svh, 80px);
+}
+#soul-posts .post-list::before { content: none; }
+#soul-posts .post-row:not(:last-child) { padding-bottom: 24px; }
+#soul-posts .post-row:not(:last-child) > .post-meta::before {
+  content: "";
+  position: absolute;
+  top: var(--date-line);
+  left: var(--axis);
+  height: 100%;
+  border-left: 1px solid var(--line);
+}
+#soul-posts .post-row::before {
+  top: calc(var(--date-line) - var(--dot));
+  left: calc(var(--axis) - var(--dot));
+  right: auto;
+  pointer-events: none;
+}
+#soul-posts .post-row::after {
+  top: var(--date-line);
+  left: var(--axis);
+  pointer-events: none;
+}
+#soul-posts .post-summary { position: relative; }
+#soul-posts .post-summary a::after {
+  content: "";
+  position: absolute;
+  inset: -22px 0 -6px;
+}
+.soul-description {
+  margin: 6px 0 0;
+  font: 16px/1.32 var(--book);
+  color: var(--muted);
+  text-wrap: balance;
+}
+@media (min-width: 641px) {
+  #soul-posts .post-row[data-side="left"] { padding-right: calc(50% + var(--branch)); }
+  #soul-posts .post-row[data-side="right"] { padding-left: calc(50% + var(--branch)); }
+  #soul-posts .post-row[data-side="left"]::after { left: calc(50% - 20px); }
+  #soul-posts .post-summary h3 { margin-top: 5px; font-size: clamp(25px, 3svh, 32px); }
+}
+@media (max-width: 640px) {
+  #soul-posts { --axis: 84px; --dot: 5.5px; --date-line: 9px; }
+  #soul-posts:not(.reading) {
+    align-self: start;
+    position: sticky;
+    top: calc(60px + min(8svh, 78px));
+  }
+  #soul-posts:not(.reading) .post-list { grid-auto-rows: auto; align-items: start; }
+  #soul-posts .post-row:not(:last-child) { padding-bottom: clamp(42px, 11svh, 108px); }
+  #soul-posts .post-row > .post-meta { padding-top: 2px; }
+  #soul-posts .post-summary h3 { font-size: 22px; }
+  #soul-posts:not(.reading) .post-summary a::after { inset: -6px 0 -6px -98px; }
+  .soul-description { font-size: 15px; }
+}
+
+/* The selected writing occupies the center of the same sheet. */
+#soul-posts.reading {
+  align-content: start;
+  grid-template-rows: auto auto;
+  padding-block-start: clamp(4px, 5svh - 34px, 46px);
+}
+.soul-reader { position: relative; }
+.soul-back {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  padding: 10px 6px 10px 0;
+  color: var(--accent);
+  font: italic 16px/1.2 var(--book);
+  text-decoration: none;
+}
+.soul-back span { margin-right: 3px; font-style: normal; }
+.soul-back:hover { text-decoration: underline; }
+.soul-reader .post-journal {
+  max-width: 664px;
+  padding: 0;
+  margin: 0 auto;
+}
+.soul-reader .post-header { margin-bottom: clamp(16px, 3svh, 34px); }
+.soul-reader .post-byline {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  letter-spacing: .02em;
+}
+.soul-reader h2 {
+  margin: 0;
+  font: italic 400 clamp(36px, 5svh, 52px)/1.08 var(--book);
+  text-wrap: balance;
+  outline: none;
+}
+.soul-reader .post-body {
+  max-width: 63ch;
+  font-size: clamp(19px, 2.3svh, 22px);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+.soul-reader .post-body p { margin-bottom: .8em; }
+.soul-reader .post-body > p:only-child { text-align: center; text-wrap: balance; }
+.soul-reader .post-body > p:only-child::first-letter {
+  float: none;
+  font-size: inherit;
+  line-height: inherit;
+  padding: 0;
+}
+#soul-posts.reading:has(.post-journal:not([hidden]) .post-body > p:only-child) {
+  padding-block-start: clamp(32px, 12svh, 140px);
+}
+#soul-posts.reading .post-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+  max-width: 664px;
+  width: 100%;
+  margin-inline: auto;
+  margin-top: clamp(22px, 4.5svh, 54px);
+  padding-top: clamp(12px, 2svh, 25px);
+  border-top: 1px solid var(--line);
+}
+#soul-posts.reading .post-row {
+  padding: 0;
+  text-align: left;
+  display: block;
+}
+#soul-posts.reading .post-row:nth-child(even of :not([hidden])) { text-align: right; }
+#soul-posts.reading .post-row::before,
+#soul-posts.reading .post-row::after,
+#soul-posts.reading .post-row > .post-meta::before { content: none; }
+#soul-posts.reading .post-summary h3 { margin-top: 3px; font-size: 21px; }
+.reading .soul-description { display: none; }
+@media (max-width: 640px) {
+  .soul-back { font-size: 14px; }
+  .soul-reader .post-byline { font-size: 12px; line-height: 1.4; margin-bottom: 15px; }
+  .soul-reader .post-body { font-size: 18px; line-height: 1.44; }
+  .soul-reader h2 { font-size: 34px; }
+  #soul-posts.reading .post-row > .post-meta { text-align: inherit; }
+  #soul-posts.reading .post-summary h3 { font-size: 18px; }
+  #soul-posts.reading .post-list { column-gap: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .soul-reader article:not([hidden]) { animation: open-note .34s ease-out; }
+  @keyframes open-note { from { opacity: 0; transform: translateY(5px); } }
+}

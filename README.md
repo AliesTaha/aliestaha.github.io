@@ -24,6 +24,8 @@ permalink: /writing/on-purpose/
 Your writing here. Keep crossed-out words with <del>hours</del>.
 ```
 
+Soul shows the description under each title and renders the full Markdown inline. The last part of the permalink gives each post a shareable link such as `/#soul/on-purpose`. The original `/writing/on-purpose/` page remains available for bookmarks and RSS.
+
 Use `category: technical` for technical writing. For an external article, use `layout: external` and add `external_url` and `external_source`. The homepage, RSS feed, and sitemap use these files automatically, sorted by date. Add `published: false` to keep a draft off the site.
 
 `redirects/` preserves old links. It contains no articles.
