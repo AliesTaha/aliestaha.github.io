@@ -322,8 +322,6 @@
   width: 120%;
   left: -10%;
 }
-/* Center the cable tower and lifter together beneath the arch. */
-[data-gym-station="pushdowns"] img { left: 3%; }
 @media (hover: hover) {
   .gym:not(.examining) .lift:hover .gym-station { transform: translateY(-2px) scale(1.035); }
 }
