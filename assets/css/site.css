@@ -384,8 +384,8 @@ h1 {
   [data-page="mind"] .post-list {
     align-self: stretch;
     align-content: stretch;
-    grid-auto-rows: 1fr;
-    row-gap: 2px;
+    grid-auto-rows: minmax(24px, auto);
+    row-gap: 3px;
   }
   [data-page="mind"] .post-row { grid-row: span 2; }
   [data-page="mind"] .post-list::after { content: ""; grid-area: 1 / 2; }
@@ -394,6 +394,11 @@ h1 {
   .post-row[data-side="right"]::before { left: -6px; }
   .post-row[data-side="right"]::after { left: 0; }
   .post-meta span::before { content: "·"; margin-inline: 4px; }
+}
+
+@media (min-width: 800px) and (max-height: 760px) {
+  [data-page="mind"] .post-row > .post-meta { line-height: 1.1; }
+  [data-page="mind"] .post-summary h3 { margin-top: 0; }
 }
 
 /* Let long titles wrap without making every entry as tall as the longest. */
@@ -611,7 +616,7 @@ h1 {
   .post-row::before { left: 79px; width: 7px; height: 7px; top: 4px; }
   .post-row::after { left: 84px; top: 9px; width: 10px; }
   .post-row > .post-meta { text-align: right; white-space: normal; font-size: 12px; }
-  .post-meta time { display: block; }
+  .post-meta time { display: block; text-wrap: balance; }
   .post-summary h3 { font-size: 17px; line-height: 1.16; margin: 0; }
 
   .post-page {

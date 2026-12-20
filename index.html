@@ -84,8 +84,8 @@ permalink: /
                 data-side="{% cycle category: 'left', 'right' %}"
               >
                 <div class="post-meta">
-                  <time datetime="{{ post.date | date: '%Y-%m-%d' }}">
-                    {{ post.date | date: "%b %-d, %Y" }}
+                  <time datetime="{{ post.date | date: '%Y-%m-%d' }}"{% if post.original_date %} title="Originally published {{ post.original_date | date: '%B %-d, %Y' }}"{% endif %}>
+                    {% if post.original_date %}Updated {% endif %}{{ post.date | date: "%b %-d, %Y" }}
                   </time>
                   {% if post.views %}
                     <span>{{ post.views }}</span>
