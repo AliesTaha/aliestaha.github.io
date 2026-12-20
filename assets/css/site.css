@@ -402,46 +402,67 @@ h1 {
 
 /* Pan the original portrait prints at their native proportions. The left
    bleed blends with the preceding scene only while crossing between stops. */
-.city-margin { display: none; }
+.city-margin {
+  position: absolute;
+  inset-block: 0;
+  width: calc((100% - var(--content)) / 2 - 5px);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to var(--inside), black 43%, #000c 67%, #0004 87%, transparent);
+  opacity: .38;
+}
 
-@media (min-width: 940px) {
+.west { left: 0; --inside: right; }
+.east { right: 0; --inside: left; }
+
+.city-track {
+  display: flex;
+  height: 100%;
+  width: 112%;
+  transform: translate3d(calc(-100% * var(--route)), 0, 0);
+}
+
+.city-track > div { position: relative; flex: 0 0 100%; }
+.city-track > div::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -10.71%;
+  background: var(--paper) var(--print) var(--focus) / cover no-repeat;
+  background-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, black 9.68%);
+}
+
+.west .city-mind { --print: url("../images/margin-mind-left.webp"); --focus: 42% 8%; }
+.east .city-mind { --print: url("../images/margin-mind-right.webp"); --focus: 56% 8%; }
+.west .city-soul { --print: url("../images/margin-soul-left.webp"); --focus: 46% 32%; }
+.east .city-soul { --print: url("../images/margin-soul-right.webp"); --focus: 58% 32%; }
+.west .city-body { --print: url("../images/margin-body-left.webp"); --focus: 57% 20%; }
+.east .city-body { --print: url("../images/margin-body-right.webp"); --focus: 53% 20%; }
+
+/* On narrow screens the same prints become watermarks. Keep the ink
+   light under the reading column and let it deepen in the open margins. */
+@media (max-width: 939px) {
+  .portfolio { isolation: isolate; }
   .city-margin {
-    display: block;
-    position: absolute;
-    inset-block: 0;
-    width: calc((100% - var(--content)) / 2 - 5px);
-    overflow: hidden;
-    pointer-events: none;
-    mask-image: linear-gradient(to var(--inside), black 43%, #000c 67%, #0004 87%, transparent);
-    opacity: .38;
+    z-index: -1;
+    width: 42%;
+    mask-image: linear-gradient(to var(--inside), black, #0009 48%, transparent),
+                linear-gradient(transparent 4%, black 23% 92%, transparent 99%);
+    mask-composite: intersect;
+    opacity: .105;
   }
-
-  .west { left: 0; --inside: right; }
-  .east { right: 0; --inside: left; }
-
-  .city-track {
-    display: flex;
-    height: 100%;
-    width: 112%;
-    transform: translate3d(calc(-100% * var(--route)), 0, 0);
+  .city-soul {
+    mask-image: linear-gradient(#0003 32%, black 64%);
   }
-
-  .city-track > div { position: relative; flex: 0 0 100%; }
-  .city-track > div::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -10.71%;
-    background: var(--paper) var(--print) var(--focus) / cover no-repeat;
-    background-blend-mode: multiply;
-    mask-image: linear-gradient(to right, transparent, black 9.68%);
+  [data-section="soul"] .city-margin { opacity: .44; }
+  [data-section="body"] .city-margin { opacity: .075; }
+  @media (prefers-reduced-motion: no-preference) {
+    .ready .city-margin { transition: opacity var(--journey); }
   }
+}
 
-  .west .city-mind { --print: url("../images/margin-mind-left.webp"); --focus: 42% 8%; }
-  .east .city-mind { --print: url("../images/margin-mind-right.webp"); --focus: 56% 8%; }
-  .west .city-soul { --print: url("../images/margin-soul-left.webp"); --focus: 46% 32%; }
-  .east .city-soul { --print: url("../images/margin-soul-right.webp"); --focus: 58% 32%; }
-  .west .city-body { --print: url("../images/margin-body-left.webp"); --focus: 57% 20%; }
-  .east .city-body { --print: url("../images/margin-body-right.webp"); --focus: 53% 20%; }
+@media (max-width: 555px) {
+  .city-margin { top: 155px; }
 }
 
 .site-footer {
