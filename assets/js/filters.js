@@ -10,6 +10,7 @@
 
   const sectionFromHash = () => {
     const hash = window.location.hash.slice(1).toLowerCase();
+    if (hash === "strength" || hash === "vitals") return "body";
     const section = aliases[hash] || hash;
     return Object.hasOwn(sections, section) ? section : "mind";
   };
@@ -35,8 +36,23 @@
   };
 
   buttons.forEach(button => button.addEventListener("click", () => applySection(button.dataset.filter, true)));
-  window.addEventListener("hashchange", () => applySection(sectionFromHash()));
+  window.addEventListener("hashchange", () => {
+    const section = sectionFromHash();
+    if (section !== "body" || bodyPanel.hidden) applySection(section);
+  });
   applySection(sectionFromHash());
   const hash = window.location.hash.slice(1).toLowerCase();
+  // The initial browser fragment jump can run while the charts are still hidden.
+  if (hash === "strength" || hash === "vitals") {
+    const target = document.getElementById(hash);
+    const observer = new MutationObserver(scrollWhenReady);
+    function scrollWhenReady() {
+      if (bodyPanel.querySelector(".lifting-panel[aria-busy]") || target.hasAttribute("aria-busy")) return;
+      observer.disconnect();
+      if (location.hash.slice(1) === hash) target.scrollIntoView({ behavior: "instant" });
+    }
+    observer.observe(bodyPanel, { attributes: true, attributeFilter: ["aria-busy"], subtree: true });
+    scrollWhenReady();
+  }
   if (aliases[hash]) history.replaceState(null, "", `#${aliases[hash]}`);
 })();

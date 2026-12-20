@@ -168,9 +168,7 @@
   let connectionFrame = 0;
   let chartNumber = 0;
   let pulseRecordKey;
-  let pulseBpm;
   const chartStates = new Map();
-  const chartAnnouncements = new Map();
   function svgEl(tag, attrs = {}, text) {
     const node = document.createElementNS(NS, tag);
     Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
@@ -180,15 +178,14 @@
   function drawChart(container, rows, model, window) {
     container.replaceChildren();
     const { key, label, summary } = model;
-    const width = Math.max(100, Math.round(container.clientWidth || 180));
-    const height = 84;
-    const pad = { l: 3, r: 3, t: 8, b: 18 };
+    const width = Math.max(40, Math.round(container.clientWidth || 180));
+    const compact = container.clientHeight === 60;
+    const height = compact ? 60 : 84;
+    const pad = { l: 3, r: 3, t: 8, b: compact ? 6 : 18 };
     const plotWidth = width - pad.l - pad.r;
     const plotHeight = height - pad.t - pad.b;
     const description = `${label}: ${formatValue(summary.mean, key)} average in plotted range, ${summary.count} daily ${summary.count === 1 ? "observation" : "observations"}, ${formatSpan(window.start, window.end)}. Dashed line: ${model.emaSpan}-day exponential moving average.`;
     const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": description });
-    const title = svgEl("title", {}, description);
-    svg.append(title);
     if (!summary.count) {
       svg.append(svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", class: "health-svg-empty" }, "No observations"));
     }
@@ -210,7 +207,10 @@
     defs.append(gradient);
     svg.append(defs);
     splitSegments(rows, key).forEach(segment => {
-      if (segment.length === 1) return;
+      if (segment.length === 1) {
+        if (range !== "W") svg.append(svgEl("circle", { cx: x(segment[0].date), cy: y(segment[0][key]), r: 2, class: "health-svg-day-point" }));
+        return;
+      }
       const path = segment.map((row, i) => `${i ? "L" : "M"}${x(row.date).toFixed(2)},${y(row[key]).toFixed(2)}`).join(" ");
       svg.append(svgEl("path", { d: `${path} L${x(segment[segment.length - 1].date)},${height - pad.b} L${x(segment[0].date)},${height - pad.b} Z`, fill: `url(#${gradientId})` }));
       svg.append(svgEl("path", { d: path, class: "health-svg-line" }));
@@ -223,9 +223,9 @@
     if (range === "W") summary.observations.forEach(row => {
       svg.append(svgEl("circle", { cx: x(row.date), cy: y(row[key]), r: 2.5, class: "health-svg-day-point" }));
     });
-    if (window.start === window.end) {
+    if (!compact && window.start === window.end) {
       svg.append(svgEl("text", { x: width / 2, y: height - 3, "text-anchor": "middle", class: "health-svg-label" }, formatDate(window.end)));
-    } else {
+    } else if (!compact) {
       svg.append(svgEl("text", { x: pad.l, y: height - 3, class: "health-svg-label" }, formatDate(window.start)));
       svg.append(svgEl("text", { x: width - pad.r, y: height - 3, "text-anchor": "end", class: "health-svg-label" }, formatDate(window.end)));
     }
@@ -233,7 +233,7 @@
     const hoverPoint = svgEl("circle", { r: 3.5, class: "health-svg-hover-point", visibility: "hidden" });
     svg.append(hoverLine, hoverPoint);
     container.append(svg);
-    return { svg, title, description, width, pad, plotWidth, x, y, hoverLine, hoverPoint };
+    return { svg, description, width, pad, plotWidth, x, y, hoverLine, hoverPoint };
   }
   function writeReadout(card, model) {
     const value = card.querySelector("[data-metric-value]");
@@ -258,11 +258,8 @@
       description = `${span}-day EMA percentage change unavailable: missing measurements, fewer than two measured days, or a zero starting value.`;
     } else {
       const magnitude = trend.magnitude.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-      node.textContent = trend.direction === "flat" ? "0.0%" : `${indicator === "up" ? "↑" : "↓"} ${trend.direction === "up" ? "+" : "−"}${magnitude}%`;
+      node.textContent = trend.direction === "flat" ? "0.0%" : `${trend.direction === "up" ? "↑" : "↓"} ${magnitude}%`;
       description = `${span}-day EMA ${trend.direction === "flat" ? "unchanged" : `${trend.direction} ${magnitude}%`}, ${formatDate(trend.startDate, true)} to ${formatDate(trend.endDate, true)}.`;
-      if (state.model.key === "resting_hr" && trend.direction !== "flat") {
-        description += ` ${indicator === "up" ? "Upward" : "Downward"} arrow reflects the preference for a lower resting heart rate.`;
-      }
     }
     node.title = description;
     node.setAttribute("aria-label", description);
@@ -274,68 +271,166 @@
     state.selectedDate = date;
     const readout = inspectionModel(state.model, state.window.rows, date);
     writeReadout(card, readout);
+    if (date) {
+      const estimate = state.model.ema.find(row => row.date === date)?.value;
+      const ongoing = ["strain", "steps"].includes(readout.key) && state.window.rows.find(row => row.date === date)?.cycle_complete === false;
+      const detail = validValue(estimate)
+        ? state.model.emaSpan + "-day EMA · " + formatValue(estimate, readout.key)
+        : "No measurement";
+      card.querySelector("[data-metric-detail]").textContent = ongoing ? "Ongoing cycle" : detail;
+    }
     const trendDescription = writeTrend(card, state, date);
     const { hoverLine, hoverPoint, x, y } = state.geometry;
     hoverLine.setAttribute("visibility", date ? "visible" : "hidden");
     hoverPoint.setAttribute("visibility", date && validValue(readout.value) ? "visible" : "hidden");
     if (date) {
-      hoverLine.setAttribute("x1", x(date));
-      hoverLine.setAttribute("x2", x(date));
+      hoverLine.style.transform = "translateX(" + x(date) + "px)";
       if (validValue(readout.value)) {
-        hoverPoint.setAttribute("cx", x(date));
-        hoverPoint.setAttribute("cy", y(readout.value));
+        hoverPoint.style.transform = "translate(" + x(date) + "px, " + y(readout.value) + "px)";
       }
     }
     const unit = validValue(readout.value) && METRICS[readout.key].unit ? ` ${METRICS[readout.key].unit}` : "";
     const announcement = `${readout.label}: ${readout.displayValue}${unit}. ${readout.detail}. ${trendDescription}`;
     state.container.setAttribute("aria-label", `${announcement} Use left and right arrows to inspect days, Home or End to jump, and Escape to restore the overview.`);
     state.geometry.svg.setAttribute("aria-label", date ? announcement : state.geometry.description);
-    state.geometry.title.textContent = date ? announcement : state.geometry.description;
-    chartAnnouncements.get(card).textContent = announcement;
-    scheduleConnections();
   }
+  const replay = $("[data-replay]");
+  const overview = $("[data-overview]");
+  const dialArc = $("[data-dial-arc]");
+  const dialHand = $("[data-dial-hand]");
+  const prev = $('[data-step="-1"]');
+  const next = $('[data-step="1"]');
+  let period;
+  let pinnedDate = null;
+  let timer = null;
+
+  function drawDial() {
+    // A short opening at six o'clock separates the first and last days.
+    const ticks = [];
+    const count = Math.min(120, period.days);
+    for (let i = 0; i < count; i++) {
+      const angle = (110 + 320 * i / Math.max(1, count - 1)) * Math.PI / 180;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      const radius = i % 7 === 0 ? 512 : 496;
+      ticks.push("M" + x * 480 + " " + y * 480 + "L" + x * radius + " " + y * radius);
+    }
+    $("[data-dial-ticks]").setAttribute("d", ticks.join(" "));
+  }
+
+  function displayDay(date) {
+    if (!period) return;
+    cards.forEach(card => setInspection(card, date));
+    const fraction = date ? (timestamp(date) - timestamp(period.start)) / DAY / Math.max(1, period.days - 1) : 0;
+    const degrees = fraction * 320;
+    dialArc.setAttribute("stroke-dasharray", degrees + " 360");
+    dialHand.setAttribute("visibility", date ? "visible" : "hidden");
+    dialHand.style.transform = "rotate(" + degrees + "deg)";
+    overview.textContent = date ? formatDate(date, true) : "Overview";
+    overview.disabled = !date;
+    overview.title = date ? "Restore the overview" : "";
+    overview.setAttribute("aria-label", date ? formatDate(date, true) + ". Restore overview" : "Overview");
+    prev.disabled = date === period.start;
+    next.disabled = date === period.end;
+    updateHeartbeat(date);
+  }
+
+  function setPlayback(playing) {
+    clearTimeout(timer);
+    timer = null;
+    replay.dataset.playing = String(playing);
+    bodyMap.classList.toggle("playing", playing);
+    const duration = { W: "week", M: "month", ALL: "history" }[range];
+    const paused = pinnedDate && pinnedDate < period?.end;
+    $("[data-replay-label]").textContent = playing ? "Pause" : paused ? "Resume" : "Play " + duration;
+  }
+
+  function pinDay(date) {
+    pinnedDate = date;
+    setPlayback(false);
+    displayDay(date);
+  }
+
+  function stepDay(direction) {
+    if (!pinnedDate) return direction === 1 ? period.start : period.end;
+    const t = timestamp(pinnedDate) + direction * DAY;
+    return isoDay(Math.max(timestamp(period.start), Math.min(timestamp(period.end), t)));
+  }
+
+  function playDay() {
+    pinnedDate = stepDay(1);
+    displayDay(pinnedDate);
+    if (pinnedDate === period.end) {
+      setPlayback(false);
+      return;
+    }
+    timer = setTimeout(playDay, { W: 1250, M: 760, ALL: 280 }[range]);
+  }
+
+  replay.addEventListener("click", () => {
+    if (timer) return setPlayback(false);
+    if (pinnedDate === period.end) pinnedDate = null;
+    setPlayback(true);
+    playDay();
+  });
+  prev.addEventListener("click", () => pinDay(stepDay(-1)));
+  next.addEventListener("click", () => pinDay(stepDay(1)));
+  overview.addEventListener("click", () => pinDay(null));
+  bodyMap.addEventListener("keydown", event => {
+    if (event.key === "Escape") pinDay(null);
+  });
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting && timer) setPlayback(false);
+    }).observe(bodyMap);
+  }
+
+  function highlight(card, active) {
+    card.classList.toggle("active", active);
+    const key = card.dataset.healthMetric;
+    bodyMap.querySelector('[data-body-anchor="' + key + '"]').classList.toggle("active", active);
+    bodyMap.querySelector('[data-connector="' + key + '"]')?.classList.toggle("active", active);
+  }
+
   function inspectPointer(card, event) {
     const state = chartStates.get(card);
-    if (!state) return;
+    if (!state || (timer && event.type !== "pointerdown")) return;
     const bounds = state.geometry.svg.getBoundingClientRect();
     if (!bounds.width) return;
     const svgX = (event.clientX - bounds.left) * state.geometry.width / bounds.width;
-    const date = nearestCalendarDay(state.window, (svgX - state.geometry.pad.l) / state.geometry.plotWidth);
-    if (date) setInspection(card, date);
+    const date = nearestCalendarDay(period, (svgX - state.geometry.pad.l) / state.geometry.plotWidth);
+    if (date && (date !== state.selectedDate || event.type === "pointerdown")) {
+      if (event.pointerType === "touch" || event.type === "pointerdown" || event.buttons) pinDay(date);
+      else displayDay(date);
+    }
   }
+
   function setupChartInteraction(card) {
     const container = card.querySelector("[data-metric-chart]");
     container.classList.add("health-chart-interactive");
     container.tabIndex = 0;
     container.setAttribute("role", "group");
-    const announcement = document.createElement("span");
-    announcement.className = "health-visually-hidden";
-    announcement.setAttribute("aria-live", "polite");
-    announcement.setAttribute("aria-atomic", "true");
-    card.append(announcement);
-    chartAnnouncements.set(card, announcement);
+    card.addEventListener("pointerenter", () => highlight(card, true));
+    card.addEventListener("pointerleave", () => highlight(card, false));
     container.addEventListener("pointermove", event => inspectPointer(card, event), { passive: true });
     container.addEventListener("pointerdown", event => inspectPointer(card, event), { passive: true });
-    container.addEventListener("pointerleave", event => {
-      if (event.pointerType !== "touch") setInspection(card, null);
+    container.addEventListener("pointerleave", () => displayDay(pinnedDate));
+    container.addEventListener("pointercancel", () => displayDay(pinnedDate));
+    container.addEventListener("focus", () => highlight(card, true));
+    container.addEventListener("blur", () => {
+      highlight(card, false);
+      displayDay(pinnedDate);
     });
-    container.addEventListener("pointercancel", () => setInspection(card, null));
-    container.addEventListener("focus", () => {
-      const state = chartStates.get(card);
-      if (state && !state.selectedDate) setInspection(card, state.window.end);
-    });
-    container.addEventListener("blur", () => setInspection(card, null));
     container.addEventListener("keydown", event => {
-      const state = chartStates.get(card);
-      if (!state || !["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(event.key)) return;
+      if (!period || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      if (event.key === "Escape") { setInspection(card, null); return; }
-      if (event.key === "Home") { setInspection(card, state.window.start); return; }
-      if (event.key === "End") { setInspection(card, state.window.end); return; }
-      const next = timestamp(state.selectedDate || state.window.end) + (event.key === "ArrowLeft" ? -DAY : DAY);
-      setInspection(card, isoDay(Math.max(timestamp(state.window.start), Math.min(timestamp(state.window.end), next))));
+      if (event.key === "Home") return pinDay(period.start);
+      if (event.key === "End") return pinDay(period.end);
+      if (!pinnedDate) pinnedDate = chartStates.get(card).selectedDate || period.end;
+      pinDay(stepDay(event.key === "ArrowLeft" ? -1 : 1));
     });
   }
+
   const layoutSize = () => [
     ...cards.map(card => card.querySelector("[data-metric-chart]").clientWidth),
     bodyMap?.clientWidth || 0, bodyMap?.clientHeight || 0,
@@ -349,22 +444,11 @@
     if (!mapRect.width || !mapRect.height) return;
     overlay.setAttribute("viewBox", `0 0 ${mapRect.width} ${mapRect.height}`);
     const paths = [];
-    const figureRect = figure?.getBoundingClientRect();
-    const cardRects = new Map(cards.map(card => [card, card.getBoundingClientRect()]));
-    const leftCards = cards.filter(card => {
-      const rect = cardRects.get(card);
-      return rect.left + rect.width / 2 < mapRect.left + mapRect.width / 2;
-    });
-    const rightCards = cards.filter(card => !leftCards.includes(card));
-    const firstCardTop = Math.min(...Array.from(cardRects.values(), rect => rect.top));
-    const stacked = figureRect && figureRect.bottom <= firstCardTop + 1 && leftCards.length && rightCards.length;
-    const gutterLeft = stacked ? Math.max(...leftCards.map(card => cardRects.get(card).right)) - mapRect.left : 0;
-    const gutterRight = stacked ? Math.min(...rightCards.map(card => cardRects.get(card).left)) - mapRect.left : 0;
     cards.forEach(card => {
       const anchor = bodyMap.querySelector(`[data-body-anchor="${card.dataset.healthMetric}"]`);
       const value = card.querySelector("[data-metric-value]");
       if (!anchor || !value) return;
-      const cardRect = cardRects.get(card);
+      const cardRect = card.getBoundingClientRect();
       const valueRect = value.getBoundingClientRect();
       const anchorRect = anchor.getBoundingClientRect();
       if (!cardRect.width || !valueRect.height) return;
@@ -373,24 +457,11 @@
       const startY = valueRect.top + valueRect.height / 2 - mapRect.top;
       const endX = anchorRect.left + anchorRect.width / 2 - mapRect.left;
       const endY = anchorRect.top + anchorRect.height / 2 - mapRect.top;
-      let d;
-      if (stacked) {
-        // Keep long mobile callouts between the chart columns, then fan into the portrait.
-        const sideCards = isLeft ? leftCards : rightCards;
-        const rank = sideCards.indexOf(card);
-        const halfGutter = Math.max(0, gutterRight - gutterLeft) / 2;
-        const inset = Math.min(4, halfGutter / 3);
-        const spacing = Math.max(1, (halfGutter - inset - 2) / Math.max(1, sideCards.length - 1));
-        const laneX = isLeft ? gutterLeft + inset + rank * spacing : gutterRight - inset - rank * spacing;
-        const fanY = figureRect.bottom - mapRect.top + Math.min(12, (firstCardTop - figureRect.bottom) / 2);
-        const turnY = Math.min(startY - 8, fanY);
-        const endControlY = Math.min(fanY - 12, endY + 32);
-        d = `M${startX},${startY} C${laneX},${startY} ${laneX},${startY - 8} ${laneX},${startY - 8} L${laneX},${turnY} C${laneX},${fanY - 32} ${endX},${endControlY} ${endX},${endY}`;
-      } else {
-        const bend = (endX - startX) * .4;
-        d = `M${startX},${startY} C${startX + bend},${startY} ${endX - bend},${endY} ${endX},${endY}`;
-      }
-      paths.push(svgEl("path", { d, class: "health-body-connector", fill: "none" }));
+      const bend = (endX - startX) * .42;
+      const d = `M${startX},${startY} C${startX + bend},${startY} ${endX - bend},${endY} ${endX},${endY}`;
+      const path = svgEl("path", { d, class: "health-body-connector", "data-connector": card.dataset.healthMetric });
+      path.classList.toggle("active", card.classList.contains("active"));
+      paths.push(path);
     });
     overlay.replaceChildren(...paths);
   }
@@ -399,8 +470,12 @@
     connectionFrame = window.requestAnimationFrame(drawConnections);
   }
   function renderCharts() {
-    if (!allRows.length) return;
+    if (!allRows.length || page.hidden) return;
     const window = selectRange(allRows, range);
+    period = window;
+    if (pinnedDate && (pinnedDate < period.start || pinnedDate > period.end)) pinnedDate = null;
+    if (!timer) setPlayback(false);
+    drawDial();
     const models = new Map(cardModels(window.rows, allRows).map(model => [model.key, model]));
     $("#health-range-label").textContent = formatSpan(window.start, window.end);
     const emaSpan = EMA_SPANS[range];
@@ -411,33 +486,36 @@
       model.emaSpan = emaSpan;
       model.ema = emaSeries(allRows, model.key, emaSpan).filter(row => row.date >= window.start && row.date <= window.end);
       const container = card.querySelector("[data-metric-chart]");
-      const previous = chartStates.get(card);
-      const selectedDate = previous?.range === range && previous.selectedDate >= window.start && previous.selectedDate <= window.end ? previous.selectedDate : null;
       const geometry = drawChart(container, window.rows, model, window);
-      chartStates.set(card, { container, model, window, range, geometry, selectedDate });
-      setInspection(card, selectedDate, true);
+      chartStates.set(card, { container, model, window, geometry });
+      setInspection(card, pinnedDate, true);
     });
+    displayDay(pinnedDate);
     renderedSize = layoutSize();
     scheduleConnections();
   }
-  function updateHeartbeat() {
-    const pulse = heartbeatModel(allRows);
+  function updateHeartbeat(date = null) {
+    const pulse = heartbeatModel(date ? allRows.filter(row => row.date === date) : allRows);
     const key = pulse ? `${pulse.date}|${pulse.bpm}` : "none";
     if (key === pulseRecordKey) return;
     pulseRecordKey = key;
     page.dataset.heartbeat = String(Boolean(pulse));
     if (pulse) {
-      if (pulse.bpm !== pulseBpm) page.style.setProperty("--heartbeat-duration", `${pulse.periodSeconds}s`);
-      pulseBpm = pulse.bpm;
+      // Preserve the phase of the beat when a new day's rate takes effect.
+      const heart = $(".health-heart-pulse");
+      const animation = heart.getAnimations()[0];
+      const phase = animation?.effect.getComputedTiming().progress;
+      page.style.setProperty("--heartbeat-duration", pulse.periodSeconds + "s");
+      if (phase != null) animation.currentTime = phase * pulse.periodSeconds * 1000;
     } else {
       page.style.removeProperty("--heartbeat-duration");
-      pulseBpm = null;
     }
     const label = $("[data-heartbeat-label]");
     if (label) label.textContent = pulse ? `Recorded pulse · ${formatDate(pulse.date)}` : "Recorded pulse unavailable";
   }
   function updateMotionState(section) {
     const paused = document.hidden || page.hidden || (section !== undefined && section !== "body");
+    if (paused && timer) setPlayback(false);
     const value = String(paused);
     if (page.dataset.motionPaused !== value) page.dataset.motionPaused = value;
   }
@@ -460,6 +538,12 @@
       if (!response.ok) throw new Error(`Health data unavailable (${response.status}).`);
       const data = await response.json();
       if (data.schema_version !== 1) throw new Error("Unsupported health data format.");
+      if (publication && publication.generated_at === data.generated_at) {
+        refreshFailed = false;
+        $("#health-status").removeAttribute("data-error");
+        updateFreshness();
+        return;
+      }
       const receivedRows = normalizeDaily(data.daily);
       if (!receivedRows.length) throw new Error("No daily measurements have been published yet.");
       allRows = receivedRows;
@@ -468,7 +552,6 @@
       $("#health-status").removeAttribute("data-error");
       $("#health-dashboard").hidden = false;
       updateFreshness();
-      updateHeartbeat();
       renderCharts();
     } catch (error) {
       $("#health-status").dataset.error = "true";
@@ -481,18 +564,21 @@
     } finally {
       window.clearTimeout(timeout);
       fetchInFlight = false;
+      $(".vitals").removeAttribute("aria-busy");
     }
   }
   cards.forEach(setupChartInteraction);
-  document.addEventListener("pointerdown", event => {
-    cards.forEach(card => {
-      const container = card.querySelector("[data-metric-chart]");
-      if (!container.contains(event.target)) setInspection(card, null);
-    });
-  }, { passive: true });
   page.querySelectorAll("[data-range]").forEach(button => button.addEventListener("click", () => {
+    pinnedDate = null;
+    setPlayback(false);
     range = button.dataset.range;
     renderCharts();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      cards.forEach(card => card.querySelector("[data-metric-chart]").animate(
+        [{ opacity: .25, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+        { duration: 300, easing: "ease-out" }
+      ));
+    }
   }));
   $("#health-retry").addEventListener("click", () => load());
   if (typeof ResizeObserver !== "undefined") {

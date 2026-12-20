@@ -1,15 +1,45 @@
-{% assign gym_size = 1254 %}{% if include.kind == 'gym-idle' %}{% assign gym_size = 768 %}{% endif %}
-<svg class="{{ include.kind }}" viewBox="0 0 {{ gym_size }} {{ gym_size }}" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+<svg class="gym-architecture" viewBox="0 0 1000 330" aria-hidden="true" focusable="false" fill="none">
   <defs>
-    <filter id="gym-{{ include.station }}-{{ include.kind }}-ink" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      {% if include.kind == 'gym-occupied' %}
-      <feComponentTransfer><feFuncR type="linear" slope="0.9529411765"/><feFuncG type="linear" slope="0.9333333333"/><feFuncB type="linear" slope="0.8941176471"/></feComponentTransfer>
-      {% else %}
-      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -1.3 0 1.25 0" result="ink-alpha"/>
-      <feFlood flood-color="#7b4c29" result="ink-color"/>
-      <feComposite in="ink-color" in2="ink-alpha" operator="in"/>
-      {% endif %}
-    </filter>
+    <path id="gym-window" d="M20 218V96a80 80 0 0 1 160 0v122Z"/>
+    <clipPath id="gym-windows">
+      {% for bay in (0..4) %}
+        <use href="#gym-window" x="{{ bay | times: 200 }}"/>
+      {% endfor %}
+    </clipPath>
+    <g id="gym-frame" stroke="currentColor">
+      <path d="M14 220V96a86 86 0 0 1 172 0v124M9 220h182v5H9Z"/>
+      <use href="#gym-window" stroke-width="2"/>
+      <path d="M20 96h160m-160 4h160m-160 57h160M100 16v202M60 100v118m80-118v118M43 39l57 57 57-57M76 96a24 24 0 0 1 48 0"/>
+    </g>
+    <linearGradient id="gym-wash" x2="0" y2="1">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="var(--paper)"/>
+    </linearGradient>
+    <linearGradient id="gym-floor" x2="0" y2="1">
+      <stop stop-color="var(--line)" stop-opacity=".65"/>
+      <stop offset="1" stop-color="var(--paper)" stop-opacity="0"/>
+    </linearGradient>
   </defs>
-  <image href="{{ '/assets/images/' | append: include.asset | relative_url }}?v={{ site.asset_version }}" width="{{ gym_size }}" height="{{ gym_size }}" filter="url(#gym-{{ include.station }}-{{ include.kind }}-ink)" />
+  <g clip-path="url(#gym-windows)">
+    <path fill="url(#gym-wash)" opacity=".68" d="M0 0h1000v220H0z"/>
+    <image class="gym-view" href="{{ '/assets/images/gym-bay.webp' | relative_url }}" width="1080" height="360" x="-40" y="-127"/>
+  </g>
+  <g opacity=".53">
+    {% for bay in (0..4) %}
+      <use href="#gym-frame" x="{{ bay | times: 200 }}"/>
+    {% endfor %}
+    <path stroke="currentColor" d="M0 245h1000M0 249h1000"/>
+  </g>
+  <path fill="url(#gym-floor)" d="M0 250h1000v80H0Z"/>
+  <g stroke="currentColor" opacity=".26">
+    {% for i in (-10..10) %}
+      <path d="M{{ i | times: 50 | plus: 500 }} 250L{{ i | times: 76 | plus: 500 }} 330"/>
+    {% endfor %}
+    <path d="M0 265h1000M0 288h1000M0 316h1000"/>
+  </g>
+  <g fill="white" opacity=".42">
+    {% for bay in (0..4) %}
+      <path transform="translate({{ bay | times: 200 }} 0)" d="M15 257h166l-88 54H-91Z"/>
+    {% endfor %}
+  </g>
 </svg>
