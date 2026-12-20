@@ -1,35 +1,59 @@
 <svg class="health-body-figure" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1536" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" fill="none">
   <defs>
-    <!-- Keep the dial behind the athlete as it crosses the figure. -->
-    <mask id="health-dial-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1536">
-      <rect width="1024" height="1536" fill="white"/>
-      <path fill="black" d="M408 100H554L562 180 610 249 681 187 724 110 818 120 785 224 730 318 679 567 684 672 695 812 703 911 763 1030 832 1180 711 1227 521 843 437 1180 277 1206 337 911 391 691 422 534 400 480 333 578 287 654 174 744 153 815 108 882 64 887 81 803 202 641 236 544 295 482 335 367 398 292 459 262 425 219Z"/>
-    </mask>
+    <!-- Trim the original drawing's white paper to its outline. The whole athlete
+         is one opaque foreground layer, including while the dial is moving. -->
+    <clipPath id="health-silhouette">
+      <path clip-rule="evenodd" d="
+        M429 124 Q425 65 495 54 Q550 42 594 82 L658 46 Q675 37 702 46 L785 73
+        Q832 85 866 129 Q901 149 886 180 L864 248 Q850 295 812 315 L805 331
+        L781 346 769 366 Q760 439 731 506 L728 602 766 715 747 729 Q749 762 730 796
+        L736 836 Q753 892 756 970 L773 1012 805 1060 Q842 1086 875 1178
+        L897 1207 915 1254 931 1289 Q958 1287 1002 1337 Q1008 1366 928 1430
+        Q900 1492 808 1477 Q780 1456 797 1431 L829 1411 828 1341 852 1333
+        L840 1308 792 1285 701 1150 Q637 1065 611 1002 L598 1040 605 1096
+        Q621 1142 615 1185 L611 1267 622 1305 611 1344 630 1393 646 1467
+        Q641 1507 524 1489 Q409 1506 379 1464 Q367 1432 412 1429 L458 1412
+        L482 1371 508 1367 507 1306 464 1169 453 1084 435 1017 448 928
+        Q446 830 475 793 L493 750 485 742 510 643 503 620 508 580 488 513
+        Q464 542 412 565 L387 596 365 601 Q323 638 239 635 L159 648 68 593
+        L40 579 18 539 34 525 27 506 48 498 86 545 98 524 118 528 122 497
+        L152 493 156 539 174 581 244 552 Q293 506 341 505 Q336 458 372 425
+        L390 398 405 383 Q423 301 504 299 L521 291 516 280 Q476 289 476 254
+        L451 207 442 152Z
+        M618 156 Q618 177 624 202 Q625 228 648 241 L663 244 Q683 218 720 213
+        Q730 186 759 174 L731 137 Q704 112 684 103 Q663 151 638 156Z"/>
+    </clipPath>
+    <radialGradient id="health-heart-ink" cx=".31" cy=".24" r=".76">
+      <stop stop-color="#dd8262"/>
+      <stop offset=".57" stop-color="#bf503a"/>
+      <stop offset="1" stop-color="#8e3425"/>
+    </radialGradient>
   </defs>
-  <g class="health-dial" mask="url(#health-dial-mask)">
-    <g transform="translate(512 690)">
-      <circle r="480" stroke="var(--line)" stroke-width="2"/>
-      <circle r="450" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 10"/>
-      <path data-dial-ticks stroke="var(--health-muted-accent)" stroke-width="2"/>
-      <g transform="rotate(110)">
-        <circle data-dial-arc r="480" pathLength="360" stroke="var(--health-accent)" stroke-width="4" stroke-dasharray="0 360"/>
-      </g>
+  <g class="health-dial" transform="translate(512 690)">
+    <circle r="480" stroke="var(--line)" stroke-width="2"/>
+    <circle r="450" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 10"/>
+    <path data-dial-ticks stroke="var(--health-muted-accent)" stroke-width="2"/>
+    <g transform="rotate(110)">
+      <circle data-dial-arc r="480" pathLength="360" stroke="var(--health-accent)" stroke-width="4" stroke-dasharray="0 360"/>
+      <circle data-dial-hand cx="480" cy="0" r="14" fill="var(--health-accent)" stroke="var(--paper)" stroke-width="5" visibility="hidden"/>
     </g>
   </g>
-  <!-- The track passes behind the figure. Keep the moving hand in view. -->
-  <g transform="translate(512 690) rotate(110)">
-    <circle data-dial-hand cx="480" cy="0" r="14" fill="var(--health-accent)" stroke="var(--paper)" stroke-width="5" visibility="hidden"/>
-  </g>
-  <g class="health-body-points" fill="var(--health-accent, #8b6539)">
-    <circle data-body-anchor="sleep_performance" cx="417" cy="136" r="7"/>
-    <circle data-body-anchor="recovery" cx="552" cy="234" r="7"/>
-    <circle data-body-anchor="strain" cx="349" cy="477" r="7"/>
-    <circle data-body-anchor="workout_minutes" cx="386" cy="979" r="7"/>
-    <circle data-body-anchor="steps" cx="843" cy="1400" r="7"/>
-    <circle data-body-anchor="resting_hr" cx="610" cy="385" r=".5" fill="transparent"/>
-  </g>
-  <g class="health-heart-pulse">
-    <circle class="health-heart-halo" cx="610" cy="385" r="37" fill="var(--paper)" opacity=".92"/>
-    <path class="health-heart-shape" d="M610 409C603 402 582 390 582 377C582 361 601 358 610 371C620 357 640 363 638 379C637 391 618 403 610 409Z" stroke="var(--health-accent, #8b6539)" stroke-width="4.5" fill="var(--health-accent, #8b6539)" fill-opacity=".16" stroke-linejoin="round"/>
+  <g data-athlete>
+    <image class="health-body-portrait" data-src="{{ '/assets/images/health-portrait.webp' | relative_url }}?v={{ site.asset_version }}" width="1024" height="1536" clip-path="url(#health-silhouette)"/>
+    <g class="health-body-points" fill="var(--health-accent)">
+      <circle data-body-anchor="sleep_performance" cx="456" cy="145" r="7"/>
+      <circle data-body-anchor="recovery" cx="594" cy="253" r="7"/>
+      <circle data-body-anchor="strain" cx="409" cy="467" r="7"/>
+      <circle data-body-anchor="workout_minutes" cx="474" cy="1022" r="7"/>
+      <circle data-body-anchor="steps" cx="897" cy="1450" r="7"/>
+      <circle data-body-anchor="resting_hr" cx="645" cy="385" r="0" fill="none"/>
+    </g>
+    <g transform="translate(610 385) rotate(-8)">
+      <g class="health-heart-pulse">
+        <path d="M0 30C-6 25-33 7-33-9C-33-28-11-34 0-17C11-35 33-28 33-10C33 5 12 21 0 30Z" fill="url(#health-heart-ink)" stroke="#873423" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M-25-10Q-24-20-15-19" stroke="#ffd4aa" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-11 14Q12 10 29-7M-6 19Q10 15 24 5M-1 23L13 16" stroke="#792e22" stroke-width="2.2" opacity=".65"/>
+      </g>
+    </g>
   </g>
 </svg>

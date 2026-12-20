@@ -10,10 +10,11 @@
     </header>
     <div data-lifting-content hidden>
       <p class="body-intro">I log my <a href="#strength">sets</a> in Hevy. Each square is a day. 10+ days appear as a gap.</p>
+      <p class="body-aside">(These are usually stretches of deep work, when I’m giving one goal all my time. The stars mark what I published along the way.)</p>
       <div class="log-summary">
         <p data-log-summary></p>
         <div class="log-key">
-          <span class="logged">Logged</span><span>No session</span><span class="break">Gap</span>
+          <span class="logged">Logged</span><span>No session</span><span class="break">Gap</span><span class="before-log" data-before-log hidden>Before Hevy</span><span class="published">Post</span>
         </div>
       </div>
 
@@ -21,6 +22,16 @@
         <div class="history-scroll" data-history-scroll>
           <div class="history-plots">
             <div class="calendar" data-calendar tabindex="0" role="group" aria-label="Daily Hevy log"></div>
+            <div class="log-publication" data-publication hidden>
+              <div aria-live="polite" aria-atomic="true">
+                <p data-post-date></p>
+                <div data-post-links></div>
+              </div>
+              <div class="post-navigation" role="group" aria-label="Posts in the training log">
+                <button type="button" data-post-step="-1" aria-label="Earlier post">‹</button>
+                <button type="button" data-post-step="1" aria-label="Later post">›</button>
+              </div>
+            </div>
             <div class="history-heading">
               <h3>Sessions per week</h3>
               <div class="history-nav">
@@ -109,7 +120,7 @@
             <button class="strength-best" type="button" data-strength-best hidden></button>
           </div>
           <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
-          <p class="strength-note">Each dot is a day I logged this lift. Shading marks gaps in my training log.</p>
+          <p class="strength-note">Each dot is a day I logged this lift. <span data-fit-note hidden>The dashed line shows the best fit. </span>Shading marks gaps in my training log.</p>
         </div>
       </section>
     </div>
@@ -142,6 +153,7 @@
           <button type="button" data-overview disabled>Overview</button>
           <button type="button" data-step="1" aria-label="Next day">›</button>
         </div>
+        <p class="health-attendance" title="Hevy totals for the 14 days ending on this date" data-attendance></p>
         <button type="button" class="health-replay" data-replay>
           <span data-replay-label>Play month</span>
         </button>
@@ -186,16 +198,17 @@
       <div class="health-chart-legend">
         <span class="health-legend-daily">Daily</span>
         <span class="health-legend-ema" id="health-ema-label">7-day EMA</span>
-        <p>Explore one day across all six charts.</p>
+        <p>Figure size tracks gym days over the past 14 days.</p>
       </div>
     </div>
   </section>
 
   <details class="body-method">
     <summary>How I track this</summary>
-    <p>I log sets, reps and weights in Hevy. Days follow Toronto time and weeks start on Sunday. Two workouts on the same day count as two sessions. I mark a gap after 10 days without a session. A single visit with at least six days off on each side stays inside the gap. That workout still counts.</p>
-    <p>I follow one variation of each lift. For loaded movements, I use <a href="https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy">Hevy’s one-rep max estimate</a> from the best working set of the day. Dumbbell weights are per hand. For pull-ups, I track the most unweighted reps I completed in a single workout that day.</p>
-    <p>WHOOP tracks my sleep, recovery, strain, resting heart rate, workout time and steps separately. The numbers are averages for days with readings, except for resting heart rate, which shows the latest measurement. During playback the dots follow the chart lines. The numbers and heartbeat use the nearest day’s readings. The heart pauses on days without a reading. The arrows show the change in the exponential moving average (EMA) over the selected dates.</p>
+    <p>I log sets, reps and weights in Hevy. Days follow Toronto time and weeks start on Sunday. Two workouts on the same day count as two sessions. I mark a gap after 10 days without a session. A single visit with at least six days off on each side stays inside the gap. That workout still counts. Select a star to read a Mind or Soul post from that day. I show the distance to a gap when a post falls within a week of one.</p>
+    <p>I follow one variation of each lift. For loaded movements, I use <a href="https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy">Hevy’s one-rep max estimate</a> from the best working set of the day. Dumbbell weights are per hand. For pull-ups, I track the most unweighted reps I completed in a single workout that day. The dashed line fits the recorded values against their dates. It skips the shaded gaps.</p>
+    <p>WHOOP tracks my sleep, recovery, strain, resting heart rate, workout time and steps separately. The numbers are averages for days with readings, except for resting heart rate, which shows the latest measurement. I treat workout times of 12 hours or more as logging errors and leave them out of the charts and averages. During playback the dots follow the chart lines. The numbers and heartbeat use the nearest day’s readings. The heart pauses on days without a reading. The arrows show the change in the exponential moving average (EMA) over the selected dates.</p>
+    <p>Pick a date to see my previous 14 days in Hevy, including that day. The drawing grows with each day I trained, up to eight days. I also show the total time I logged in the gym over those two weeks.</p>
     <p>Week and Month cover the last 7 and 30 days. Both logs refresh automatically. Missing readings stay blank.</p>
   </details>
 </section>

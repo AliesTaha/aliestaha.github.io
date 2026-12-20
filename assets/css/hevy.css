@@ -25,7 +25,7 @@
 .lifting-method { margin: 13px 0 0; color: #70685e; font: 10px/1.6 var(--health-sans); }
 
 .body-intro {
-  margin: 9px 0 25px;
+  margin: 9px 0 0;
   color: var(--accent);
   font: 16px/1.55 Georgia, serif;
 }
@@ -55,7 +55,7 @@
 }
 
 .log-key {
-  gap: 15px;
+  gap: 13px;
   font-size: 11px;
 }
 
@@ -68,6 +68,9 @@
   background: var(--cell, #e2dacd);
 }
 
+.before-log { --cell: transparent; }
+.log-day.before-log::before, .log-key .before-log::before { box-shadow: inset 0 0 0 1px var(--line); }
+.week-bar.before-log { background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 5px); }
 .logged { --cell: #756143; }
 .break { --cell: #e8bfa0; }
 .unknown { --cell: repeating-linear-gradient(135deg, var(--muted) 0 1px, transparent 1px 3px); }
@@ -84,7 +87,7 @@
 
 .history-plots {
   --step: 12px;
-  width: max(100%, calc(34px + var(--week-count) * 11px));
+  width: max(100%, calc(34px + var(--week-count) * 10.5px));
 }
 
 .calendar, .weeks {
@@ -103,7 +106,7 @@
 .log-axis {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 3;
   background: var(--paper);
 }
 
@@ -283,7 +286,7 @@
   .log-reading { gap: 2px; font-size: 11px; }
   .history-heading { gap: 3px; margin-top: 20px; }
   .history-plots { --step: 14px; width: max(100%, calc(34px + var(--week-count) * 14px)); }
-  .body-intro { font-size: 15px; margin-bottom: 19px; }
+  .body-intro { font-size: 15px; }
   .lifting-totals { gap: 8px; grid-template-columns: 1fr 1.1fr 1.85fr; }
   .lifting-totals dd { font-size: clamp(19px, 5.5vw, 28px); }
   .lifting-totals dt { min-height: 2.8em; font-size: 11px; }
@@ -463,6 +466,7 @@
 .strength-chart { height: 180px; touch-action: pan-y; cursor: crosshair; }
 .strength-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .strength-point { fill: var(--health-accent); }
+.strength-fit { fill: none; stroke: #825b3d; stroke-width: 1.6; stroke-dasharray: 6 4; stroke-linecap: round; }
 .strength-ring { fill: none; stroke: var(--health-accent); }
 .strength-note { font-size: 11px; margin: 9px 0 0; }
 
@@ -487,6 +491,88 @@
   .strength-best { width: 100%; padding: 6px 0; text-align: left; }
   .strength-point { r: 2.3px; }
 }
+.body-aside {
+  max-width: 72ch;
+  color: var(--muted);
+  font: italic 15px/1.5 Georgia, serif;
+  margin: 4px 0 23px;
+}
+
+.log-key .published::before, .log-day.published::after {
+  content: "";
+  background: #853d16;
+  clip-path: polygon(50% 0%, 64% 34%, 100% 38%, 72% 62%, 80% 100%, 50% 79%, 19% 100%, 28% 62%, 0% 38%, 36% 34%);
+}
+
+.log-key .published::before { width: 11px; height: 11px; }
+.log-day.published {
+  position: relative;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.log-day.published::after {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .log-day.published::after { transition: transform .18s ease; }
+}
+.log-day.published.logged::after { background: #fff4d3; }
+.log-day[aria-current]::before { outline: 1px solid #86441b; outline-offset: .5px; }
+.log-day.published:hover::after { transform: scale(1.2); }
+.log-day.published:focus-visible { outline-offset: 1px; }
+.log-publication {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 0 0 34px;
+}
+.log-publication p {
+  margin: 0 0 2px;
+  color: var(--health-accent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.log-publication a {
+  display: block;
+  width: fit-content;
+  color: var(--ink);
+  font: 16px/1.35 Georgia, serif;
+}
+.post-navigation { display: flex; }
+.post-navigation button {
+  border: none;
+  background: none;
+  font: 22px Georgia, serif;
+  color: var(--accent);
+  width: 34px;
+  height: 38px;
+  cursor: pointer;
+}
+.post-navigation button:enabled:hover { color: var(--ink); }
+.post-navigation button:disabled { opacity: .35; cursor: default; }
+
+@media (max-width: 640px) {
+  .log-publication { padding-left: 0; align-items: start; min-height: 102px; }
+  .log-publication p { font-size: 10px; }
+  .log-publication a { font-size: 15px; }
+  .post-navigation button { width: 28px; }
+  .log-key { gap: 6px clamp(5px, 3vw - 4px, 10px); flex-wrap: wrap; font-size: 10px; }
+  .log-key span { gap: 4px; }
+  .body-aside { font-size: 14px; }
+  .history-heading { margin-top: 8px; }
+}
+
 .history-nav { display: flex; align-items: center; gap: 4px; }
 .history-nav button {
   background: transparent;

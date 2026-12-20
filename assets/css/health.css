@@ -93,12 +93,10 @@
   align-self: center;
   width: 100%;
   aspect-ratio: 2 / 3;
-  background:
-    url("../images/health-portrait.webp") center / contain no-repeat,
-    radial-gradient(ellipse, #dfc69739, transparent 70%),
-    var(--paper);
-  background-blend-mode: multiply, normal, normal;
+  background: radial-gradient(ellipse, #dfc69739, transparent 70%);
 }
+
+.health-body-figure { mix-blend-mode: multiply; }
 
 .health-figure svg, .health-connections-overlay {
   position: absolute;
@@ -129,14 +127,13 @@
 
 @keyframes trace-connector { from { stroke-dashoffset: -30; } }
 .health-body-points circle { stroke: var(--paper); stroke-width: 3; transition: r 220ms; }
-.health-heart-shape { stroke: #a64a32; fill: #b75438; fill-opacity: .56; }
 .health-heart-pulse { transform-box: fill-box; transform-origin: center; }
 .health-page[data-heartbeat="true"] .health-heart-pulse { animation: health-heartbeat var(--heartbeat-duration) ease-in-out infinite; }
 .health-page[data-motion-paused="true"] .health-heart-pulse { animation-play-state: paused; }
 @keyframes health-heartbeat {
-  0%, 42%, 100% { transform: scale(1); }
-  12% { transform: scale(1.22); }
-  25% { transform: scale(.98); }
+  0%, 17%, 39%, 100% { transform: scale(1); }
+  9% { transform: scale(1.16); }
+  26% { transform: scale(1.08); }
 }
 @media (prefers-reduced-motion: reduce) {
   .health-page[data-heartbeat="true"] .health-heart-pulse { animation: none; }
@@ -207,6 +204,18 @@
 }
 
 .health-dates { top: 3%; }
+.health-attendance {
+  position: absolute;
+  top: calc(3% + 35px);
+  margin: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .health-dates button, .health-replay {
   background: transparent;
   border: none;
@@ -259,6 +268,7 @@
 .health-body-points circle.active:not([data-body-anchor="resting_hr"]) { r: 16px; }
 @media (max-width: 699px) {
   .health-dates { top: 6%; }
+  .health-attendance { top: calc(6% + 35px); font-size: 10px; }
   .health-dates [data-overview] { min-width: 74px; font-size: 11px; }
   .health-dates [data-step] { width: 26px; }
   .health-replay { bottom: 7%; font-size: 11px; padding: 8px 12px; }

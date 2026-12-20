@@ -26,6 +26,9 @@
       seen.add(row.date);
       const clean = { date: row.date, cycle_complete: row.cycle_complete };
       Object.keys(METRICS).forEach(key => { clean[key] = validValue(row[key]) ? row[key] : null; });
+      // A timer left running for half a day or longer is a missing duration.
+      // Filter just this metric before any statistics, drawing or inspection.
+      if (clean.workout_minutes < 0 || clean.workout_minutes >= 12 * 60) clean.workout_minutes = null;
       return clean;
     }).sort((a, b) => a.date.localeCompare(b.date));
   }
@@ -312,6 +315,67 @@
   let position = null; // Elapsed calendar days, including a fractional day while paused.
   let displayedDay = null;
 
+  // Figure size describes visits in a rolling fortnight, independent of WHOOP's
+  // workout timer. An incomplete log gives no evidence for shrinking the figure.
+  const athlete = $("[data-athlete]");
+  const attendance = $("[data-attendance]");
+  const training = new Map();
+  let scale = 1;
+  let sizeFrame = 0;
+  let connections = [];
+
+  function readTraining() {
+    training.clear();
+    const log = page.trainingDays || [];
+    for (let i = 13; i < log.length; i++) {
+      const fortnight = log.slice(i - 13, i + 1);
+      if (fortnight.some(row => row.sessions === null)) continue;
+      const visits = fortnight.filter(row => row.sessions > 0);
+      let label = visits.length + (visits.length === 1 ? " gym day" : " gym days");
+      if (visits.length && visits.every(row => row.minutes !== null)) {
+        const minutes = Math.round(visits.reduce((sum, row) => sum + row.minutes, 0));
+        const hours = Math.floor(minutes / 60);
+        label += " · " + (hours ? hours + "h " : "") + minutes % 60 + "m";
+      }
+      training.set(timestamp(log[i].date), { label, scale: .44 + .56 * Math.min(1, visits.length / 8) });
+    }
+    if (period) displayPosition(position, true);
+  }
+  page.addEventListener("trainingchange", readTraining);
+  readTraining();
+
+  function setScale(value) {
+    if (value === scale) return;
+    scale = value;
+    athlete.setAttribute("transform", "translate(512 768) scale(" + scale + ") translate(-512 -768)");
+    positionConnections();
+  }
+
+  function sizeAt(cursor) {
+    if (cursor === null) return 1;
+    const day = Math.floor(cursor);
+    const time = timestamp(period.start) + day * DAY;
+    const a = training.get(time)?.scale ?? 1;
+    const b = training.get(time + DAY)?.scale ?? 1;
+    const t = cursor - day;
+    return a + (b - a) * t * t * (3 - 2 * t);
+  }
+
+  function resizeAthlete(cursor) {
+    const target = sizeAt(cursor);
+    if (sizeFrame) cancelAnimationFrame(sizeFrame);
+    sizeFrame = 0;
+    if (playing() || reducedMotion.matches || scale === target) return setScale(target);
+    // Ease manual jumps. During playback the same clock drives the figure and dial.
+    const start = performance.now(), from = scale;
+    function ease(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 280));
+      setScale(progress === 1 ? target : from + (target - from) * (1 - (1 - progress) ** 3));
+      sizeFrame = progress < 1 ? requestAnimationFrame(ease) : 0;
+    }
+    sizeFrame = requestAnimationFrame(ease);
+  }
+
   function drawDial() {
     // A short opening at six o'clock separates the first and last days.
     const ticks = [];
@@ -366,6 +430,7 @@
       const date = index === null ? null : isoDay(timestamp(period.start) + index * DAY);
       const transition = playing() && !force && displayedDay !== null && !reducedMotion.matches;
       displayedDay = index;
+      attendance.textContent = date ? training.get(timestamp(date))?.label || "" : "";
       updateHeartbeat(date);
       cards.forEach(card => setInspection(card, date, transition));
       dialHand.setAttribute("visibility", date ? "visible" : "hidden");
@@ -376,6 +441,7 @@
       prev.disabled = index === 0;
       next.disabled = index === period.days - 1;
     }
+    resizeAthlete(position);
     moveMarkers(position);
   }
 
@@ -416,7 +482,7 @@
     if (position === null || position >= period.days - 1) position = 0;
     const origin = position;
     const started = performance.now();
-    const dayDuration = { W: 1250, M: 760, ALL: 280 }[range];
+    const dayDuration = { W: 1250, M: 550, ALL: 280 }[range];
     function advance(now) {
       const elapsed = Math.max(0, now - started);
       const progress = origin + elapsed / dayDuration;
@@ -494,34 +560,44 @@
     bodyMap?.clientWidth || 0, bodyMap?.clientHeight || 0,
     figure?.clientWidth || 0, figure?.clientHeight || 0
   ].join(",");
+  // Only measure the layout on resize. Moving the endpoints uses the same
+  // transform as the artwork without forcing layout on every playback frame.
+  function positionConnections() {
+    for (const { path, startX, startY, centerX, centerY, dx, dy } of connections) {
+      const endX = centerX + dx * scale, endY = centerY + dy * scale;
+      const bend = (endX - startX) * .42;
+      path.setAttribute("d", `M${startX},${startY} C${startX + bend},${startY} ${endX - bend},${endY} ${endX},${endY}`);
+    }
+  }
+
   function drawConnections() {
     connectionFrame = 0;
-    const overlay = bodyMap?.querySelector(".health-connections-overlay");
+    const overlay = bodyMap.querySelector(".health-connections-overlay");
     if (!overlay || page.hidden) return;
     const mapRect = bodyMap.getBoundingClientRect();
     if (!mapRect.width || !mapRect.height) return;
     overlay.setAttribute("viewBox", `0 0 ${mapRect.width} ${mapRect.height}`);
-    const paths = [];
+    const rect = figure.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2 - mapRect.left;
+    const centerY = rect.top + rect.height / 2 - mapRect.top;
+    const unit = Math.min(rect.width / 1024, rect.height / 1536);
+    connections = [];
     cards.forEach(card => {
-      const anchor = bodyMap.querySelector(`[data-body-anchor="${card.dataset.healthMetric}"]`);
-      const value = card.querySelector("[data-metric-value]");
-      if (!anchor || !value) return;
+      const key = card.dataset.healthMetric;
+      const anchor = bodyMap.querySelector(`[data-body-anchor="${key}"]`);
       const cardRect = card.getBoundingClientRect();
-      const valueRect = value.getBoundingClientRect();
-      const anchorRect = anchor.getBoundingClientRect();
-      if (!cardRect.width || !valueRect.height) return;
-      const isLeft = cardRect.left + cardRect.width / 2 < mapRect.left + mapRect.width / 2;
+      const valueRect = card.querySelector("[data-metric-value]").getBoundingClientRect();
+      const isLeft = cardRect.left < rect.left;
       const startX = (isLeft ? cardRect.right : cardRect.left) - mapRect.left;
       const startY = valueRect.top + valueRect.height / 2 - mapRect.top;
-      const endX = anchorRect.left + anchorRect.width / 2 - mapRect.left;
-      const endY = anchorRect.top + anchorRect.height / 2 - mapRect.top;
-      const bend = (endX - startX) * .42;
-      const d = `M${startX},${startY} C${startX + bend},${startY} ${endX - bend},${endY} ${endX},${endY}`;
-      const path = svgEl("path", { d, class: "health-body-connector", "data-connector": card.dataset.healthMetric });
+      const dx = (anchor.cx.baseVal.value - 512) * unit;
+      const dy = (anchor.cy.baseVal.value - 768) * unit;
+      const path = svgEl("path", { class: "health-body-connector", "data-connector": key });
       path.classList.toggle("active", card.classList.contains("active"));
-      paths.push(path);
+      connections.push({ path, startX, startY, centerX, centerY, dx, dy });
     });
-    overlay.replaceChildren(...paths);
+    positionConnections();
+    overlay.replaceChildren(...connections.map(c => c.path));
   }
   function scheduleConnections() {
     if (connectionFrame) window.cancelAnimationFrame(connectionFrame);
