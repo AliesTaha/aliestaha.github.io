@@ -11,6 +11,7 @@
 }
 
 .training-history { position: relative; }
+.body-intro button { display: none; }
 
 .log-periods, .log-years {
   display: flex;
@@ -154,8 +155,8 @@
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
-.week-column.year-start { margin-left: var(--year-gutter); }
-.week-column.year-start::before {
+.week-column.year-start:not(:first-child) { margin-left: var(--year-gutter); }
+.week-column.year-start:not(:first-child)::before {
   content: "";
   position: absolute;
   top: 1px;
@@ -295,9 +296,40 @@
 .strength-chart:focus-visible { outline: 1px solid var(--health-accent); outline-offset: 3px; }
 
 @media (max-width: 640px) {
-  .calendar { --step: 14px; width: max(100%, calc(34px + var(--week-count) * 14px)); }
-  .log-totals { font-size: 12px; }
-  .log-footer { font-size: 12px; }
+  .body-intro { font-size: 15px; line-height: 1.3; }
+  .body-intro button {
+    display: inline;
+    border: 0;
+    padding: 5px 0;
+    margin: -5px 0;
+    color: var(--muted);
+    background: none;
+    font: italic 1em var(--book);
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: .16em;
+    text-decoration-color: var(--line);
+    cursor: pointer;
+  }
+  .body-intro button[aria-expanded="false"] + #training-note { display: none; }
+  #training-note { display: block; margin-block: 6px; }
+  .calendar {
+    --step: clamp(10px, 3vw, 14px);
+    width: 100%;
+    row-gap: 24px;
+    touch-action: pan-y pinch-zoom;
+  }
+  .calendar:empty { min-height: calc(42px + 14 * var(--step)); }
+  .log-axis { background: none; }
+  .log-totals { font-size: 13px; min-height: 0; }
+  /* The summary and the selected day's note occupy the same line.
+     Leave room for a two-line reason without shifting the controls. */
+  .training-history, .log-summary { grid-area: 2 / 1; }
+  .log-footer, .log-summary { min-height: 56px; }
+  .log-summary { align-self: end; pointer-events: none; }
+  .log-summary:has(+ .training-history [data-day-status]:not(:empty)) { visibility: hidden; }
+  .log-reading { font-size: 14px; }
+  .log-periods :is(button, select) { min-height: 36px; }
 }
 
 .strength-period { font-size: 12.5px; }
@@ -353,7 +385,7 @@
   position: relative;
   z-index: 2;
 }
-.lift:is(:hover, :focus-visible, .linked) .lift-label {
+.lift:is(:focus-visible, .linked) .lift-label {
   color: var(--ink);
   background: url("../images/underline.svg") left bottom 2px / 100% 3px no-repeat;
 }
@@ -363,7 +395,6 @@
   position: relative;
   height: min(100%, 150cqw);
   aspect-ratio: 2 / 3;
-  mix-blend-mode: multiply;
   transform-origin: 50% 90%;
 }
 
@@ -375,7 +406,8 @@
   opacity: .6;
   mask-image: linear-gradient(to bottom, black 18%, #0006 44%, #0003 59%, transparent 79%);
 }
-.gym-view { opacity: .85; }
+.gym-view { opacity: .62; filter: url("#gym-ink"); }
+.gym-station picture { display: block; }
 
 .gym-station img {
   position: absolute;
@@ -385,9 +417,8 @@
   height: 83%;
   object-fit: contain;
   object-position: center bottom;
-  mix-blend-mode: multiply;
   pointer-events: none;
-  filter: saturate(.22);
+  filter: url("#gym-ink");
 }
 
 .gym-station:is([data-gym-station="pullups"], [data-gym-station="overhead"]) img {
@@ -395,6 +426,10 @@
   left: -10%;
 }
 @media (hover: hover) {
+  .lift:hover .lift-label {
+    color: var(--ink);
+    background: url("../images/underline.svg") left bottom 2px / 100% 3px no-repeat;
+  }
   .gym:not(.examining) .lift:hover .gym-station { transform: translateY(-2px) scale(1.035); }
 }
 .lift.linked .gym-architecture { opacity: .92; }
@@ -475,12 +510,14 @@
   .lift-index { justify-self: end; min-height: 34px; }
 }
 @media (max-width: 640px) {
+  .gym.examining::before { background-image: url("../images/mobile/bay-bridge.webp"); }
   .gym-room {
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 1fr min(32%, 33cqw + 26px) 1fr;
     row-gap: 1cqh;
   }
-  .lift { grid-column: span 4; font-size: clamp(13px, 3.6vw, 16px); }
+  .lift { grid-column: span 4; font-size: clamp(13px, 3.8vw, 16px); }
+  .gym:not(.examining) .gym-station { height: min(100%, 132cqw); }
   .lift:nth-child(n+4):nth-child(-n+7) { grid-column: span 3; }
   .lift-step { font-size: 14px; padding-inline: 3px; gap: 4px; }
   .lift-step::before { width: 6px; height: 6px; }
@@ -490,6 +527,9 @@
   height: clamp(170px, 47cqh, 56cqh);
   min-width: 0;
   scroll-margin-bottom: 8px;
+}
+@media (max-width: 640px) {
+  .strength-panel { scroll-margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
 }
 .strength-progress {
   height: 100%;
@@ -611,7 +651,7 @@
 .lift-web.one-day g.linked .lift-stem,
 .lift-web.one-day g.linked path.linked { stroke-width: 1.1; stroke-opacity: 1; }
 @media (max-width: 640px) {
-  .lift-web g { opacity: .15; }
+  .lift-web { display: none; }
 }
 
 .history-scroll, .log-footer { position: relative; z-index: 2; }
@@ -726,16 +766,17 @@
 @keyframes show-preview { from { opacity: 0; } }
 
 @media (max-width: 640px) {
-  .log-key { gap: 8px; font-size: 12px; }
+  .log-key { gap: 9px; font-size: 13px; }
   .log-key span { gap: 5px; }
+  .log-footer p { background: transparent; box-shadow: none; }
 }
 @media (max-width: 410px) {
   .log-summary { column-gap: 6px; }
   .log-totals { gap: 6px; }
-  .log-key { gap: 6px; font-size: 11px; }
+  .log-key { gap: 7px; font-size: 12px; }
   .log-key span { gap: 3px; }
 }
 
 @media (max-width: 369px) {
-  .log-summary { flex-direction: column; align-items: start; }
+  .log-summary { flex-direction: column; justify-content: center; align-items: start; }
 }

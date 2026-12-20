@@ -13,7 +13,7 @@
       </div>
     </header>
     <div data-lifting-content hidden>
-      <p class="body-intro">I log my <a href="#strength">sets</a> using Hevy. The days I train on are shaded. There are periods when I cannot find the discipline to train, either due to utter complacency, or because I was hyperfixated on a project and unable to do anything else. I am working on reducing this.</p>
+      <p class="body-intro">I log my <a href="#strength">sets</a> using Hevy. The days I train on are shaded. <button type="button" aria-controls="training-note" aria-expanded="false">Why the gaps?</button> <span id="training-note">There are periods when I cannot find the discipline to train, either due to utter complacency, or because I was hyperfixated on a project and unable to do anything else. I am working on reducing this.</span></p>
       <div class="log-summary">
         <div class="log-totals" aria-live="polite" aria-atomic="true">
           <p data-log-summary></p>
@@ -94,7 +94,10 @@
                     </g>
                     <use href="#gym-frame"/>
                   </svg>
-                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async" draggable="false">
+                  <picture>
+                    <source media="(max-width: 640px)" srcset="{{ '/assets/images/mobile/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}">
+                    <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async" draggable="false">
+                  </picture>
                 </span>
                 <span class="lift-label">{{ lift[1] }}</span>
               </button>

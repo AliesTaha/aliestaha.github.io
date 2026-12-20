@@ -2,12 +2,15 @@
   const shell = document.querySelector(".site-shell");
   const buttons = Array.from(document.querySelectorAll("[data-filter]"));
   const waterline = document.querySelector(".city-line");
+  const nav = document.querySelector(".writing-heading");
+  const writing = document.querySelector(".writing");
   const pages = Array.from(document.querySelectorAll(".writing-page"));
   const bodyPanel = document.querySelector("#body-panel");
   const aliases = { technical: "mind", personal: "soul", heart: "soul", health: "body" };
   if (!buttons.length || !pages.length || !bodyPanel) return;
 
   const tabs = Array.from(bodyPanel.querySelectorAll(".body-switch [role=tab]"));
+  const toolbar = bodyPanel.querySelector(".body-toolbar");
   const currentView = () => tabs.find(tab => tab.getAttribute("aria-selected") === "true").getAttribute("aria-controls");
   const soul = document.getElementById("soul-posts");
   const reader = soul.querySelector(".soul-reader");
@@ -39,8 +42,19 @@
     bodyPanel.dispatchEvent(new Event("bodyviewchange"));
   }
 
+  function revealTraining() {
+    // Bring the choice into view when the switch is near the bottom.
+    // Once the visitor is looking at the charts, leave their scroll alone.
+    if (getComputedStyle(nav).position === "sticky" && toolbar.getBoundingClientRect().top > window.innerHeight / 2) {
+      toolbar.scrollIntoView({ block: "start" });
+    }
+  }
+
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectView(tab.getAttribute("aria-controls")));
+    tab.addEventListener("click", () => {
+      selectView(tab.getAttribute("aria-controls"));
+      revealTraining();
+    });
     tab.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
@@ -55,6 +69,7 @@
     event.preventDefault();
     selectView("strength");
     tabs[0].focus({ preventScroll: true });
+    revealTraining();
   });
 
   function showEntry(entry) {
@@ -81,8 +96,10 @@
     pages.forEach(page => show(page, page.dataset.page === section));
     if (section === "body") {
       setBodyView(view);
+      const compact = matchMedia("(max-width: 640px)").matches;
       bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
-        image.setAttribute("href", image.dataset.src);
+        const url = image.dataset.src;
+        image.setAttribute("href", compact ? url.replace("/images/", "/images/mobile/") : url);
         image.removeAttribute("data-src");
       });
     }
@@ -97,11 +114,16 @@
     const focus = entry ? entry.querySelector("h2") : titles.find(title => title.dataset.soulPost === previous?.dataset.entry);
     focus?.focus({ preventScroll: true });
 
-    // Keep the title below the sticky illustrated navigation on narrow screens.
-    const nav = document.querySelector(".writing-heading");
-    const inset = getComputedStyle(nav).position === "sticky" ? nav.offsetHeight : 0;
-    const top = soul.getBoundingClientRect().top;
-    if (top < inset) window.scrollBy({ top: top - inset - 8, behavior: "instant" });
+    revealWriting(!!entry);
+  }
+
+  // Only the labels and boat remain pinned once the windows scroll past.
+  function revealWriting(reading = false) {
+    const style = getComputedStyle(nav);
+    const pinned = style.position === "sticky";
+    const inset = pinned ? nav.offsetHeight + parseFloat(style.top) : 0;
+    const delta = writing.getBoundingClientRect().top - inset;
+    if (delta < 0 || (reading && pinned)) window.scrollBy({ top: delta, behavior: "instant" });
   }
 
   // Calendar entries copy the original links. Leave modified clicks and
@@ -127,6 +149,7 @@
     const view = currentView();
     history.pushState(null, "", "#" + (section === "body" && view === "vitals" ? view : section));
     applySection(section, view);
+    if (getComputedStyle(nav).position === "sticky") revealWriting();
   }));
 
   // Drag the scenery freely. Only commit a section and history entry on release.

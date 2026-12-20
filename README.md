@@ -41,6 +41,8 @@ bundle exec jekyll serve
 
 The static site is generated in the ignored `_site/` folder. Dependencies stay in the ignored `vendor/` folder.
 
+After replacing artwork in `assets/images/`, run `sh scripts/mobile-assets.sh` with libwebp installed to refresh the smaller WebP files served to phones.
+
 ## Health
 
 The browser reads WHOOP measurements from `assets/data/health.json` and Hevy workout totals from `assets/data/lifting.json`. The Mac updater runs independently of Codex. See [HEALTH.md](HEALTH.md) for its commands.

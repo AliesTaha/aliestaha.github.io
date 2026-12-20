@@ -135,8 +135,18 @@
   .body-toolbar { grid-template-rows: auto minmax(31px, auto); }
 }
 
-@media (max-width: 555px) and (max-height: 719px), (max-width: 369px) {
-  .body-toolbar { position: sticky; top: 0; z-index: 4; background: var(--paper); }
+@media (max-width: 640px) {
+  /* Fill the space between the compact menus and the footer. Cap the
+     gallery on tall phones so the labels stay close to their drawings. */
+  .body-views { min-height: min(100svh - 214px, 540px, 145vw); }
+  .body-toolbar {
+    position: sticky;
+    top: 50px;
+    background: var(--paper);
+    z-index: 4;
+    scroll-margin-top: 52px;
+  }
+  .body-views > section { scroll-margin-top: 125px; }
 }
 
 .lifting-status, .health-status {
@@ -285,15 +295,15 @@
 .health-card.active h3, .health-card.active .health-card-value { color: var(--health-accent); }
 .health-card-value, .health-card h3, .health-card { transition: color 250ms, border-color 250ms; }
 @media (max-width: 699px) {
-  .health-body-map { grid-template-columns: minmax(0, 1fr) 42% minmax(0, 1fr); gap: 8px 6px; }
+  .health-body-map { grid-template-columns: minmax(0, 1fr) 39% minmax(0, 1fr); gap: 8px 4px; }
   .health-heart-pulse { stroke-width: 6; }
   .health-card h3 { font-size: 13px; margin-bottom: 0; }
   .health-card-heading { display: block; }
   .health-card-trend { font-size: 12px; }
   .health-card-heading { min-height: 34px; }
   .health-card-value { font-size: clamp(21px, 6vw, 31px); }
-  .health-card-value small { font-size: 10px; }
-  .health-card-chart { height: 43px; }
+  .health-card-value small { font-size: 11px; }
+  .health-card-chart { height: clamp(35px, 9svh - 22px, 53px); }
   .health-card-detail { font-size: 11px; min-height: 2.5em; }
   .health-svg-label { display: none; }
   .health-ranges button, .lifting-ranges button { padding: 8px 9px; }
@@ -351,19 +361,21 @@
 .health-body-points circle:not([data-body-anchor="resting_hr"]) { r: 10px; }
 .health-body-points circle.active:not([data-body-anchor="resting_hr"]) { r: 16px; }
 @media (max-width: 699px) {
-  .health-dates [data-overview] { min-width: 74px; font-size: 11px; }
-  .health-dates [data-step] { width: 26px; }
+  .health-dates [data-overview] { min-width: 74px; font-size: 12px; }
+  .health-dates [data-step] { width: 30px; }
 }
 @media (max-width: 360px) {
-  .health-dates [data-overview] { min-width: 70px; font-size: 10px; }
-  .health-dates [data-step] { width: 22px; }
+  .health-dates [data-overview] { min-width: 70px; font-size: 11px; }
+  .health-dates [data-step] { width: 24px; }
 }
 
 .health-dates [data-overview]:enabled::after { content: " ×"; color: var(--muted); }
 .health-card-detail, .health-dates { font-variant-numeric: lining-nums tabular-nums; }
 @media (max-width: 380px) {
   .health-dates [data-overview]:enabled::after { content: none; }
-  .health-card-steps .health-card-detail, .health-card-strain .health-card-detail { min-height: 4.35em; }
+}
+@media (max-width: 349px) {
+  .health-card-steps .health-card-detail, .health-card-strain .health-card-detail { min-height: 3.75em; }
   .health-card-heart .health-card-heading { min-height: 50px; }
 }
 

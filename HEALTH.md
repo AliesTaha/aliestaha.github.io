@@ -2,7 +2,7 @@
 
 Body reads `assets/data/health.json`. The public snapshot contains approved daily measurements, never credentials, account identifiers, raw records, or exact sleep/workout timestamps. Missing values remain null. Previous snapshots remain in Git history.
 
-Body opens with the Hevy training log from `assets/data/lifting.json`. **Past year** shows the twelve months ending on the last published date. Each calendar year becomes available with its first update. **All** fits the full history into one view, with a divider at each January 1. The year and rolling views keep a readable week width on phones and can scroll sideways. The filters apply only to the calendar and its totals.
+Body opens with the Hevy training log from `assets/data/lifting.json`. **Past year** shows the twelve months ending on the last published date. Each calendar year becomes available with its first update. **All** fits the full history into one view, with a divider at each January 1. On phones the calendar wraps into two rows of weeks near the middle of the selected period. Tap a day or slide across a row to read the date and any gap note. The filters apply only to the calendar and its totals.
 
 Each square represents a day. Brown marks training days, gray marks short breaks and diagonal hatching marks gaps. Faint dots mark dates outside the log in a partial calendar year. The count includes each recorded training date once. The weekly average appears after seven known days in the selected period. It is seven times the number of distinct gym days divided by the number of known calendar days. It includes days off and ignores missing records.
 
@@ -22,7 +22,7 @@ The training log stays above the switch for Strength and Vitals. The first visit
 
 Strength opens with ten illustrations in two rows on desktop or three on phones. Select a drawing or its label to center it above the progress chart. The chart opens on All and also offers Week and Month. Use the neighboring lift names, arrow keys or a horizontal swipe on the drawing to change lifts. Select All lifts, select the same illustration again or press Escape to return to the gallery. The `strength_lifts` list in `index.html` sets the order of the windows, illustrations, labels and calendar links.
 
-Fine lines connect each illustrated lift to its recorded dates in the training log. Hover or focus a lift to trace its days, or inspect a day to highlight its lifts. On small screens the lines follow the visible dates as you scroll the log. Estimated days have no lift details.
+Select a lift to highlight its recorded dates, or inspect a day to highlight the corresponding lifts. On larger screens fine lines also connect the illustrations to the dates. Estimated days have no lift details.
 
 Strength plots a dot for each measured day. The five-session EMA weights the latest observation by one third and the previous average by two thirds. It uses the full history of that lift before applying the date filter. Rest days leave the average unchanged. A marked training gap, unknown date or missing measurement starts a new segment. Segments with two or more visible readings use monotone cubic interpolation between EMA values. The ring marks the most recent best value in the selected range. Reduced motion removes transitions.
 

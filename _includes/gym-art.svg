@@ -1,5 +1,13 @@
 <svg width="0" height="0" class="gym-definitions" aria-hidden="true" focusable="false">
   <defs>
+    <!-- Use luminance as ink coverage. White paper disappears even
+         when a browser composites each lift separately. -->
+    <filter id="gym-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+      <feColorMatrix type="matrix" values="0 0 0 0 .18
+                                         0 0 0 0 .13
+                                         0 0 0 0 .09
+                                         -.29 -.68 -.13 1.1 0"/>
+    </filter>
     <path id="gym-window" d="M20 218V96a80 80 0 0 1 160 0v122Z"/>
     <clipPath id="gym-opening"><use href="#gym-window"/></clipPath>
     <g id="gym-frame" stroke="currentColor" fill="none">

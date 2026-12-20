@@ -48,6 +48,13 @@
   let rows = [];
   let gaps = [];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const compactLog = matchMedia("(max-width: 640px)");
+  const noteButton = $(".body-intro button");
+  noteButton.addEventListener("click", () => {
+    const open = noteButton.getAttribute("aria-expanded") === "true";
+    noteButton.setAttribute("aria-expanded", String(!open));
+    noteButton.textContent = open ? "Why the gaps?" : "Hide note";
+  });
   let inFlight = false;
   let refreshFailed = false;
   let strength = [];
@@ -225,33 +232,35 @@
     });
     bundles = strength.map(({ key, series }) => {
       const index = EXERCISES.indexOf(key);
-      const group = svgElement("g", { "data-lift": key });
+      // Phones highlight the calendar cells directly. Keep the date lookup
+      // there without creating hundreds of invisible connecting paths.
+      const group = compactLog.matches ? null : svgElement("g", { "data-lift": key });
       const links = new Map();
       for (const { date } of series) {
         const cell = dates.get(date);
         if (!cell) continue;
-        const path = svgElement("path", { "data-date": date });
+        const path = group && svgElement("path", { "data-date": date });
         links.set(date, { cell, path });
-        group.append(path);
+        group?.append(path);
       }
-      const pin = svgElement("circle", { r: 2.6 });
-      const stem = svgElement("path", { class: "lift-stem" });
-      group.append(stem, pin);
+      const pin = group && svgElement("circle", { r: 2.6 });
+      const stem = group && svgElement("path", { class: "lift-stem" });
+      group?.append(stem, pin);
       return { key, group, links, pin, stem, station: stations[index], button: exerciseButtons[index] };
     });
-    web.replaceChildren(...bundles.map(bundle => bundle.group));
+    web.replaceChildren(...bundles.map(bundle => bundle.group).filter(Boolean));
     queueWeb();
   }
 
   function queueWeb() {
-    if (!webFrame && !body.hidden && !strengthView.hidden) webFrame = requestAnimationFrame(drawWeb);
+    if (!webFrame && !body.hidden && !strengthView.hidden && web.childElementCount) webFrame = requestAnimationFrame(drawWeb);
   }
 
   // Start at the crown of each window and take the last few pixels up
   // the gutter beside the day. Keep both ends inside their scrolling views.
   function drawWeb() {
     webFrame = 0;
-    if (body.hidden || !bundles.length || !web.clientWidth) return;
+    if (body.hidden || !web.childElementCount || !web.clientWidth) return;
     const box = web.getBoundingClientRect();
     const grid = $(".log-columns").getBoundingClientRect();
     const axis = $(".weekday-labels").getBoundingClientRect();
@@ -314,14 +323,14 @@
     for (const cell of calendar.querySelectorAll(".linked")) cell.classList.remove("linked");
     for (const { key, group, button, station, links } of bundles) {
       const active = (!lift || lift === key) && (target ? links.has(target) : !!lift);
-      group.classList.toggle("linked", active);
+      group?.classList.toggle("linked", active);
       station.classList.toggle("linked", active);
       button.classList.toggle("linked", active);
-      group.querySelector(".linked")?.classList.remove("linked");
+      group?.querySelector(".linked")?.classList.remove("linked");
       if (!active) continue;
       if (target) {
         const { path, cell } = links.get(target);
-        path.classList.add("linked");
+        path?.classList.add("linked");
         cell.classList.add("linked");
       } else {
         for (const { cell } of links.values()) cell.classList.add("linked");
@@ -479,10 +488,26 @@
   // Touch has no hover. The first tap reveals a larger title link and a
   // second tap on the same circle follows the original link.
   let previewTap = null;
+  let touchStart = null;
   calendar.addEventListener("pointerdown", event => {
     const post = event.target.closest("a.published");
     previewTap = event.pointerType === "touch" && post !== cells[selectedDay] ? post : null;
+    if (compactLog.matches && event.pointerType === "touch" && event.isPrimary) touchStart = event.clientX;
   });
+  // A finger can cover several small squares. Slide across a row to fine
+  // tune the date. Vertical gestures still scroll the page normally.
+  calendar.addEventListener("pointermove", event => {
+    if (touchStart === null || event.pointerType !== "touch" || !event.isPrimary) return;
+    if (!calendar.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(event.clientX - touchStart) < 6) return;
+      calendar.setPointerCapture(event.pointerId);
+    }
+    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest(".log-day");
+    if (cell && Number(cell.dataset.index) !== selectedDay) inspectLog(Number(cell.dataset.index));
+  });
+  for (const type of ["pointerup", "pointercancel"]) {
+    calendar.addEventListener(type, () => { touchStart = null; });
+  }
   calendar.addEventListener("click", event => {
     const post = event.target.closest(".published");
     if (post && post === previewTap && event.detail) event.preventDefault();
@@ -573,10 +598,14 @@
   }
 
   function layoutCalendar() {
-    const grid = calendar.querySelector(".log-columns");
-    if (body.hidden || !grid || !grid.clientWidth) return;
+    if (body.hidden || !calendar.clientWidth) return;
+    calendar.querySelectorAll(".log-columns").forEach(layoutStrip);
+    updateCalendarNav();
+  }
+
+  function layoutStrip(grid) {
     const width = grid.clientWidth;
-    const breaks = grid.querySelectorAll(".year-start").length;
+    const breaks = grid.querySelectorAll(".year-start:not(:first-child)").length;
     const gutter = Math.min(16, width / (8 * (breaks + 1)));
     const step = (width - gutter * breaks) / grid.childElementCount;
     grid.style.setProperty("--year-gutter", gutter + "px");
@@ -613,8 +642,12 @@
         occupied.push([x, x + 22]);
       }
     }
-    updateCalendarNav();
   }
+
+  compactLog.addEventListener("change", () => {
+    logRenderedFor = null;
+    if (rows.length) renderLog();
+  });
 
   function renderLog() {
     if (body.hidden) return;
@@ -691,6 +724,17 @@
     scroller.style.setProperty("--week-count", grid.childElementCount);
     calendar.classList.toggle("all-time", logPeriod === "all");
     calendar.replaceChildren(labels, grid);
+    // Fold at the month closest to the middle, never through a week.
+    // Move the columns so dates, publication links and notes stay intact.
+    if (compactLog.matches && grid.childElementCount > 26) {
+      const columns = [...grid.children];
+      const middle = Math.ceil(columns.length / 2);
+      const split = columns.reduce((best, week, i) =>
+        week.querySelector(".month-label") && Math.abs(i - middle) < Math.abs(best - middle) ? i : best, 0);
+      const rest = part("div", "log-columns");
+      rest.append(...columns.slice(split || middle));
+      calendar.append(labels.cloneNode(true), rest);
+    }
     logRenderedFor = rows;
     buildWeb();
     traceLifts();
@@ -1002,7 +1046,7 @@
     if (expanded && rows.length) renderStrength();
     // A first-row tap on a phone can leave the chart below the fold.
     // Bring it just into view once, never on lift or tab changes.
-    if (expanded && !wasOpen && progress.getBoundingClientRect().bottom > window.innerHeight) {
+    if (expanded && !wasOpen && progress.getBoundingClientRect().bottom + (compactLog.matches ? 60 : 0) > window.innerHeight) {
       progress.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
     }
     if (reducedMotion.matches) return;
