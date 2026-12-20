@@ -1,6 +1,7 @@
 (() => {
   const shell = document.querySelector(".site-shell");
   const buttons = Array.from(document.querySelectorAll("[data-filter]"));
+  const waterline = document.querySelector(".city-line");
   const pages = Array.from(document.querySelectorAll(".writing-page"));
   const bodyPanel = document.querySelector("#body-panel");
   const aliases = { technical: "mind", personal: "soul", heart: "soul", health: "body" };
@@ -73,6 +74,9 @@
   function applySection(section, view, entry = null) {
     showEntry(entry);
     shell.dataset.section = section;
+    const stop = buttons.findIndex(button => button.dataset.filter === section);
+    waterline.setAttribute("aria-valuenow", stop);
+    waterline.setAttribute("aria-valuetext", buttons[stop].textContent.trim());
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === section)));
     pages.forEach(page => show(page, page.dataset.page === section));
     if (section === "body") {
@@ -124,6 +128,47 @@
     history.pushState(null, "", "#" + (section === "body" && view === "vitals" ? view : section));
     applySection(section, view);
   }));
+
+  // Drag the scenery freely. Only commit a section and history entry on release.
+  const selectStop = stop => {
+    if (buttons[stop] && buttons[stop].dataset.filter !== shell.dataset.section) buttons[stop].click();
+  };
+  function positionOnLine(event) {
+    const { left, width } = waterline.getBoundingClientRect();
+    const position = (event.clientX - left) / width * buttons.length - 0.5;
+    return Math.max(0, Math.min(buttons.length - 1, position));
+  }
+
+  let startX = null;
+  waterline.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    startX = event.clientX;
+    waterline.setPointerCapture(event.pointerId);
+  });
+  waterline.addEventListener("pointermove", event => {
+    if (!waterline.hasPointerCapture(event.pointerId)) return;
+    if (startX !== null && Math.abs(event.clientX - startX) < 4) return;
+    startX = null;
+    shell.classList.add("scrubbing");
+    shell.style.setProperty("--stop", positionOnLine(event));
+  });
+  waterline.addEventListener("pointerup", event => {
+    if (waterline.hasPointerCapture(event.pointerId)) selectStop(Math.round(positionOnLine(event)));
+  });
+  waterline.addEventListener("lostpointercapture", () => {
+    shell.classList.remove("scrubbing");
+    shell.style.removeProperty("--stop");
+  });
+  waterline.addEventListener("keydown", event => {
+    const here = Number(waterline.getAttribute("aria-valuenow"));
+    const destination = {
+      ArrowLeft: here - 1, ArrowDown: here - 1, Home: 0,
+      ArrowRight: here + 1, ArrowUp: here + 1, End: buttons.length - 1
+    }[event.key];
+    if (destination === undefined) return;
+    event.preventDefault();
+    selectStop(destination);
+  });
 
   function readLocation() {
     const hash = location.hash.slice(1).toLowerCase();

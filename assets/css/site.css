@@ -144,7 +144,7 @@ h1 {
 
 .portfolio .site-shell {
   --stop: 0;
-  --journey: 740ms cubic-bezier(.36, .02, .16, 1);
+  --journey: 760ms cubic-bezier(.32, .06, .18, 1);
   min-height: 100svh;
 }
 
@@ -206,66 +206,51 @@ h1 {
   .filter-button:hover img { opacity: 1; transform: translateY(-2px); }
 }
 
-/* Interpolating the stop itself keeps the streetcar and both prints in
-   phase, including when a new click reverses an unfinished trip. */
-@property --route {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-.city-track, .city-car { --route: var(--stop); }
-
+/* The boat travels between the centres of the three illustrated buttons. */
 .city-line {
   grid-column: 1 / -1;
   position: relative;
   height: 24px;
   align-items: end;
   justify-items: center;
-  pointer-events: none;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
   color: var(--accent);
 }
+.city-line:active { cursor: grabbing; }
 
 .city-line::before {
   content: "";
   position: absolute;
-  inset: auto 2% 3px;
+  inset: auto 3% 5px;
   height: 1px;
-  background: linear-gradient(to right, transparent, #af997e 15% 85%, transparent);
+  background: linear-gradient(to right, transparent, #bba78b 18% 82%, transparent);
 }
 
 .city-line i {
   position: relative;
   width: 5px;
   height: 5px;
-  margin-bottom: 1px;
+  margin-bottom: 3px;
+  border: 1px solid #a48a69;
   border-radius: 50%;
-  background: #af997e;
+  background: var(--paper);
 }
 
-.city-silhouette {
+.city-boat {
   position: absolute;
   bottom: 3px;
-  width: 100%;
-  height: 20px;
-  color: #b39877;
-  opacity: .7;
-}
-
-.city-car {
-  position: absolute;
-  bottom: 2px;
   left: 0;
   width: calc(100% / 3);
-  transform: translateX(calc(100% * var(--route)));
+  transform: translate3d(calc(100% * var(--stop)), 0, 0);
 }
 
-.city-car svg { display: block; margin: auto; width: 32px; }
+.city-boat svg { display: block; margin: auto; width: 36px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ready .city-car, .ready .city-track {
-    will-change: transform;
-    transition: --route var(--journey);
+  .ready:not(.scrubbing) :is(.city-boat, .city-track) {
+    transition: transform var(--journey);
   }
   .ready .filter-button img { transition: transform 440ms ease, opacity 420ms ease; }
   .ready .filter-button { transition: color 240ms ease; }
@@ -426,63 +411,50 @@ h1 {
   background-position: center 72%;
 }
 
-/* Pan the original portrait prints at their native proportions. The left
-   bleed blends with the preceding scene only while crossing between stops. */
+/* Both margins look into the same print, exactly one stop apart. A step
+   brings the view on the right to the left without changing its scale. */
 .city-margin {
-  position: absolute;
+  position: fixed;
   inset-block: 0;
   width: calc((100% - var(--content)) / 2 - 5px);
+  /* Keep the tower tops and waterline in frame on ultrawide displays. */
+  max-width: 62svh;
+  container-type: size;
   overflow: hidden;
   pointer-events: none;
-  mask-image: linear-gradient(to var(--inside), black 43%, #000c 67%, #0004 87%, transparent);
-  opacity: .38;
+  mask-image: linear-gradient(to var(--inside), black 46%, #000c 68%, #0004 89%, transparent);
+  opacity: .32;
 }
 
-.west { left: 0; --inside: right; }
-.east { right: 0; --inside: left; }
+.west { left: 0; --inside: right; --offset: 0; }
+.east { right: 0; --inside: left; --offset: 1; }
 
 .city-track {
-  display: flex;
+  /* The bridge tower sits 10.5% across the print. Cap the stride so
+     that the last view reaches the sailboat without overshooting. */
+  --bridge: max(50cqw, 10.5%);
+  --stride: min(27%, (100% - 50cqw - var(--bridge)) / 3);
+  width: max(400%, 150cqh);
   height: 100%;
-  width: 112%;
-  transform: translate3d(calc(-100% * var(--route)), 0, 0);
-}
-
-.city-track > div { position: relative; flex: 0 0 100%; }
-.city-track > div::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 -10.71%;
-  background: var(--paper) var(--print) var(--focus) / cover no-repeat;
+  background: var(--paper) url("../images/embarcadero.webp") 50% 42% / cover no-repeat;
   background-blend-mode: multiply;
-  mask-image: linear-gradient(to right, transparent, black 9.68%);
+  transform: translate3d(calc(50cqw - var(--bridge) - var(--stride) * (var(--offset) + var(--stop))), 0, 0);
 }
 
-.west .city-mind { --print: url("../images/margin-mind-left.webp"); --focus: 42% 8%; }
-.east .city-mind { --print: url("../images/margin-mind-right.webp"); --focus: 56% 8%; }
-.west .city-soul { --print: url("../images/margin-soul-left.webp"); --focus: 46% 32%; }
-.east .city-soul { --print: url("../images/margin-soul-right.webp"); --focus: 58% 32%; }
-.west .city-body { --print: url("../images/margin-body-left.webp"); --focus: 57% 20%; }
-.east .city-body { --print: url("../images/margin-body-right.webp"); --focus: 53% 20%; }
-
-/* On narrow screens the same prints become watermarks. Keep the ink
-   light under the reading column and let it deepen in the open margins. */
+/* Where there is no room beside the text, use the shore as a watermark. */
 @media (max-width: 939px) {
   .portfolio { isolation: isolate; }
   .city-margin {
     z-index: -1;
-    width: 42%;
+    width: 46%;
     mask-image: linear-gradient(to var(--inside), black, #0009 48%, transparent),
                 linear-gradient(transparent 4%, black 23% 92%, transparent 99%);
     mask-composite: intersect;
-    opacity: .105;
+    opacity: .095;
   }
-  .city-soul {
-    mask-image: linear-gradient(#0003 32%, black 64%);
-  }
-  [data-section="soul"] .city-margin { opacity: .44; }
-  [data-section="soul"]:has(.reading) .city-margin { opacity: .13; }
-  [data-section="body"] .city-margin { opacity: .075; }
+  [data-section="soul"] .city-margin { opacity: .27; }
+  [data-section="soul"]:has(.reading) .city-margin { opacity: .11; }
+  [data-section="body"] .city-margin { opacity: .07; }
   @media (prefers-reduced-motion: no-preference) {
     .ready .city-margin { transition: opacity var(--journey); }
   }

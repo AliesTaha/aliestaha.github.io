@@ -39,7 +39,7 @@ permalink: /
           <img src="{{ '/assets/images/window-body.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
           <span>Body</span>
         </button>
-        {% include cable-car.svg %}
+        {% include waterline.html %}
       </div>
     </div>
   </div>
@@ -47,11 +47,7 @@ permalink: /
   <section class="writing" aria-label="Mind, Soul, Body">
     {% for edge in (1..2) %}
       <div class="city-margin {% if edge == 1 %}west{% else %}east{% endif %}" aria-hidden="true">
-        <div class="city-track">
-          <div class="city-mind"></div>
-          <div class="city-soul"></div>
-          <div class="city-body"></div>
-        </div>
+        <div class="city-track"></div>
       </div>
     {% endfor %}
     <div id="post-list">
