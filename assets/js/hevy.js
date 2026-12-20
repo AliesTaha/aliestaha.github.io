@@ -15,15 +15,27 @@
   const LB_PER_KG = 1 / 0.45359237;
   const DAYS = { W: 7, M: 30 };
   const MIN_GAP_DAYS = 7;
-  // Personal notes belong to these specific dates, never to a recurring
-  // month or a numbered gap. The Hevy refresh can change the gap boundaries.
+  // A gap can span several notes. Match the most specific date first,
+  // with a short version for the narrower readout on the strength chart.
   const GAP_NOTES = [
-    ["2025-10-10", "2025-10-26", "Midterm season"],
-    ["2025-12-04", "2025-12-22", "Exam season"],
-    ["2026-07-30", "2026-09-12", "Visiting family back home in Egypt"],
-    ["2026-10-19", "2026-10-25", "Midterm season"],
-    ["2026-12-01", "2026-12-17", "Two weeks of exams in December"]
-  ];
+    ["2025-10-10", "2025-10-16", "Third-year midterms. I sacrificed the gym for grades.", "Third-year midterms"],
+    ["2025-10-18", "2025-10-26", "Still midterm season."],
+    ["2025-12-04", "2025-12-14", "Third-year finals at Waterloo. Grades over the gym, again :)", "Waterloo finals"],
+    ["2025-12-16", "2025-12-22", "Still writing finals."],
+    ["2025-12-31", "2026-01-07", "First move to SF. Got my place and gym sorted for my Baseten internship.", "Moving to SF"],
+    ["2026-02-07", "2026-02-16", "complacency"],
+    ["2026-03-26", "2026-04-07", "complacency"],
+    ["2026-06-29", "2026-07-06", "Shipping my end-of-internship project.", "Shipping my project"],
+    ["2026-07-30", "2026-08-08", "complacency"],
+    ["2026-08-10", "2026-08-14", "Work travel for the Baseten offsite.", "Baseten offsite"],
+    ["2026-09-01", "2026-09-01", "Egypt to Spain."],
+    ["2026-08-16", "2026-09-01", "Back home in Egypt visiting family.", "Family in Egypt"],
+    ["2026-09-01", "2026-09-06", "A trip to Spain."],
+    ["2026-09-07", "2026-09-12", "Moved back to Waterloo and joined a gym.", "Moving to Waterloo"],
+    ["2026-07-30", "2026-09-12", "I let this break go on way too long.", ""],
+    ["2026-10-19", "2026-10-25", "Midterm season."],
+    ["2026-11-24", "2026-12-17", "I sacrificed the gym for exams. Again.", "Final exams"]
+  ].map(([start, end, text, short = text]) => ({ start, end, text, short }));
   const EXERCISES = exerciseButtons.map(button => button.dataset.strengthTab);
   const finite = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   const pounds = value => finite(value) ? value * LB_PER_KG : null;
@@ -155,10 +167,16 @@
       if (count < MIN_GAP_DAYS) continue;
       const start = days[first].date;
       const end = days[i].date;
-      const note = GAP_NOTES.find(([from, to]) => from <= end && to >= start);
-      const gap = { start, end, count, reason: note?.[2] || "" };
+      const gap = { start, end, count };
       gaps.push(gap);
-      for (let j = first; j <= i; j++) days[j].gap = gap;
+      // Clip notes to the actual break if a workout is added retroactively.
+      const notes = GAP_NOTES.filter(note => note.start <= end && note.end >= start)
+        .map(note => ({ ...note, start: note.start < start ? start : note.start, end: note.end > end ? end : note.end }));
+      for (let j = first; j <= i; j++) {
+        const row = days[j];
+        row.gap = gap;
+        row.note = notes.find(note => note.start <= row.date && row.date <= note.end);
+      }
     }
     return { days, gaps };
   }
@@ -166,6 +184,12 @@
   function dateSpan(start, end) {
     if (start === end) return dateLabel(end, true);
     return dateLabel(start, start.slice(0, 4) !== end.slice(0, 4)) + " – " + dateLabel(end, true);
+  }
+
+  function noteDates({ start, end }) {
+    if (start === end) return dateLabel(start, true);
+    if (start.slice(0, 7) !== end.slice(0, 7)) return dateSpan(start, end);
+    return dateLabel(start) + "–" + Number(end.slice(-2)) + ", " + end.slice(0, 4);
   }
 
   function part(tag, className, text) {
@@ -352,21 +376,34 @@
 
   const firstPost = [...postsByDate.keys()].filter(validDate).sort()[0];
   const preview = $("#post-preview");
+  const footnote = $(".gap-footnote");
+  const dayStatus = $("[data-day-status]");
   const navigation = document.querySelector(".writing-heading");
   let calendarDays = [];
-  let highlighted = [];
+  let activeNote;
 
-  function highlightGap(gap) {
-    if (gap?.start === highlighted[0]?.dataset.gap) return;
-    for (const cell of highlighted) cell.classList.remove("in-gap");
-    highlighted = gap ? calendar.querySelectorAll('[data-gap="' + gap.start + '"]') : [];
-    for (const cell of highlighted) cell.classList.add("in-gap");
+  const gapDay = row => (stamp(row.date) - stamp(row.gap.start)) / DAY + 1;
+
+  function showFootnote(row) {
+    const note = row?.note ?? row?.gap;
+    if (note) $("[data-gap-progress]").textContent = "Day " + gapDay(row) + " of " + row.gap.count;
+    if (note === activeNote) return;
+    activeNote = note;
+    footnote.hidden = !note;
+    dayStatus.classList.toggle("health-visually-hidden", !!note);
+    for (const cell of calendar.querySelectorAll(".in-gap")) cell.classList.remove("in-gap");
+    if (!note) return;
+    $("[data-note-dates]").textContent = noteDates(note);
+    $("[data-gap-note]").textContent = note.text || "";
+    const first = (stamp(note.start) - stamp(calendarDays[0].date)) / DAY;
+    const last = (stamp(note.end) - stamp(calendarDays[0].date)) / DAY;
+    for (let i = first; i <= last; i++) cells[i].classList.add("in-gap");
   }
 
   function gapContext(index) {
     const row = calendarDays[index];
     if (row.estimated) return row.sessions ? "Estimated training day" : "Estimated rest day";
-    if (row.gap) return "Day " + ((stamp(row.date) - stamp(row.gap.start)) / DAY + 1) + " of a " + row.gap.count + "-day gap";
+    if (row.gap) return "Day " + gapDay(row) + " of a " + row.gap.count + "-day gap";
     for (let distance = 1; distance <= 7; distance++) {
       const before = calendarDays[index + distance]?.gap;
       const after = calendarDays[index - distance]?.gap;
@@ -392,54 +429,37 @@
       dateLabel(calendarDays[index].date, true),
       ...posts.map(post => post.section + " · " + post.link.textContent),
       gapContext(index),
-      calendarDays[index].gap?.reason
+      calendarDays[index].note?.text
     ].filter(Boolean).join(". "));
     return cell;
   }
 
-  // Pin a note to the visible part of the break so it stays still as the
-  // pointer crosses days. A publication stays pinned to its date.
+  // Only publication links float above the calendar. Leave the footnote clear.
   function positionPreview() {
     if (preview.hidden || body.hidden || selectedDay === null) return;
     const box = preview.parentElement.getBoundingClientRect();
     const cell = cells[selectedDay].getBoundingClientRect();
     const grid = calendar.getBoundingClientRect();
-    let center = cell.left + cell.width / 2 - box.left;
+    const center = cell.left + cell.width / 2 - box.left;
     if (center < 34 || center > box.width) return inspectLog(null);
-    const gapOnly = preview.classList.contains("gap-only");
-    if (gapOnly) {
-      const first = Math.max(34, highlighted[0].getBoundingClientRect().left - box.left);
-      const last = Math.min(box.width, highlighted[highlighted.length - 1].getBoundingClientRect().right - box.left);
-      center = (first + last) / 2;
-    }
     const left = Math.max(-8, Math.min(center - preview.offsetWidth / 2, box.width - preview.offsetWidth + 8));
     const space = preview.offsetHeight + 16;
-    const anchor = gapOnly ? grid : cell;
     const lowerRows = cell.top > grid.top + calendar.clientHeight * .6;
     const navBottom = Math.max(0, navigation.getBoundingClientRect().bottom);
-    const below = anchor.top - navBottom < space || (!gapOnly && lowerRows && anchor.bottom + space < window.innerHeight);
+    const below = cell.top - navBottom < space || (footnote.hidden && lowerRows && cell.bottom + space < window.innerHeight);
+    const bottom = footnote.hidden ? cell.bottom : box.bottom;
     preview.classList.toggle("below", below);
     preview.style.left = left + "px";
-    preview.style.top = (below ? anchor.bottom + 9 : anchor.top - preview.offsetHeight - 9) - box.top + "px";
+    preview.style.top = (below ? bottom + 9 : cell.top - preview.offsetHeight - 9) - box.top + "px";
     preview.style.setProperty("--pin", center - left + "px");
   }
 
   function previewDay(index) {
     const row = calendarDays[index];
     const date = row?.date;
-    const gap = row?.gap;
     const posts = postsByDate.get(date);
-    preview.hidden = !posts && !gap;
-    if (preview.hidden) return;
-    preview.classList.toggle("gap-only", !posts);
-    $("[data-gap-note]").textContent = gap?.reason || "";
-    if (!posts) {
-      $("[data-post-date]").textContent = dateSpan(gap.start, gap.end) + " · " + gap.count + " days";
-      $("[data-post-links]").replaceChildren();
-      $("[data-post-context]").textContent = "";
-      positionPreview();
-      return;
-    }
+    preview.hidden = !posts;
+    if (!posts) return;
     const sections = new Set(posts.map(post => post.section));
     $("[data-post-date]").textContent = [...sections].join(" & ") + " · " + dateLabel(date, true);
     $("[data-post-links]").replaceChildren(...posts.map(post => {
@@ -447,7 +467,7 @@
       if (posts.length === 1) link.tabIndex = -1;
       return link;
     }));
-    $("[data-post-context]").textContent = gapContext(index);
+    $("[data-post-context]").textContent = row.note ? "" : gapContext(index);
     if (posts.length > 1) cells[index].setAttribute("aria-expanded", "true");
     positionPreview();
   }
@@ -474,7 +494,7 @@
     if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || preview.hidden) return;
+    if (event.key !== "Escape" || selectedDay === null) return;
     if (preview.contains(event.target)) cells[selectedDay]?.focus({ preventScroll: true });
     inspectLog(null);
   });
@@ -570,7 +590,7 @@
     if (previous?.hasAttribute("aria-expanded")) previous.setAttribute("aria-expanded", "false");
     selectedDay = index;
     cells[index]?.classList.add("inspecting");
-    highlightGap(row?.gap);
+    showFootnote(row);
     traceLifts();
 
     let reading = "";
@@ -578,11 +598,10 @@
       const status = row.sessions === null ? "Unavailable" : row.sessions ? "Trained" : row.gap ? gapContext(index) : "Skipped";
       reading = [dateLabel(row.date, true), status, row.estimated && "Estimated"].filter(Boolean).join(" · ");
     }
-    const detail = $("[data-log-detail]");
-    detail.textContent = reading;
+    dayStatus.textContent = reading;
     const lifts = row && bundles.filter(bundle => bundle.links.has(row.date)).map(bundle => liftLabel(bundle.button));
-    if (lifts?.length) detail.append(part("span", "health-visually-hidden", ". " + lifts.join(", ")));
-    const description = [reading, row?.gap?.reason].filter(Boolean).join(". ");
+    if (lifts?.length) dayStatus.append(part("span", "health-visually-hidden", ". " + lifts.join(", ")));
+    const description = [reading, row?.note?.text].filter(Boolean).join(". ");
     const label = cells[index]?.getAttribute("aria-label") || description || "Daily training log";
     calendar.setAttribute("aria-label", label + ". Use arrow keys to explore dates.");
     previewDay(index);
@@ -591,7 +610,7 @@
   function inspectTarget(event) {
     const target = event.target.closest("[data-index]");
     if (!target) {
-      if (event.type === "pointerover" && highlighted.length && preview.classList.contains("gap-only")) inspectLog(null);
+      if (event.type === "pointerover" && activeNote && preview.hidden) inspectLog(null);
       return;
     }
     const index = Number(target.dataset.index);
@@ -686,7 +705,7 @@
     let detail = "No measurements for this lift in this period";
     if (point) detail = measured ? set : missing;
     else if (row?.sessions === null) detail = "Log unavailable";
-    else if (row?.gap) detail = row.gap.reason || row.gap.count + "-day gap";
+    else if (row?.gap) detail = row.note?.short || row.gap.count + "-day gap";
     else if (row) detail = row.sessions === 0 ? "Skipped" : "Lift not logged";
     const label = date || point?.date;
     $("[data-strength-detail]").textContent = [label && dateLabel(label, true), detail].filter(Boolean).join(" · ");

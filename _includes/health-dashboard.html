@@ -8,8 +8,8 @@
       </div>
     </header>
     <div data-lifting-content hidden>
-      <p class="body-intro">I log my <a href="#strength">sets</a> in Hevy. Each square is a day. A gap means 7+ days off in a row.</p>
-      <p class="body-aside">I’m often deep in a project during those gaps.</p>
+      <p class="body-intro">I log my <a href="#strength">sets</a> in Hevy. Each square is a day.</p>
+      <p class="body-aside">I left notes where I took 7+ days off in a row.</p>
       <div class="log-summary">
         <div class="log-totals">
           <p data-log-summary></p>
@@ -26,14 +26,20 @@
           <p data-post-date></p>
           <div data-post-links></div>
           <p data-post-context></p>
-          <p data-gap-note></p>
         </div>
         <div class="history-scroll" data-history-scroll>
           <div class="calendar" data-calendar tabindex="0" role="group" aria-label="Daily training log"></div>
         </div>
         <div class="log-footer">
           <button type="button" data-week-step="-1" aria-label="Show earlier weeks" hidden>‹</button>
-          <p class="log-reading" data-log-detail aria-live="polite" aria-atomic="true"></p>
+          <p class="log-reading" data-log-detail aria-live="polite" aria-atomic="true">
+            <span data-day-status></span>
+            <span class="gap-footnote" hidden>
+              <span data-note-dates></span>
+              <em data-gap-note></em>
+              <span data-gap-progress aria-hidden="true"></span>
+            </span>
+          </p>
           <button type="button" data-week-step="1" aria-label="Show later weeks" hidden>›</button>
         </div>
       </div>
