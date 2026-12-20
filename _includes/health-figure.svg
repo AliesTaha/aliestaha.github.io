@@ -1,7 +1,5 @@
 <svg class="health-body-figure" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1536" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" fill="none">
   <defs>
-    <!-- Trim the original drawing's white paper to its outline. The whole athlete
-         is one opaque foreground layer, including while the dial is moving. -->
     <clipPath id="health-silhouette">
       <path clip-rule="evenodd" d="
         M429 124 Q425 65 495 54 Q550 42 594 82 L658 46 Q675 37 702 46 L785 73
@@ -24,15 +22,6 @@
         Q730 186 759 174 L731 137 Q704 112 684 103 Q663 151 638 156Z"/>
     </clipPath>
   </defs>
-  <g class="health-dial" transform="translate(512 690)">
-    <circle r="480" stroke="var(--line)" stroke-width="2"/>
-    <circle r="450" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 10"/>
-    <path data-dial-ticks stroke="var(--health-muted-accent)" stroke-width="2"/>
-    <g transform="rotate(110)">
-      <circle data-dial-arc r="480" pathLength="360" stroke="var(--health-accent)" stroke-width="4" stroke-dasharray="0 360"/>
-      <circle data-dial-hand cx="480" cy="0" r="14" fill="var(--health-accent)" stroke="var(--paper)" stroke-width="5" visibility="hidden"/>
-    </g>
-  </g>
   <g data-athlete>
     <image class="health-body-portrait" data-src="{{ '/assets/images/health-portrait.webp' | relative_url }}?v={{ site.asset_version }}" width="1024" height="1536" clip-path="url(#health-silhouette)"/>
     <g class="health-body-points" fill="var(--health-accent)">

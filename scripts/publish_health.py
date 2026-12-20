@@ -88,12 +88,17 @@ LIFTING_STRENGTH_FIVE = tuple(
     {**item, "metric_label": "Reps per workout"} if item["key"] == "pullups" else item
     for item in LIFTING_STRENGTH_LEGACY
 )
-LIFTING_STRENGTH = (
+LIFTING_STRENGTH_EIGHT = (
     {**LIFTING_STRENGTH_FIVE[0], "label": "Incline"},
     *LIFTING_STRENGTH_FIVE[1:],
     {"key": "raises", "label": "Laterals", "variant": "Lateral Raise (Dumbbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
     {"key": "flatbench", "label": "Flat bench", "variant": "Bench Press (Barbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
     {"key": "pushdowns", "label": "Pushdowns", "variant": "Triceps Pushdown", "metric_label": "Estimated 1RM", "unit": "kg"},
+)
+LIFTING_STRENGTH = (
+    *LIFTING_STRENGTH_EIGHT,
+    {"key": "pulldowns", "label": "Lat pulldown", "variant": "Lat Pulldown (Cable)", "metric_label": "Estimated 1RM", "unit": "kg"},
+    {"key": "overhead", "label": "Overhead press", "variant": "Overhead Press (Barbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
 )
 # Explicit user correction, not an automatic outlier filter or a workout deletion.
 STRENGTH_EXCLUDED_DATES = {"bench": {"2025-10-05"}}
@@ -114,9 +119,13 @@ LIFTING_METHODOLOGY_V2_FIVE = {
     "pullups": "Reps per workout sums repetitions across all normal, dropset, and failure sets of the fixed Pull Up exercise within one workout, including repeated entries of that exercise. Warmups and explicitly added-weight sets are excluded. Missing or invalid eligible set data makes that workout total unknown; totals are never partial. If several workouts share a local calendar date, the point is the greatest complete workout total, not their sum. No eligible sets gives a null point; explicitly recorded zero repetitions gives zero. The point's reps field is the workout total, not one contributing set.",
     "strength_corrections": "The user-identified incorrect Incline Bench Press (Dumbbell) strength observation on 2025-10-05 is excluded. Its workout and all daily totals remain intact; no other exercise or date is filtered.",
 }
-LIFTING_METHODOLOGY_V2 = {
+LIFTING_METHODOLOGY_V2_EIGHT = {
     **LIFTING_METHODOLOGY_V2_FIVE,
     "strength": "Each chart follows one fixed Hevy exercise. Incline dumbbell presses and flat barbell presses have separate histories. Loaded exercises use the best normal, dropset or failure set on each local training date. Warmups are excluded. Dates without that exercise have no point. An exercise with no usable measurement has a null point.",
+}
+LIFTING_METHODOLOGY_V2 = {
+    **LIFTING_METHODOLOGY_V2_EIGHT,
+    "strength": LIFTING_METHODOLOGY_V2_EIGHT["strength"] + " Lat pulldowns use the cable variation and overhead presses use the barbell variation.",
 }
 
 
@@ -193,6 +202,7 @@ def validate_lifting_snapshot(snapshot, now=None):
         # Old snapshots are readable for comparison. Only the current list can be published.
         for methodology, definitions in (
             (LIFTING_METHODOLOGY_V2, LIFTING_STRENGTH),
+            (LIFTING_METHODOLOGY_V2_EIGHT, LIFTING_STRENGTH_EIGHT),
             (LIFTING_METHODOLOGY_V2_FIVE, LIFTING_STRENGTH_FIVE),
             (LIFTING_METHODOLOGY_V2_LEGACY, LIFTING_STRENGTH_LEGACY),
         ):

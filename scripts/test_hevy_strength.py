@@ -18,21 +18,26 @@ class StrengthTests(unittest.TestCase):
                         for lift in publisher.LIFTING_STRENGTH}
         self.catalog["rope"] = {"title": "Triceps Rope Pushdown", "type": "weight_reps"}
         self.catalog["other"] = {"title": "Incline Bench Press (Barbell)", "type": "weight_reps"}
-        self.prior = {lift["key"]: lift["key"] for lift in publisher.LIFTING_STRENGTH_FIVE}
+        self.catalog["machine"] = {"title": "Lat Pulldown (Machine)", "type": "weight_reps"}
+        self.catalog["dumbbells"] = {"title": "Overhead Press (Dumbbell)", "type": "weight_reps"}
+        self.prior = {lift["key"]: lift["key"] for lift in publisher.LIFTING_STRENGTH_EIGHT}
         self.selected = hevy.select_strength_templates(self.catalog, self.prior)
         self.workouts = [
             {"start_time": "2025-10-05T18:00:00Z", "exercises": [
                 exercise("bench", 12), exercise("flatbench", 60), exercise("other", 90),
                 exercise("raises", 5), exercise("raises", 10, kind="warmup"),
-                exercise("pushdowns", 25), exercise("rope", 30)]},
+                exercise("pushdowns", 25), exercise("rope", 30),
+                exercise("pulldowns", 40), exercise("machine", 75),
+                exercise("overhead", 35), exercise("dumbbells", 50)]},
             {"start_time": "2025-10-06T01:00:00Z", "exercises": [exercise("raises", 6)]},
             {"start_time": "2025-10-06T15:00:00Z", "exercises": [exercise("raises", 0)]},
         ]
 
     def test_new_pins_and_separate_lifts(self):
-        self.assertEqual(self.selected, {**self.prior, "raises": "raises",
-                                         "flatbench": "flatbench", "pushdowns": "pushdowns"})
+        self.assertEqual(self.selected, {**self.prior, "pulldowns": "pulldowns", "overhead": "overhead"})
         series = {item["key"]: item["series"] for item in hevy.strength_history(self.workouts, self.selected)}
+        self.assertEqual(series["pulldowns"][0]["weight_kg"], 40)
+        self.assertEqual(series["overhead"][0]["weight_kg"], 35)
         self.assertEqual(series["bench"], [])  # The incline correction applies only to incline.
         self.assertEqual(series["flatbench"][0]["weight_kg"], 60)
         self.assertEqual(series["pushdowns"][0]["weight_kg"], 25)
@@ -46,6 +51,7 @@ class StrengthTests(unittest.TestCase):
         with self.assertRaises(publisher.PublishError):
             publisher.validate_lifting_snapshot({**snapshot, "strength": snapshot["strength"][:5]})
         for definitions, methodology in (
+                (publisher.LIFTING_STRENGTH_EIGHT, publisher.LIFTING_METHODOLOGY_V2_EIGHT),
                 (publisher.LIFTING_STRENGTH_FIVE, publisher.LIFTING_METHODOLOGY_V2_FIVE),
                 (publisher.LIFTING_STRENGTH_LEGACY, publisher.LIFTING_METHODOLOGY_V2_LEGACY)):
             previous = {**snapshot, "methodology": methodology,

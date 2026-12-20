@@ -45,6 +45,12 @@
       <button type="button" role="tab" id="strength-title" aria-controls="strength" aria-selected="true">Strength</button>
       <button type="button" role="tab" id="vitals-title" aria-controls="vitals" aria-selected="false" tabindex="-1">Vitals</button>
     </div>
+    <button type="button" class="lift-index" data-lift-index hidden>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
+        <path d="M1 7V4a3 3 0 0 1 6 0v3zM9 7V4a3 3 0 0 1 6 0v3zM1 15v-3a3 3 0 0 1 6 0v3zM9 15v-3a3 3 0 0 1 6 0v3z"/>
+      </svg>
+      All lifts
+    </button>
     <span class="strength-period" data-strength-period hidden></span>
     <div class="health-chart-toolbar">
       <p id="health-range-label"></p>
@@ -62,30 +68,34 @@
 
   <div class="body-views">
     <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
-      <div data-lifting-content hidden>
-        {% assign station_count = page.strength_lifts | size %}
-        <div class="gym" data-gym style="--station-count: {{ station_count }}">
-          <div class="gym-viewport">
-            <div class="gym-room" data-gym-room aria-hidden="true">
-              {% include gym-art.svg %}
-              {% for lift in page.strength_lifts %}
-                {% assign station = lift[0] %}
-                <div class="gym-station" data-gym-station="{{ station }}">
-                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async">
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-          <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
+      <div class="strength-content" data-lifting-content hidden>
+        <div class="gym" data-gym>
+          {% include gym-art.svg %}
+          <button type="button" class="lift-step" data-lift-step="-1" hidden></button>
+          <div class="gym-room" role="group" aria-label="Show progress by exercise">
             {% for lift in page.strength_lifts %}
-              <button type="button" id="strength-tab-{{ lift[0] }}" data-strength-tab="{{ lift[0] }}" aria-controls="strength-panel" aria-expanded="false">{{ lift[1] }}</button>
+              {% assign station = lift[0] %}
+              {% assign offset = forloop.index0 | modulo: 5 | times: -200 %}
+              <button type="button" class="lift" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">
+                <span class="gym-station" data-gym-station="{{ station }}" aria-hidden="true">
+                  <svg class="gym-architecture" viewBox="0 0 200 300" fill="none" focusable="false">
+                    <g clip-path="url(#gym-opening)">
+                      <use class="gym-view" href="#gym-{% if forloop.index <= 5 %}bay{% else %}bridge{% endif %}" x="{{ offset }}"/>
+                    </g>
+                    <use href="#gym-frame"/>
+                  </svg>
+                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async" draggable="false">
+                </span>
+                <span class="lift-label">{{ lift[1] }}</span>
+              </button>
             {% endfor %}
           </div>
+          <button type="button" class="lift-step" data-lift-step="1" hidden></button>
         </div>
-        <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
+        <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-variant" hidden>
           <div class="strength-progress">
             <div class="strength-toolbar">
-              <h3 data-strength-variant></h3>
+              <h3 id="strength-variant" data-strength-variant aria-live="polite"></h3>
               <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
                 <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
                 <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
@@ -118,10 +128,6 @@
             <button type="button" data-overview disabled>Overview</button>
             <button type="button" data-step="1" aria-label="Next day">›</button>
           </div>
-          <p class="health-attendance" title="Hevy totals for the 14 days ending on this date" data-attendance></p>
-          <button type="button" class="health-replay" data-replay>
-            <span data-replay-label>Play month</span>
-          </button>
           <article class="health-card health-card-sleep" data-health-metric="sleep_performance" aria-labelledby="sleep-score-label">
             <div class="health-card-heading"><h3 id="sleep-score-label">Sleep score</h3><span class="health-card-trend" data-metric-trend></span></div>
             <p class="health-card-value" data-metric-value></p>
@@ -163,7 +169,6 @@
         <div class="health-chart-legend">
           <span class="health-legend-daily">Daily</span>
           <span class="health-legend-ema" id="health-ema-label">7-day EMA</span>
-          <p>Figure size tracks gym days over the past 14 days.</p>
         </div>
       </div>
     </section>

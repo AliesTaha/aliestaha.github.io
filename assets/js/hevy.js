@@ -47,59 +47,40 @@
 
   const gym = $("[data-gym]");
   const stations = Array.from(gym.querySelectorAll("[data-gym-station]"));
-  const viewport = gym.querySelector(".gym-viewport");
+  const showAll = $("[data-lift-index]");
+  const steps = Array.from(gym.querySelectorAll("[data-lift-step]"));
   const bestButton = $("[data-strength-best]");
-
-  function toggleExercise(key) {
-    chooseExercise(key, progress.hidden || exercise !== key);
-  }
-
-  // A swipe can browse the illustrations without opening the chart.
-  const room = $("[data-gym-room]");
-  const compactGym = matchMedia("(max-width: 640px)");
-  // Touch browsers can synthesize mouse events after tapping a date.
   const canHover = matchMedia("(any-hover: hover)");
   const mouseHover = event => event.pointerType === "mouse" && canHover.matches;
-  let drag = null;
-  function releaseDrag() {
-    drag = null;
-    room.classList.remove("dragging");
-    room.style.removeProperty("--drag");
-    queueWeb();
+  const adjacent = step => (EXERCISES.indexOf(exercise) + step + EXERCISES.length) % EXERCISES.length;
+  const liftLabel = button => button.querySelector(".lift-label").textContent;
+
+  function closeLift() {
+    chooseExercise(exercise, false);
+    exerciseButtons[EXERCISES.indexOf(exercise)].focus({ preventScroll: true });
   }
 
-  viewport.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    drag = {
-      x: event.clientX, y: event.clientY, width: room.clientWidth / stations.length,
-      station: event.target.closest("[data-gym-station]")?.dataset.gymStation
-    };
-    viewport.setPointerCapture(event.pointerId);
-  });
-  viewport.addEventListener("pointermove", event => {
-    if (!drag || !event.isPrimary || !compactGym.matches || reducedMotion.matches) return;
-    const distance = event.clientX - drag.x;
-    room.classList.add("dragging");
-    room.style.setProperty("--drag", Math.max(-drag.width, Math.min(drag.width, distance)) + "px");
-    queueWeb();
-  });
-  viewport.addEventListener("lostpointercapture", releaseDrag);
-  viewport.addEventListener("pointerup", event => {
-    if (!event.isPrimary || !drag) return;
-    const travel = event.clientX - drag.x;
-    const vertical = Math.abs(event.clientY - drag.y);
-    const target = drag.station;
-    releaseDrag();
-    if (Math.abs(travel) > 32) {
-      if (!compactGym.matches || vertical > Math.abs(travel)) return;
-      const next = EXERCISES.indexOf(exercise) - Math.sign(travel);
-      chooseExercise(EXERCISES[next], !progress.hidden);
-    } else if (target && vertical < 12 && Math.abs(travel) < 12) {
-      if (selectedDay !== null) inspectLog(null);
-      exerciseButtons[EXERCISES.indexOf(target)].focus({ preventScroll: true });
-      toggleExercise(target);
-    }
-  });
+  showAll.addEventListener("click", closeLift);
+  steps.forEach(button => button.addEventListener("click", () => {
+    chooseExercise(EXERCISES[adjacent(Number(button.dataset.liftStep))], true);
+  }));
+
+  // Only the single-lift view accepts a horizontal swipe. A vertical pan
+  // stays with the browser, and the gallery always has ten real buttons.
+  let startTouch = null;
+  gym.addEventListener("touchstart", event => {
+    startTouch = !progress.hidden && event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  gym.addEventListener("touchend", event => {
+    if (!startTouch || progress.hidden) return;
+    const dx = event.changedTouches[0].clientX - startTouch.clientX;
+    const dy = event.changedTouches[0].clientY - startTouch.clientY;
+    startTouch = null;
+    if (Math.abs(dx) < 42 || Math.abs(dy) > Math.abs(dx)) return;
+    event.preventDefault();
+    chooseExercise(EXERCISES[adjacent(-Math.sign(dx))], true);
+  }, { passive: false });
+  gym.addEventListener("touchcancel", () => { startTouch = null; }, { passive: true });
 
   function shadeGaps(svg, period, x, pad, height, width) {
     const dayWidth = (width - pad.left - pad.right) / ((stamp(period.end) - stamp(period.start)) / DAY || 1);
@@ -227,8 +208,9 @@
         group.append(path);
       }
       const pin = svgElement("circle", { r: 2.6 });
-      group.append(pin);
-      return { key, group, links, pin, station: stations[index], button: exerciseButtons[index] };
+      const stem = svgElement("path", { class: "lift-stem" });
+      group.append(stem, pin);
+      return { key, group, links, pin, stem, station: stations[index], button: exerciseButtons[index] };
     });
     web.replaceChildren(...bundles.map(bundle => bundle.group));
     queueWeb();
@@ -246,14 +228,21 @@
     const box = web.getBoundingClientRect();
     const grid = $(".log-columns").getBoundingClientRect();
     const axis = $(".weekday-labels").getBoundingClientRect();
-    const scene = viewport.getBoundingClientRect();
+    const scene = gym.getBoundingClientRect();
     const bottom = grid.bottom - box.top;
-    const y = scene.top - box.top + scene.height * 10 / 330;
+    const top = scene.top - box.top;
     const draw = [];
-    for (const { station, links, group, pin } of bundles) {
-      const rect = station.getBoundingClientRect();
-      const x = rect.left + rect.width / 2 - box.left;
-      const visible = x > 0 && x < box.width;
+    for (const { station, button, links, group, pin, stem } of bundles) {
+      const slot = button.getBoundingClientRect();
+      // Anchor to the resting arch, independent of hover or entry transforms.
+      const x = slot.left + slot.width / 2 - box.left;
+      const y = slot.top + station.offsetTop + station.offsetHeight / 30 - box.top;
+      const visible = slot.width > 0 && x > 0 && x < box.width;
+      // Bundle lower rows into one fine line between windows before fanning
+      // out to the log. This keeps the upper illustrations unobscured.
+      const lower = slot.top > scene.top + 1;
+      const jointX = lower ? x + (x > box.width / 2 ? 1 : -1) * slot.width * .47 : x;
+      const jointY = lower ? top : y;
       const lines = [];
       if (visible) {
         for (const { cell, path } of links.values()) {
@@ -265,18 +254,20 @@
           }
           const end = cx - box.left;
           const cy = grid.top - box.top + cell.offsetTop + square.height / 2;
-          const side = end + Math.sign(x - end) * square.width / 2;
+          const side = end + Math.sign(jointX - end) * square.width / 2;
           const depth = (bottom - cy) / grid.height;
-          const d = `M${x},${y} C${x + (side - x) * .22},${y - 40 - depth * 34} ${side},${bottom + 56 - depth * 24} ${side},${bottom} V${cy} H${end}`;
+          const d = `M${jointX},${jointY} C${jointX + (side - jointX) * .22},${jointY - 40 - depth * 34} ${side},${bottom + 56 - depth * 24} ${side},${bottom} V${cy} H${end}`;
           lines.push([path, d]);
         }
       }
-      draw.push({ group, pin, x, lines, visible });
+      const trunk = lower ? `M${x},${y} C${x},${y-24} ${jointX},${y-5} ${jointX},${y-60} V${jointY}` : "";
+      draw.push({ group, pin, stem, trunk, x, y, lines, visible });
     }
-    web.style.height = (y + 5) + "px";
-    for (const { group, pin, x, lines, visible } of draw) {
+    web.style.height = (top + scene.height) + "px";
+    for (const { group, pin, stem, trunk, x, y, lines, visible } of draw) {
       group.style.display = visible && lines.some(([, d]) => d) ? "" : "none";
       if (!visible) continue;
+      stem.setAttribute("d", trunk);
       pin.setAttribute("cx", x);
       pin.setAttribute("cy", y);
       for (const [path, d] of lines) {
@@ -284,11 +275,7 @@
         else path.removeAttribute("d");
       }
     }
-    if (room.getAnimations().length) queueWeb();
   }
-  room.addEventListener("transitionend", event => {
-    if (event.target === room && event.propertyName === "transform") queueWeb();
-  });
 
   function traceLifts() {
     const date = calendarDays[selectedDay]?.date;
@@ -478,8 +465,6 @@
     previewTap = null;
   });
   document.addEventListener("pointerdown", event => {
-    // A swipe can reveal other lifts from the same day.
-    if (compactGym.matches && viewport.contains(event.target)) return;
     if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
   }, { passive: true });
   preview.addEventListener("pointerleave", event => {
@@ -513,7 +498,6 @@
 
   function renderLog() {
     if (body.hidden || logRenderedFor === rows) return;
-    // Load the entire strip before the first swipe, including offscreen stations.
     stations.forEach(station => { station.querySelector("img").loading = "eager"; });
     const atEnd = !logRenderedFor || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 2;
     const trained = rows.filter(row => row.sessions > 0).length;
@@ -596,7 +580,7 @@
     }
     const detail = $("[data-log-detail]");
     detail.textContent = reading;
-    const lifts = row && bundles.filter(bundle => bundle.links.has(row.date)).map(bundle => bundle.button.textContent);
+    const lifts = row && bundles.filter(bundle => bundle.links.has(row.date)).map(bundle => liftLabel(bundle.button));
     if (lifts?.length) detail.append(part("span", "health-visually-hidden", ". " + lifts.join(", ")));
     const description = [reading, row?.gap?.reason].filter(Boolean).join(". ");
     const label = cells[index]?.getAttribute("aria-label") || description || "Daily training log";
@@ -621,7 +605,6 @@
     if (mouseHover(event) && !preview.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("focusout", event => {
-    if (drag && compactGym.matches) return;
     if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("keydown", event => {
@@ -722,7 +705,7 @@
       ? `${item.variant}. ${dateLabel(point.date, true)}. ${measured ? `${item.metric_label}: ${number(point.value, 2)} ${item.unit}.${set ? ` Logged set: ${set}.` : ""}${aggregation ? ` ${aggregation}.` : ""}` : `${missing}.`}`
       : date ? dateLabel(date, true) + ". " + detail : description;
     svg.setAttribute("aria-label", accessible);
-    strengthChart.setAttribute("aria-label", `${accessible} Use left and right arrows to inspect workout days, Home and End to jump, and Escape to clear.`);
+    strengthChart.setAttribute("aria-label", `${accessible} Use left and right arrows to inspect workout days, Home and End to jump, and Escape to return to all lifts.`);
   }
   // One observation per measured lift day. Compute before cropping the date
   // range so switching from All to Month never changes an overlapping EMA.
@@ -780,7 +763,7 @@
     rangeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
     $("[data-strength-period]").textContent = dateSpan(window.start, window.end);
     bestButton.hidden = true;
-    $("[data-strength-variant]").textContent = item?.variant || $("[aria-expanded='true'][data-strength-tab]").textContent;
+    $("[data-strength-variant]").textContent = item?.variant || liftLabel($("[aria-expanded='true'][data-strength-tab]"));
     $("[data-strength-metric]").textContent = item?.metric_label || (exercise === "pullups" ? "Reps per workout" : "Estimated 1RM");
     $("[data-strength-unit]").textContent = item?.unit || (exercise === "pullups" ? "reps" : "lb");
     if (!item) {
@@ -846,31 +829,53 @@
   }
   function chooseExercise(key, expanded) {
     const wasOpen = !progress.hidden;
-    if (!EXERCISES.includes(key) || (exercise === key && expanded === wasOpen)) return;
+    const index = EXERCISES.indexOf(key);
+    if (index < 0 || (exercise === key && expanded === wasOpen)) return;
+    const art = stations[index];
+    const before = art.getBoundingClientRect();
+    const direction = index === adjacent(1) ? 1 : -1;
     exercise = key;
+    hoveredLift = null;
     strengthSelected = null;
     strengthGeometry = null;
-    gym.style.setProperty("--station", EXERCISES.indexOf(key));
-    stations.forEach(station => station.classList.toggle("is-active", expanded && station.dataset.gymStation === key));
+    gym.classList.toggle("examining", expanded);
     exerciseButtons.forEach(button => {
-      button.setAttribute("aria-expanded", String(expanded && button.dataset.strengthTab === key));
+      const active = expanded && button.dataset.strengthTab === key;
+      button.setAttribute("aria-expanded", String(active));
+      button.setAttribute("aria-label", liftLabel(button) + (active ? " · Return to all lifts" : ""));
     });
+    steps.forEach(button => {
+      const step = Number(button.dataset.liftStep);
+      const label = liftLabel(exerciseButtons[adjacent(step)]);
+      button.textContent = label;
+      button.setAttribute("aria-label", (step < 0 ? "Previous lift, " : "Next lift, ") + label);
+      button.hidden = !expanded;
+    });
+    showAll.hidden = !expanded;
     $("[data-strength-period]").hidden = !expanded;
-    progress.setAttribute("aria-labelledby", "strength-tab-" + key);
-    progress.inert = !expanded;
     progress.hidden = !expanded;
     traceLifts();
     queueWeb();
-    if (!expanded || !rows.length) return;
-    renderStrength();
-    if (!wasOpen || reducedMotion.matches) return;
-    const options = { duration: 400, easing: "cubic-bezier(.2,.8,.2,1)" };
-    $(".strength-readout").animate([{ opacity: .25, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], options);
-    strengthChart.querySelectorAll(".strength-point, .strength-ring").forEach(point => {
-      const delay = 180 * point.cx.baseVal.value / strengthChart.clientWidth;
-      point.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }],
-        { ...options, delay, fill: "backwards" });
+    if (expanded && rows.length) renderStrength();
+    // A first-row tap on a phone can leave the chart below the fold.
+    // Bring it just into view once, never on lift or tab changes.
+    if (expanded && !wasOpen && progress.getBoundingClientRect().bottom > window.innerHeight) {
+      progress.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+    }
+    if (reducedMotion.matches) return;
+
+    // Move the selected drawing from its actual grid position, so it stays
+    // recognizable on the way into and out of the detail view.
+    const after = art.getBoundingClientRect();
+    const move = wasOpen && expanded
+      ? { opacity: 0, transform: "translateX(" + direction * 28 + "px)" }
+      : { transform: "translate(" + (before.left - after.left) + "px," + (before.top - after.top) + "px) scale(" + before.width / after.width + ")" };
+    art.animate([{ ...move, transformOrigin: "0 0" }, { opacity: 1, transform: "none", transformOrigin: "0 0" }], {
+      duration: 360, easing: "cubic-bezier(.23,.78,.25,1)"
     });
+    if (wasOpen && expanded) {
+      progress.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260 });
+    }
   }
   function strengthPointer(event) {
     if (!strengthGeometry) return;
@@ -931,9 +936,6 @@
       publication = data;
       rows = received.days;
       gaps = received.gaps;
-      // The two feeds can finish loading in either order.
-      body.trainingDays = rows;
-      body.dispatchEvent(new Event("trainingchange"));
       strength = exercises;
       refreshFailed = false;
       status.removeAttribute("data-error");
@@ -962,19 +964,22 @@
   }));
   $("[data-lifting-retry]").addEventListener("click", load);
   exerciseButtons.forEach((button, index) => {
-    button.addEventListener("click", () => toggleExercise(button.dataset.strengthTab));
+    button.addEventListener("click", () => {
+      if (selectedDay !== null) inspectLog(null);
+      const key = button.dataset.strengthTab;
+      chooseExercise(key, progress.hidden || exercise !== key);
+    });
     button.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? 0 : event.key === "End" ? EXERCISES.length - 1 : (index + (event.key === "ArrowLeft" ? -1 : 1) + EXERCISES.length) % EXERCISES.length;
-      chooseExercise(EXERCISES[next], !progress.hidden);
-      exerciseButtons[next].focus();
+      if (!progress.hidden) chooseExercise(EXERCISES[next], true);
+      exerciseButtons[next].focus({ preventScroll: true });
     });
   });
   strengthView.addEventListener("keydown", event => {
     if (event.key !== "Escape" || progress.hidden) return;
-    chooseExercise(exercise, false);
-    exerciseButtons[EXERCISES.indexOf(exercise)].focus();
+    closeLift();
   });
   if (strengthChart) {
     strengthChart.addEventListener("pointermove", strengthPointer, { passive: true });
@@ -1010,7 +1015,7 @@
     });
     new ResizeObserver(updateCalendarNav).observe(scroller);
     const webObserver = new ResizeObserver(queueWeb);
-    webObserver.observe(viewport);
+    webObserver.observe(gym);
     webObserver.observe($(".log-footer"));
     webObserver.observe($(".body-toolbar"));
     if (strengthChart) observer.observe(strengthChart);
