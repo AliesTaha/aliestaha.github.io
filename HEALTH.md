@@ -2,11 +2,11 @@
 
 Body reads `assets/data/health.json`. The public snapshot contains approved daily measurements, never credentials, account identifiers, raw records, or exact sleep/workout timestamps. Missing values remain null. Previous snapshots remain in Git history.
 
-Body opens with the Hevy training log from `assets/data/lifting.json`. Each square represents a day. Brown marks training days and gray marks skipped days. The count includes each recorded training date once. The year-to-date average is seven times the number of distinct gym days divided by the number of known calendar days in the latest log year. It includes days off and ignores missing records.
+Body opens with the Hevy training log from `assets/data/lifting.json`. Each square represents a day. Brown marks training days, gray marks short breaks and red marks gaps. The count includes each recorded training date once. The year-to-date average is seven times the number of distinct gym days divided by the number of known calendar days in the latest log year. It includes days off and ignores missing records.
 
 The calendar extends back to the earliest post. Dates before the first Hevy entry follow an estimated pattern of two training days followed by one day off, counting backward from the first recorded pair of training days. Hover, tap or use the arrow keys to see a date’s status, including whether it is estimated. The count, yearly average, gaps, strength and Vitals use recorded data only.
 
-Ten or more days off form a gap. Two runs of at least six days off each can form one gap across a single logged day. Its workout still counts. A missing date or unknown session count interrupts the run. The strength charts shade the gaps.
+Seven or more consecutive days with zero sessions form a gap. A workout, missing date or unknown session count interrupts the run. Hover, tap or use the arrow keys on a red day to see the date range, duration and any personal note. The strength charts shade the same dates. The notes in `GAP_NOTES` in `assets/js/hevy.js` apply only to gaps that overlap those dates. They stay separate from the automatically refreshed Hevy snapshot.
 
 Stars link to the same Mind and Soul entries as the writing timelines. Hover or focus a star to preview the title, date and proximity to a gap within seven days. Click the star to open the post. On touchscreens, tap once to preview and then tap the title or the star to open it. If several posts share a date, choose one from the preview.
 

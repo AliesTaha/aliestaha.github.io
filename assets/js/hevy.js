@@ -10,6 +10,17 @@
   const DAY = 86400000;
   const LB_PER_KG = 1 / 0.45359237;
   const DAYS = { W: 7, M: 30 };
+  const MIN_GAP_DAYS = 7;
+  // Personal notes belong to these specific dates, never to a recurring
+  // month or a numbered gap. The Hevy refresh can change the gap boundaries.
+  const GAP_NOTES = [
+    ["2025-10-10", "2025-10-26", "Midterm season"],
+    ["2025-12-04", "2025-12-22", "Exam season"],
+    ["2026-02-07", "2026-02-16", "Work project deadline"],
+    ["2026-07-30", "2026-09-12", "Visiting family back home in Egypt"],
+    ["2026-10-19", "2026-10-25", "Midterm season"],
+    ["2026-12-01", "2026-12-17", "Two weeks of exams in December"]
+  ];
   const EXERCISES = ["bench", "squat", "pullups", "curls", "rows"];
   const finite = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   const pounds = value => finite(value) ? value * LB_PER_KG : null;
@@ -143,30 +154,19 @@
       days.push(byDate.get(date) || { date, sessions: null, minutes: null });
     }
 
-    const minimumBreak = 10;
-    const restAroundVisit = 6;
-    const runs = [];
-    for (let i = 0; i < days.length;) {
-      const from = i;
-      while (days[i]?.sessions === 0) i++;
-      if (i - from >= restAroundVisit) runs.push({ from, to: i });
-      i++;
-    }
-
     const gaps = [];
-    for (let i = 0; i < runs.length; i++) {
-      let { from, to } = runs[i];
-      const next = runs[i + 1];
-      // Join at most two runs. Several weekly visits are a training pattern.
-      const isolated = next?.from === to + 1 && days[to].sessions > 0;
-      if (isolated) to = runs[++i].to;
-      if (to - from < minimumBreak) continue;
-      const gap = {
-        start: days[from].date, end: days[to - 1].date,
-        count: to - from
-      };
+    for (let i = 0; i < days.length; i++) {
+      if (days[i].sessions !== 0) continue;
+      const first = i;
+      while (days[i + 1]?.sessions === 0) i++;
+      const count = i - first + 1;
+      if (count < MIN_GAP_DAYS) continue;
+      const start = days[first].date;
+      const end = days[i].date;
+      const note = GAP_NOTES.find(([from, to]) => from <= end && to >= start);
+      const gap = { start, end, count, reason: note?.[2] || "" };
       gaps.push(gap);
-      for (let j = from; j < to; j++) days[j].gap = gap;
+      for (let j = first; j <= i; j++) days[j].gap = gap;
     }
     return { days, gaps };
   }
@@ -230,6 +230,14 @@
   const firstPost = [...postsByDate.keys()].filter(validDate).sort()[0];
   const preview = $("#post-preview");
   let calendarDays = [];
+  let highlighted = [];
+
+  function highlightGap(gap) {
+    if (gap?.start === highlighted[0]?.dataset.gap) return;
+    for (const cell of highlighted) cell.classList.remove("in-gap");
+    highlighted = gap ? calendar.querySelectorAll('[data-gap="' + gap.start + '"]') : [];
+    for (const cell of highlighted) cell.classList.add("in-gap");
+  }
 
   function gapContext(index) {
     const row = calendarDays[index];
@@ -259,7 +267,8 @@
     cell.setAttribute("aria-label", [
       dateLabel(calendarDays[index].date, true),
       ...posts.map(post => post.section + " · " + post.link.textContent),
-      gapContext(index)
+      gapContext(index),
+      calendarDays[index].gap?.reason
     ].filter(Boolean).join(". "));
     const star = svgElement("svg", { viewBox: "0 0 20 20", "aria-hidden": "true", focusable: "false" });
     star.append(svgElement("path", { d: "M10 1 12.7 7 19.3 7.7 14.3 12.2 15.7 18.7 10 15.3 4.3 18.7 5.7 12.2 .7 7.7 7.3 7Z" }));
@@ -267,29 +276,48 @@
     return cell;
   }
 
-  // Position outside the scrolling plots, keeping the pointer on the date
-  // even when the title has to move away from the edge of a narrow screen.
+  // Pin a note to the visible part of the break so it stays still as the
+  // pointer crosses days. A publication stays pinned to its individual star.
   function positionPreview() {
     if (preview.hidden || body.hidden || selectedDay === null) return;
     const box = preview.parentElement.getBoundingClientRect();
-    const star = cells[selectedDay].getBoundingClientRect();
-    const center = star.left + star.width / 2 - box.left;
+    const cell = cells[selectedDay].getBoundingClientRect();
+    const grid = calendar.getBoundingClientRect();
+    let center = cell.left + cell.width / 2 - box.left;
     if (center < 34 || center > box.width) return inspectLog(null);
+    const gapOnly = preview.classList.contains("gap-only");
+    if (gapOnly) {
+      const first = Math.max(34, highlighted[0].getBoundingClientRect().left - box.left);
+      const last = Math.min(box.width, highlighted[highlighted.length - 1].getBoundingClientRect().right - box.left);
+      center = (first + last) / 2;
+    }
     const left = Math.max(-8, Math.min(center - preview.offsetWidth / 2, box.width - preview.offsetWidth + 8));
     const space = preview.offsetHeight + 16;
-    const lowerRows = star.top > calendar.getBoundingClientRect().top + calendar.clientHeight * .6;
-    const below = star.top < space || (lowerRows && star.bottom + space < window.innerHeight);
+    const anchor = gapOnly ? grid : cell;
+    const lowerRows = cell.top > grid.top + calendar.clientHeight * .6;
+    const below = anchor.top < space || (!gapOnly && lowerRows && anchor.bottom + space < window.innerHeight);
     preview.classList.toggle("below", below);
     preview.style.left = left + "px";
-    preview.style.top = (below ? star.bottom + 9 : star.top - preview.offsetHeight - 9) - box.top + "px";
+    preview.style.top = (below ? anchor.bottom + 9 : anchor.top - preview.offsetHeight - 9) - box.top + "px";
     preview.style.setProperty("--pin", center - left + "px");
   }
 
-  function previewPost(index) {
-    const date = calendarDays[index]?.date;
+  function previewDay(index) {
+    const row = calendarDays[index];
+    const date = row?.date;
+    const gap = row?.gap;
     const posts = postsByDate.get(date);
-    preview.hidden = !posts;
-    if (!posts) return;
+    preview.hidden = !posts && !gap;
+    if (preview.hidden) return;
+    preview.classList.toggle("gap-only", !posts);
+    $("[data-gap-note]").textContent = gap?.reason || "";
+    if (!posts) {
+      $("[data-post-date]").textContent = dateSpan(gap.start, gap.end) + " · " + gap.count + " days";
+      $("[data-post-links]").replaceChildren();
+      $("[data-post-context]").textContent = "";
+      positionPreview();
+      return;
+    }
     const sections = new Set(posts.map(post => post.section));
     $("[data-post-date]").textContent = [...sections].join(" & ") + " · " + dateLabel(date, true);
     $("[data-post-links]").replaceChildren(...posts.map(post => {
@@ -387,11 +415,15 @@
       }
       const posts = postsByDate.get(row.date);
       const cell = posts ? postCell(index, posts) : part("div", "log-day");
+      // Give every date a tap target so mobile browsers don't redirect
+      // a press on a rest day to a nearby publication link.
+      cell.addEventListener("click", inspectTarget);
       cell.dataset.index = index;
       cell.style.gridRow = 1 + weekday;
       if (row.estimated) cell.classList.add("estimated");
       if (row.sessions === null) cell.classList.add("unknown");
       else if (row.sessions) cell.classList.add("trained");
+      else if (row.gap) cell.dataset.gap = row.gap.start;
       column.append(cell);
       return cell;
     });
@@ -418,29 +450,32 @@
     if (previous?.hasAttribute("aria-expanded")) previous.setAttribute("aria-expanded", "false");
     selectedDay = index;
     cells[index]?.classList.add("inspecting");
+    highlightGap(row?.gap);
 
     let reading = "";
     if (row) {
-      const status = row.sessions === null ? "Unavailable" : row.sessions ? "Trained" : "Skipped";
-      const context = row.estimated ? "Estimated" : row.gap ? row.gap.count + "-day gap" : "";
-      reading = [dateLabel(row.date, true), status, context].filter(Boolean).join(" · ");
+      const status = row.sessions === null ? "Unavailable" : row.sessions ? "Trained" : row.gap ? gapContext(index) : "Skipped";
+      reading = [dateLabel(row.date, true), status, row.estimated && "Estimated"].filter(Boolean).join(" · ");
     }
     $("[data-log-detail]").textContent = reading;
-    const label = cells[index]?.getAttribute("aria-label") || reading || "Daily training log";
+    const description = [reading, row?.gap?.reason].filter(Boolean).join(". ");
+    const label = cells[index]?.getAttribute("aria-label") || description || "Daily training log";
     calendar.setAttribute("aria-label", label + ". Use arrow keys to explore dates.");
-    previewPost(index);
+    previewDay(index);
   }
 
   function inspectTarget(event) {
     const target = event.target.closest("[data-index]");
-    if (!target) return;
+    if (!target) {
+      if (event.type === "pointerover" && highlighted.length && preview.classList.contains("gap-only")) inspectLog(null);
+      return;
+    }
     const index = Number(target.dataset.index);
     if (event.type === "focusin") revealDay(index);
     if (index !== selectedDay) inspectLog(index);
     if (event.type === "click" && target.type === "button") preview.querySelector("a")?.focus({ preventScroll: true });
   }
   calendar.addEventListener("pointerover", event => { if (event.pointerType === "mouse") inspectTarget(event); });
-  calendar.addEventListener("click", inspectTarget);
   calendar.addEventListener("focusin", inspectTarget);
   calendar.addEventListener("pointerleave", event => {
     if (event.pointerType === "mouse" && !preview.contains(event.relatedTarget)) inspectLog(null);
@@ -526,6 +561,7 @@
     let detail = "No measurements for this lift in this period";
     if (point) detail = measured ? set : missing;
     else if (row?.sessions === null) detail = "Log unavailable";
+    else if (row?.gap) detail = row.gap.reason || row.gap.count + "-day gap";
     else if (row) detail = row.sessions === 0 ? "Skipped" : "Lift not logged";
     const label = date || point?.date;
     $("[data-strength-detail]").textContent = [label && dateLabel(label, true), detail].filter(Boolean).join(" · ");
@@ -680,18 +716,20 @@
     });
   }
   function strengthPointer(event) {
-    if (!strengthGeometry?.points.length) return;
+    if (!strengthGeometry) return;
     const { svg, width, pad, plotWidth, window, points } = strengthGeometry;
     const bounds = svg.getBoundingClientRect();
     if (!bounds.width) return;
     const pixel = (event.clientX - bounds.left) * width / bounds.width;
     const fraction = Math.max(0, Math.min(1, (pixel - pad.left) / plotWidth));
     const target = stamp(window.start) + fraction * (stamp(window.end) - stamp(window.start));
-    const closest = points.reduce((best, point) => Math.abs(stamp(point.date) - target) < Math.abs(stamp(best.date) - target) ? point : best);
     const exact = day(stamp(window.start) + Math.round((target - stamp(window.start)) / DAY) * DAY);
-    const near = Math.abs(strengthGeometry.x(closest.date) - pixel) <= 7;
     const row = rows[(stamp(exact) - stamp(rows[0].date)) / DAY];
-    const date = near && row && finite(row.sessions) && (!row.gap || row.sessions > 0) ? closest.date : exact;
+    let date = exact;
+    if (points.length && finite(row?.sessions) && !row.gap) {
+      const closest = points.reduce((best, point) => Math.abs(stamp(point.date) - target) < Math.abs(stamp(best.date) - target) ? point : best);
+      if (Math.abs(strengthGeometry.x(closest.date) - pixel) <= 7) date = closest.date;
+    }
     if (date !== strengthSelected) inspectStrength(date);
   }
   function render() {
@@ -815,7 +853,7 @@
     if (event.detail?.section === "body") {
       render();
       if (!document.hidden) load();
-    } else if (!preview.hidden) inspectLog(null);
+    } else if (selectedDay !== null) inspectLog(null);
   });
   if (!body.hidden) load();
 })();
