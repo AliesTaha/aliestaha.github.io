@@ -3,6 +3,7 @@ layout: default
 ---
 {% include city-margins.html %}
 <main class="reader" id="start">
+  {% include figure-ink.svg %}
   <nav class="running top" aria-label="Article">
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
     <span><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: "%b %-d, %Y" }}</time> · {{ page.minutes }} min read</span>
@@ -17,8 +18,7 @@ layout: default
       </div>
       <div class="sources">
         {% if page.source_url %}<a href="{{ page.source_url | escape }}" target="_blank" rel="external noopener noreferrer">Original on {{ page.source_name | escape }} ↗</a>{% endif %}
-        {% if page.technical_report_url %}<a href="{{ page.technical_report_url | relative_url | escape }}"{% if page.technical_report_url contains '://' %} target="_blank" rel="external noopener noreferrer"{% endif %}>Technical report</a>{% endif %}
-        {% if page.related_url and page.related_url != page.technical_report_url %}
+        {% if page.related_url %}
           <a href="{{ page.related_url | relative_url | escape }}" title="{{ page.related_title | escape }}">{{ page.related_title | split: ' · ' | last | escape }} edition</a>
         {% endif %}
       </div>
@@ -37,8 +37,15 @@ layout: default
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
     <a href="#start">Top ↑</a>
   </nav>
-  <dialog aria-label="Enlarged figure">
-    <form method="dialog"><a target="_blank" rel="noopener">Full resolution ↗</a><button>Close ×</button></form>
-    <img alt="">
+  <dialog aria-label="Enlarged figure" autofocus>
+    <form method="dialog">
+      <a target="_blank" rel="noopener">Full resolution ↗</a>
+      <button type="button" data-zoom>Zoom in</button>
+      <button>Close ×</button>
+    </form>
+    <div class="figure-window" role="region" aria-label="Figure">
+      <!-- Older reader tabs attach zoom handlers to this image. -->
+      <div class="enlargement"><img alt="" draggable="false"></div>
+    </div>
   </dialog>
 </main>

@@ -361,7 +361,7 @@ h1 {
   white-space: nowrap;
 }
 
-.post-meta span, .post-summary .post-meta, [data-page="soul"] .post-summary h3 {
+.post-meta span, [data-page="soul"] .post-summary h3 {
   font-style: italic;
 }
 
@@ -657,15 +657,8 @@ h1 {
   .post-row::after { left: 6px; top: 11px; width: 12px; }
   .post-meta { font-size: 13px; }
   .post-meta span::before { content: "·"; margin-inline: 4px; }
-  [data-page="mind"] .post-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    row-gap: 4px;
-  }
-  [data-page="mind"] .post-summary { display: contents; }
-  .post-summary h3 { font-size: 18px; line-height: 1.16; margin: 0; grid-area: 1 / 1 / 2 / -1; }
-  .post-summary .post-meta a { padding: 4px 0 8px 8px; }
+  [data-page="mind"] .post-row { display: flex; flex-direction: column-reverse; gap: 4px; }
+  .post-summary h3 { font-size: 18px; line-height: 1.16; margin: 0; }
   .post-page { padding: 64px 0 42px; }
 }
 

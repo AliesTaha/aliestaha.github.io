@@ -11,11 +11,4 @@ layout: default
   <a class="external-link" href="{{ page.external_url | escape }}" target="_blank" rel="external noopener noreferrer">
     Read on {{ page.external_source | default: "the original site" }} ↗
   </a>
-  {% if page.technical_report_url %}
-    <div>
-      <a class="external-link" href="{{ page.technical_report_url | escape }}" target="_blank" rel="external noopener noreferrer">
-        Read the technical report ↗
-      </a>
-    </div>
-  {% endif %}
 </main>

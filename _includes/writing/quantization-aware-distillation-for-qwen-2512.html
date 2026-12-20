@@ -1,16 +1,41 @@
 {% raw %}
 
-<figure><a aria-label="Open figure 1 at full resolution" class="enlarge" href="/assets/writing/ef691e5e13012840a4.jpg"><img alt="" decoding="async" height="1102" loading="eager" src="/assets/writing/ef691e5e13012840a4.webp" width="2754"/></a></figure>
+<figure><a aria-label="Open figure 1 at full resolution · Distillation from a large teacher network to a smaller student" class="enlarge" data-ink="engraving" href="/assets/writing/ef691e5e13012840a4.jpg"><img alt="Distillation from a large teacher network to a smaller student" decoding="async" height="1102" loading="eager" src="/assets/writing/ef691e5e13012840a4.webp" width="2754"/></a></figure>
 <p>We quantized every linear layer in the Qwen Image Model to 4 bits.
 Every. Single. One.   </p>
 <p>Only one out of the seven people on my team correctly guessed which image was quantized. </p>
-<figure><a aria-label="Open figure 2 at full resolution · Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplet" class="enlarge" href="/assets/writing/2e5fb0c6ead833f227.jpg"><img alt="Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur" decoding="async" height="595" loading="lazy" src="/assets/writing/2e5fb0c6ead833f227.jpg" width="1207"/></a><figcaption>Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">A/B test</div>
+  <a aria-label="Open figure 2 at full resolution · Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplet" class="enlarge" href="/assets/writing/2e5fb0c6ead833f227.jpg"><span class="photo-labels"><span>?</span><span>?</span></span><span class="plate-art photo-windows" style="--panel: 44.1%; --canvas: 1207; --x: 424; --y: 165; --w: 724; --h: 314"><img alt="Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur" decoding="async" height="595" loading="lazy" src="/assets/writing/2e5fb0c6ead833f227.jpg" width="1207"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>full precision</em> · Bfloat16 image. This is the model out of the box</li>
+    <li data-key="blue"><em>quantized</em> · NVFP4 Model after QAD training</li>
+  </ul>
+</div>
+<figcaption>Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur</figcaption></figure>
 <ul><li>ViDiT-Q (ICLR 2025) called it training bottleneck</li><li>PTQ4DiT (NeurIPS 2024) called it non-trivial</li><li>Q-DiT (CVPR 2025) called it performance degradation</li></ul>
 <p>We called it thursday.
 Here's what worked, what failed, and everything we learned along the way:</p>
 <p>I got the pleasure of working on this project alongside <a href="https://x.com/@part_harry_">@part_harry_</a>, a legendary ML researcher, and as part of the model perf team, with <a href="https://x.com/@defpan">@defpan</a> , <a href="https://x.com/@XiaobaiChen1996">@XiaobaiChen1996</a> , and <a href="https://x.com/@Faraz9877">@Faraz9877</a> </p>
 <h3 id="section-2">Why Quantize</h3>
-<figure><a aria-label="Open figure 3 at full resolution · Qwen Image Optimization" class="enlarge" href="/assets/writing/a1c5be1f7ad4856cf8.jpg"><img alt="Qwen Image Optimization" decoding="async" height="2129" loading="lazy" src="/assets/writing/a1c5be1f7ad4856cf8.webp" width="4096"/></a><figcaption>Qwen Image Optimization</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Profiling Qwen Image</div>
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Profile capture</div>
+    <a class="enlarge" aria-label="Enlarge Forward pass through Qwen Image" href="/assets/writing/a1c5be1f7ad4856cf8.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 457; --y: 68; --w: 677; --h: 251"><img alt="Forward pass through Qwen Image" decoding="async" loading="lazy" width="4096" height="2129" src="/assets/writing/a1c5be1f7ad4856cf8.webp"/></span></a>
+    <div class="study-note">of one forward pass through the model, zoomed in</div>
+  </div>
+  <div class="study-part">
+    <div class="study-label">Analysis</div>
+    <a class="enlarge" aria-label="Enlarge Forward pass time by operation" href="/assets/writing/a1c5be1f7ad4856cf8.jpg"><span class="plate-art" data-ink="chalk" style="--canvas: 1480; --x: 459; --y: 385; --w: 965; --h: 351"><img alt="Forward pass time by operation" decoding="async" loading="lazy" width="4096" height="2129" src="/assets/writing/a1c5be1f7ad4856cf8.webp"/></span></a>
+    <div class="study-note">65% of the time is spent in MLPs, the rest are in attention and other kernels</div>
+  </div>
+  </div>
+</div>
+<figcaption>Qwen Image Optimization</figcaption></figure>
 <p>In theory, NVFP4 kernels have a maximum speedup of 3.5x over BF16, because their effective bit size is 4.5 (4 bit elements, and an 8 bit scale factor every 16 elements, (16*4+8)/16=4.5 bits/element).</p>
 <p>If we analyze the model, we notice that the model spends 65% of its time in matrix multiplication.</p>
 <p>By Amdahl's law, our top theoretical speedup here would be:</p><div class="scroll"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mn>1</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo><mo>+</mo><mi>p</mi><mi>s</mi><mo>=</mo><mn>1</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>0.65</mn><mo stretchy="false">)</mo><mo>+</mo><mn>0.653.5</mn><mo>=</mo><mn>1.87</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">S=1(1−p)+ps=1(1−0.65)+0.653.5=1.87×
@@ -23,21 +48,70 @@ Here's what worked, what failed, and everything we learned along the way:</p>
 <ol><li>The Qwen Image Architecture</li><li>A Brief Intro of how Flow Matching Works</li><li>The short-comings of PTQ </li><li>How QAD Works </li><li>How we applied QAD to Diffusion Models</li></ol>
 <h3 id="section-3">Qwen Image Architecture</h3>
 <p>This is the Qwen Image Architecture, it looks like this:</p>
-<figure><a aria-label="Open figure 4 at full resolution · qwen image model" class="enlarge" href="/assets/writing/9c5714ac7976c7d2d7.jpg"><img alt="qwen image model" decoding="async" height="2124" loading="lazy" src="/assets/writing/9c5714ac7976c7d2d7.webp" width="4096"/></a><figcaption>qwen image model</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <a aria-label="Open figure 4 at full resolution · qwen image model" class="enlarge" href="/assets/writing/9c5714ac7976c7d2d7.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 539; --y: 55; --w: 837; --h: 656"><img alt="qwen image model" decoding="async" height="2124" loading="lazy" src="/assets/writing/9c5714ac7976c7d2d7.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>Qwen2.5VL Encoder</em> · text encoder, converts prompt to hidden state with meaning</li>
+    <li data-key="ochre"><em>Linear Layers</em> · MLPs/matmuls</li>
+    <li data-key="blue"><em>Transformer Blocks</em> · 60 MMDiTBlocks</li>
+  </ul>
+</div>
+<figcaption>qwen image model</figcaption></figure>
 <p>The Qwen Image model takes three inputs: a noisy image latent, a timestep, and a text embedding. The time-step tells the model how noisy the input currently is. It gets converted into a sinusoidal embedding, and projected through an MLP to produce a  vector. This vector modulates the behavior of every layer inside the transformer, expressing to each layer how noisy the input is at this time-step. This is why it's called a conditioning vector.</p>
 <p>The noisy latent is split into 2x2 patches and flattened into a sequence of 4096 tokens, each 64 dimensions. The text embedding comes from a frozen Qwen2.5-VL language model, and both image and text prompt get projected to the same 3072-dimensional space, then fed into 60 transformer blocks.</p>
 <p>Each block processes both streams, lets them interact through joint attention, and applies the timestep modulation. After all 60 blocks, only the image stream continues. </p>
 <p>A final projection maps it back to the original 64-dimensional patch space. </p>
 <p>Technically, the output is a velocity prediction: the direction and magnitude the latent should be nudged to become slightly less noisy. This velocity gets multiplied by a step size and subtracted from the current latent to produce a cleaner version. The process repeats 30 times, each time with a slightly lower noise level, until the latent is clean enough to decode into a final image.</p>
 <p>Diving deeper into the transformer block, there are 60 of them, all identical. Each of the 60 transformer blocks contains 14 linear layers. Six belong to the image stream, six to the text stream, and two are the timestep modulation projections. The block splits neatly into four stages.</p>
-<figure><a aria-label="Open figure 5 at full resolution · Inside the MMDiT Block" class="enlarge" href="/assets/writing/e5d4cd6bf8b0b989bc.jpg"><img alt="Inside the MMDiT Block" decoding="async" height="2304" loading="lazy" src="/assets/writing/e5d4cd6bf8b0b989bc.webp" width="4096"/></a><figcaption>Inside the MMDiT Block</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">1. MMDiT block</div>
+  <a aria-label="Open figure 5 at full resolution · Inside the MMDiT Block" class="enlarge" href="/assets/writing/e5d4cd6bf8b0b989bc.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 559; --y: 53; --w: 901; --h: 714"><img alt="Inside the MMDiT Block" decoding="async" height="2304" loading="lazy" src="/assets/writing/e5d4cd6bf8b0b989bc.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>Image Cross Attention</em> · inputs into attention block</li>
+    <li data-key="ochre"><em>modulation matrices</em> · layernorm is a statistical normalization, adaLN is timestep-dependent</li>
+    <li data-key="green"><em>linear layers</em> · timestep embedding gets projected, then split, into the modulation matrices</li>
+  </ul>
+</div>
+<figcaption>Inside the MMDiT Block</figcaption></figure>
 <p>
 The first stage is where the time-step conditioning enters the block. the modulation is applied, and the gate is saved for later.</p>
-<figure><a aria-label="Open figure 6 at full resolution · cross attention" class="enlarge" href="/assets/writing/7eca06c632f19ee045.jpg"><img alt="cross attention" decoding="async" height="2800" loading="lazy" src="/assets/writing/7eca06c632f19ee045.webp" width="4096"/></a><figcaption>cross attention</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">2. Cross attention</div>
+  <a aria-label="Open figure 6 at full resolution · cross attention" class="enlarge" href="/assets/writing/7eca06c632f19ee045.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 538; --y: 25; --w: 886; --h: 962"><img alt="cross attention" decoding="async" height="2800" loading="lazy" src="/assets/writing/7eca06c632f19ee045.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>inputs from modulation</em></li>
+    <li data-key="grey"><em>joint attention</em> · the text and image QKV are concatenated, self-attention</li>
+    <li data-key="green"><em>linear layers</em> · attention projections for text and image inputs</li>
+  </ul>
+</div>
+<figcaption>cross attention</figcaption></figure>
 <p>The second stage is joint attention. MLPs are applied to the hidden states of the image and text prompt, creating 2 sets of QKV matrices. These are concatenated together, and we run self-attention with 24 heads. The output is then split back, and projected back into the hidden dim. </p>
-<figure><a aria-label="Open figure 7 at full resolution · modulation and residual" class="enlarge" href="/assets/writing/06de0918dbd2c8ba3e.jpg"><img alt="modulation and residual" decoding="async" height="2375" loading="lazy" src="/assets/writing/06de0918dbd2c8ba3e.webp" width="4096"/></a><figcaption>modulation and residual</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">3. Modulation and residual</div>
+  <a aria-label="Open figure 7 at full resolution · modulation and residual" class="enlarge" href="/assets/writing/06de0918dbd2c8ba3e.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 524; --y: 110; --w: 885; --h: 645"><img alt="modulation and residual" decoding="async" height="2375" loading="lazy" src="/assets/writing/06de0918dbd2c8ba3e.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>residual inputs from modulation</em></li>
+    <li data-key="teal"><em>modulation II</em> · second half of modulation</li>
+    <li data-key="blue"><em>linear layers</em> · none here</li>
+  </ul>
+</div>
+<figcaption>modulation and residual</figcaption></figure>
 <p>Here, we apply the gate from the modulation, and add a residual connection / add the output of attention to the hidden states that were input at the beginning of the transformer block. </p>
-<figure><a aria-label="Open figure 8 at full resolution · feed forward network" class="enlarge" href="/assets/writing/bd77b61d87e032bbbb.jpg"><img alt="feed forward network" decoding="async" height="2199" loading="lazy" src="/assets/writing/bd77b61d87e032bbbb.webp" width="4096"/></a><figcaption>feed forward network</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">4. Dual-stream forward block</div>
+  <a aria-label="Open figure 8 at full resolution · feed forward network" class="enlarge" href="/assets/writing/bd77b61d87e032bbbb.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 529; --y: 21; --w: 926; --h: 757"><img alt="feed forward network" decoding="async" height="2199" loading="lazy" src="/assets/writing/bd77b61d87e032bbbb.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>second modulation</em> · outputs become inputs to forward block</li>
+    <li data-key="green"><em>linear layers</em> · final up and down projections are largest in block</li>
+    <li data-key="blue"><em>outputs of transformer block</em> · fed as inputs to block n+1</li>
+  </ul>
+</div>
+<figcaption>feed forward network</figcaption></figure>
 <p>We use the second set of modulation (look again at part 1, you'll notice modulation produced two sets of modulation matrices). After, we apply the largest linear layer in the transformer block, the MLP output, and that gets its own gate and residual connection, this time adding the input to the MLP/output of transformer to the result of the MLP. </p>
 <h3 id="section-4">Timesteps</h3>
 <p>After all 60 blocks, the final image hidden states pass through one more adaptive LayerNorm (conditioned on the timestep) and a linear projection, and the result of that is the predicted velocity. </p>
@@ -52,34 +126,131 @@ to a window reading a book, focused expression, golden hour,
 professional illustration, art by Kenne Gregoire, trending
 on artstation</pre>
 <p>with the above prompt </p>
-<figure><a aria-label="Open figure 9 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/811776759746c5e487.jpg"><img alt="Emma Watson" decoding="async" height="2490" loading="lazy" src="/assets/writing/811776759746c5e487.webp" width="3986"/></a><figcaption>Emma Watson</figcaption></figure>
+<figure><a aria-label="Open figure 9 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/811776759746c5e487.jpg"><span class="ink-detail"><img alt="Emma Watson" decoding="async" height="2490" loading="lazy" src="/assets/writing/811776759746c5e487.webp" width="3986"/><img alt="" class="noise-samples" aria-hidden="true" decoding="async" height="2490" loading="lazy" src="/assets/writing/811776759746c5e487.webp" width="3986"/></span></a><figcaption>Emma Watson</figcaption></figure>
 <h3 id="section-5">PTQ: Post-Training Quantization</h3>
 <p>We begin with the simplest possible approach: apply NVIDIA's FP4 quantization to every linear layer, no calibration, no tricks. The result is immediately visible. </p>
-<figure><a aria-label="Open figure 10 at full resolution · naive fp4 vs full precision" class="enlarge" href="/assets/writing/698bf0dddd4a81817a.jpg"><img alt="naive fp4 vs full precision" decoding="async" height="2019" loading="lazy" src="/assets/writing/698bf0dddd4a81817a.webp" width="4096"/></a><figcaption>naive fp4 vs full precision</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Quantization quality</div>
+  <a aria-label="Open figure 10 at full resolution · naive fp4 vs full precision" class="enlarge" href="/assets/writing/698bf0dddd4a81817a.jpg"><span class="photo-labels"><span>full precision</span><span>naive fp4</span></span><span class="plate-art photo-windows" style="--panel: 44.1%; --canvas: 1480; --x: 520; --y: 203; --w: 888; --h: 384"><img alt="naive fp4 vs full precision" decoding="async" height="2019" loading="lazy" src="/assets/writing/698bf0dddd4a81817a.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>full precision</em> · Bfloat16 image. This is the model out of the box</li>
+    <li data-key="blue"><em>quantized</em> · NVFP4 model, naive online quantization</li>
+  </ul>
+</div>
+<figcaption>naive fp4 vs full precision</figcaption></figure>
 <p>To understand where the degradation comes from, we quantized different groups of layers independently and generated images with each configuration. The model has four types of linear layers: modulation projections, attention projections, MLP up-projections, and MLP down-projections. We quantized each group in isolation to see which one hurts the most. </p>
-<figure><a aria-label="Open figure 11 at full resolution · four types of linear layers" class="enlarge" href="/assets/writing/09d1be9be92ac61370.jpg"><img alt="four types of linear layers" decoding="async" height="1598" loading="lazy" src="/assets/writing/09d1be9be92ac61370.webp" width="4096"/></a><figcaption>four types of linear layers</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Understanding the effect of quantization</div>
+  <div class="study">
+  <div class="study-part with-photo">
+    <div class="study-label">Modulation</div>
+    <a class="enlarge" aria-label="Enlarge Modulation image" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" style="--canvas: 1480; --x: 334; --y: 48; --w: 221; --h: 216"><img alt="Modulation image" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Modulation distribution" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 582; --y: 49; --w: 276; --h: 213"><img alt="Modulation distribution" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <div class="study-note">image and text modulation</div>
+  </div>
+  <div class="study-part with-photo">
+    <div class="study-label">Attention</div>
+    <a class="enlarge" aria-label="Enlarge Attention image" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" style="--canvas: 1480; --x: 904; --y: 42; --w: 230; --h: 228"><img alt="Attention image" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Attention distribution" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 1156; --y: 51; --w: 269; --h: 209"><img alt="Attention distribution" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <div class="study-note">all the attention layers and projections</div>
+  </div>
+  <div class="study-part with-photo">
+    <div class="study-label">MLP up projection</div>
+    <a class="enlarge" aria-label="Enlarge MLP up projection image" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" style="--canvas: 1480; --x: 334; --y: 321; --w: 218; --h: 217"><img alt="MLP up projection image" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge MLP up projection distribution" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 571; --y: 321; --w: 287; --h: 220"><img alt="MLP up projection distribution" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <div class="study-note">image and text up projection layers</div>
+  </div>
+  <div class="study-part with-photo">
+    <div class="study-label">MLP down projection</div>
+    <a class="enlarge" aria-label="Enlarge MLP down projection image" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" style="--canvas: 1480; --x: 906; --y: 323; --w: 221; --h: 214"><img alt="MLP down projection image" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge MLP down projection distribution" href="/assets/writing/09d1be9be92ac61370.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 1149; --y: 328; --w: 268; --h: 207"><img alt="MLP down projection distribution" decoding="async" loading="lazy" width="4096" height="1598" src="/assets/writing/09d1be9be92ac61370.webp"/></span></a>
+    <div class="study-note">img and txt down projection layers</div>
+  </div>
+  </div>
+</div>
+<figcaption>four types of linear layers</figcaption></figure>
 <p>The modulation layers are the most sensitive. This makes intuitive sense. These layers translate the timestep embedding into shift, scale, and gate values that control every other layer in the block. The down projection is also difficult because it's extremely large.</p>
 <p>One common PTQ technique is percentile-based clipping (or sigma based clipping). Instead of setting the quantization range to the global max of the weight tensor, you clip to a percentile (say the 99.9th) and saturate the outliers. The idea is that a few extreme values waste the representable range for everyone else. This was a dead-end. </p>
 <p>The next question is whether to use symmetric or asymmetric quantization. Symmetric centers the quantization grid at zero, which works well when weight distributions are balanced. Asymmetric adds a bias term, shifting the grid to cover lopsided distributions more efficiently. We saw a mild improvement, but still not acceptable. </p>
-<figure><a aria-label="Open figure 12 at full resolution · sym vs asym distributions" class="enlarge" href="/assets/writing/15c0bce09ff832b24c.jpg"><img alt="sym vs asym distributions" decoding="async" height="2048" loading="lazy" src="/assets/writing/15c0bce09ff832b24c.webp" width="4096"/></a><figcaption>sym vs asym distributions</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Distributions with and without biasing</div>
+  <div class="study">
+  <div class="study-part with-chart">
+    <div class="study-label">Symmetric · without biasing</div>
+    <a class="enlarge" aria-label="Enlarge Symmetric quantization distributions" href="/assets/writing/15c0bce09ff832b24c.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 529; --y: 30; --w: 521; --h: 312"><img alt="Symmetric quantization distributions" decoding="async" loading="lazy" width="4096" height="2048" src="/assets/writing/15c0bce09ff832b24c.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Without biasing" href="/assets/writing/15c0bce09ff832b24c.jpg"><span class="plate-art" style="--canvas: 1480; --x: 1130; --y: 56; --w: 280; --h: 278"><img alt="Without biasing" decoding="async" loading="lazy" width="4096" height="2048" src="/assets/writing/15c0bce09ff832b24c.webp"/></span></a>
+    <div class="study-note">quantization distribution wastes half</div>
+  </div>
+  <div class="study-part with-chart">
+    <div class="study-label">Asymmetric · with biasing</div>
+    <a class="enlarge" aria-label="Enlarge Asymmetric quantization distributions" href="/assets/writing/15c0bce09ff832b24c.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 526; --y: 392; --w: 526; --h: 317"><img alt="Asymmetric quantization distributions" decoding="async" loading="lazy" width="4096" height="2048" src="/assets/writing/15c0bce09ff832b24c.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge With biasing" href="/assets/writing/15c0bce09ff832b24c.jpg"><span class="plate-art" style="--canvas: 1480; --x: 1130; --y: 413; --w: 280; --h: 277"><img alt="With biasing" decoding="async" loading="lazy" width="4096" height="2048" src="/assets/writing/15c0bce09ff832b24c.webp"/></span></a>
+    <div class="study-note">adds a bias to use the entire space</div>
+  </div>
+  </div>
+</div>
+<figcaption>sym vs asym distributions</figcaption></figure>
 <p>We decide to map out the layer distributions before and after quantization, at the hunch that the activations themselves, before quantization, are somehow skewed. This was not true. Zooming out to the full model, we can overlay the quantized weight distributions against the original full-precision distributions for every layer. </p>
-<figure><a aria-label="Open figure 13 at full resolution · layer distribution" class="enlarge" href="/assets/writing/b2df1a77f280c37089.jpg"><img alt="layer distribution" decoding="async" height="2110" loading="lazy" src="/assets/writing/b2df1a77f280c37089.webp" width="4096"/></a><figcaption>layer distribution</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Full precision</div>
+    <a class="enlarge" aria-label="Enlarge Full-precision layer distributions" href="/assets/writing/b2df1a77f280c37089.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 509; --y: 271; --w: 417; --h: 250"><img alt="Full-precision layer distributions" decoding="async" loading="lazy" width="4096" height="2110" src="/assets/writing/b2df1a77f280c37089.webp"/></span></a>
+  </div>
+  <div class="study-part">
+    <div class="study-label">Quantized</div>
+    <a class="enlarge" aria-label="Enlarge Quantized layer distributions" href="/assets/writing/b2df1a77f280c37089.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 994; --y: 271; --w: 430; --h: 249"><img alt="Quantized layer distributions" decoding="async" loading="lazy" width="4096" height="2110" src="/assets/writing/b2df1a77f280c37089.webp"/></span></a>
+  </div>
+  </div>
+</div>
+<figcaption>layer distribution</figcaption></figure>
 <p>After testing every combination, we arrived at the best PTQ configuration: symmetric quantization with max-based scaling, applied through NVIDIA's ModelOpt toolkit. We tried SvdQuant and SmoothQuant, and while they produced slightly better distributions, the performance hit from their specialized kernels negated the quality gain. Simple is often better.</p>
 <p>To be clear, not quantizing the sensitive layers results in good enough quality. Below is an ablation run of the PTQ of every important combination. </p>
 <p>Ablation run </p>
 <p>Ablation run </p>
 <p>We decide we still want to improve the quality, and want to quantize every single layer. This motivates our beginning of QAD training. </p>
 <p>We begin our training with symmetric quantization, with max-based scaling, applied through NVIDIA's ModelOpt. Here's our baseline:</p>
-<figure><a aria-label="Open figure 14 at full resolution · PTQ Baseline" class="enlarge" href="/assets/writing/b4247cc6d4247d9021.jpg"><img alt="PTQ Baseline" decoding="async" height="1958" loading="lazy" src="/assets/writing/b4247cc6d4247d9021.webp" width="4096"/></a><figcaption>PTQ Baseline</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">QAD vs PTQ</div>
+  <a aria-label="Open figure 14 at full resolution · PTQ Baseline" class="enlarge" href="/assets/writing/b4247cc6d4247d9021.jpg"><span class="photo-labels"><span>QAD</span><span>PTQ</span></span><span class="plate-art photo-windows" style="--panel: 44.5%; --canvas: 1480; --x: 485; --y: 172; --w: 937; --h: 420"><img alt="PTQ Baseline" decoding="async" height="1958" loading="lazy" src="/assets/writing/b4247cc6d4247d9021.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>QAD</em> · After training</li>
+    <li data-key="blue"><em>PTQ</em> · No training of weights</li>
+  </ul>
+</div>
+<figcaption>PTQ Baseline</figcaption></figure>
 <h2 id="section-6">QAD</h2>
 <p>We turn our attention to QAD (Quantization Aware Distillation). To understand this, we borrow an excerpt from <a href="https://x.com/@philipkiely">@philipkiely</a>'s Inference Engineering, and turn our attention towards the process of distillation itself:</p>
-<figure><a aria-label="Open figure 15 at full resolution · https://www.baseten.com/inference-engineering/" class="enlarge" href="/assets/writing/e5077ee0bb94e52003.jpg"><img alt="https://www.baseten.com/inference-engineering/" decoding="async" height="2364" loading="lazy" src="/assets/writing/e5077ee0bb94e52003.webp" width="3432"/></a><figcaption><a href="https://www.baseten.com/inference-engineering/">https://www.baseten.com/inference-engineering/</a></figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">Distillation</div>
+  <a aria-label="Open figure 15 at full resolution · A textbook example of a smaller model learning to reproduce a larger model’s behavior" class="enlarge" href="/assets/writing/e5077ee0bb94e52003.jpg"><span class="plate-art" data-ink="reverse" style="--canvas: 1480; --x: 565; --y: 20; --w: 886; --h: 973"><img alt="A textbook example of a smaller model learning to reproduce a larger model’s behavior" decoding="async" height="2364" loading="lazy" src="/assets/writing/e5077ee0bb94e52003.webp" width="3432"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>distillation process</em> · the student learns from the teacher’s full probability distributions</li>
+    <li data-key="green"><em>result of distillation</em> · a compact model that approximates the teacher’s performance at a fraction of the compute cost</li>
+  </ul>
+</div>
+<figcaption><a href="https://www.baseten.com/inference-engineering/">https://www.baseten.com/inference-engineering/</a></figcaption></figure>
 <p>Quantization itself was covered in a previous blog post in this series. Unfamiliar readers are encouraged to read that first. The short version: you take a weight matrix, find the maximum value, divide the range into discrete levels, and round every weight to the nearest level. The goal is a smaller, faster model that still runs well.</p>
 <p>Can we combine the two ideas?</p>
-<figure><a aria-label="Open figure 16 at full resolution · https://arxiv.org/pdf/2601.20088" class="enlarge" href="/assets/writing/a817b7c1a06acfc716.jpg"><img alt="https://arxiv.org/pdf/2601.20088" decoding="async" height="2364" loading="lazy" src="/assets/writing/a817b7c1a06acfc716.webp" width="3432"/></a><figcaption><a href="https://arxiv.org/pdf/2601.20088">https://arxiv.org/pdf/2601.20088</a></figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">Quantization-aware distillation</div>
+  <a aria-label="Open figure 16 at full resolution · Quantization-aware training with token labels compared with distillation from a teacher" class="enlarge" href="/assets/writing/a817b7c1a06acfc716.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 578; --y: 98; --w: 850; --h: 809"><img alt="Quantization-aware training with token labels compared with distillation from a teacher" decoding="async" height="2364" loading="lazy" src="/assets/writing/a817b7c1a06acfc716.webp" width="3432"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>KL Divergence</em> · measures how much one probability distribution differs from another</li>
+    <li data-key="green"><em>Training Setup</em> · a quantized model (student) to minimize KL divergence against the teacher’s soft output distributions</li>
+  </ul>
+</div>
+<figcaption><a href="https://arxiv.org/pdf/2601.20088">https://arxiv.org/pdf/2601.20088</a></figcaption></figure>
 <p>The standard recipe from the QAD paper is straightforward. Load the full-precision teacher model. Load the FP4 student model. Feed both the same input. The teacher produces a prediction. The student produces its own. Compute KL divergence between the two outputs. Back-propagate through the student. Update its weights. </p>
 <p>Simple enough. </p>
-<figure><a aria-label="Open figure 17 at full resolution · KL setup" class="enlarge" href="/assets/writing/782d3ba4e1ec0e38bc.jpg"><img alt="KL setup" decoding="async" height="1859" loading="lazy" src="/assets/writing/782d3ba4e1ec0e38bc.webp" width="4096"/></a><figcaption>KL setup</figcaption></figure>
+<figure><a aria-label="Open figure 17 at full resolution · KL setup" class="enlarge" href="/assets/writing/782d3ba4e1ec0e38bc.jpg"><span class="plate-art" data-ink="distillation" style="--canvas: 1480; --x: 32; --y: 20; --w: 1417; --h: 632"><img alt="KL setup" decoding="async" height="1859" loading="lazy" src="/assets/writing/782d3ba4e1ec0e38bc.webp" width="4096"/></span></a><figcaption>KL setup</figcaption></figure>
 <pre data-language="python">  teacher = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
   student = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
   mto.restore(student, "qwen-fp4.pt")
@@ -101,12 +272,30 @@ on artstation</pre>
 <p>We spin it up, write the training script, get the weights, run a short training run, and check the results. There is one problem. This is not a language model. The outputs are not logits. They are continuous latent vectors, just matrices of floating point numbers. The loss function in the QAD paper is KL divergence, which measures how different one probability distribution is from another. </p>
 <p>KL divergence requires probability distributions as input: non-negative values that sum to one. Our model's output does not sum to one, and, the  values can be negative. They do not sum to one. There is no softmax anywhere in the pipeline. KL divergence is undefined for image models.</p>
 <p> We can't use it. </p>
-<figure><a aria-label="Open figure 18 at full resolution · Logits
-&amp; Latents" class="enlarge" href="/assets/writing/0a00fc90e54936eb38.jpg"><img alt="Logits
-&amp; Latents" decoding="async" height="2059" loading="lazy" src="/assets/writing/0a00fc90e54936eb38.webp" width="4096"/></a><figcaption>Logits
+<figure>
+<div class="plate">
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Logits</div>
+    <a class="enlarge" aria-label="Enlarge Teacher and student logits" href="/assets/writing/0a00fc90e54936eb38.jpg"><span class="plate-art" data-ink="heat" style="--canvas: 1480; --x: 628; --y: 31; --w: 790; --h: 312"><img alt="Teacher and student logits" decoding="async" loading="lazy" width="4096" height="2059" src="/assets/writing/0a00fc90e54936eb38.webp"/></span></a>
+    <div class="study-note">raw scores over a vocabulary. Softmax converts them to a valid probability distribution</div>
+  </div>
+  <div class="study-part">
+    <div class="study-label">Latents</div>
+    <a class="enlarge" aria-label="Enlarge Teacher and student latents" href="/assets/writing/0a00fc90e54936eb38.jpg"><span class="plate-art" data-ink="heat" style="--canvas: 1480; --x: 620; --y: 400; --w: 798; --h: 312"><img alt="Teacher and student latents" decoding="async" loading="lazy" width="4096" height="2059" src="/assets/writing/0a00fc90e54936eb38.webp"/></span></a>
+    <div class="study-note">vectors that are continuous embeddings in ℝ</div>
+  </div>
+  </div>
+</div>
+<figcaption>Logits
 &amp; Latents</figcaption></figure>
 <p>And so despite this warning:</p>
-<figure><a aria-label="Open figure 19 at full resolution · NVIDIA warns that anything other than KL will *not* work" class="enlarge" href="/assets/writing/c41644a0f1b98ced9d.jpg"><img alt="NVIDIA warns that anything other than KL will *not* work" decoding="async" height="1076" loading="lazy" src="/assets/writing/c41644a0f1b98ced9d.webp" width="3172"/></a><figcaption>NVIDIA warns that anything other than KL will *not* work</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">KL Divergence Loss</div>
+  <a aria-label="Open figure 19 at full resolution · NVIDIA warns that anything other than KL will *not* work" class="enlarge" href="/assets/writing/c41644a0f1b98ced9d.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 485; --y: 18; --w: 983; --h: 449"><img alt="NVIDIA warns that anything other than KL will *not* work" decoding="async" height="1076" loading="lazy" src="/assets/writing/c41644a0f1b98ced9d.webp" width="3172"/></span></a>
+</div>
+<figcaption>NVIDIA warns that anything other than KL will *not* work</figcaption></figure>
 <p>we decided to pursue MSE</p>
 <pre>      loss = F.mse_loss(student_velocity, teacher_velocity)</pre>
 <p>Problem 1: Training speed. </p>
@@ -137,7 +326,7 @@ on artstation</pre>
 
       optimizer.step()
       optimizer.zero_grad()</pre>
-<figure><a aria-label="Open figure 20 at full resolution · MSE loss" class="enlarge" href="/assets/writing/a2a30d632c7ffe8380.jpg"><img alt="MSE loss" decoding="async" height="1859" loading="lazy" src="/assets/writing/a2a30d632c7ffe8380.webp" width="4096"/></a><figcaption>MSE loss</figcaption></figure>
+<figure><a aria-label="Open figure 20 at full resolution · MSE loss" class="enlarge" href="/assets/writing/a2a30d632c7ffe8380.jpg"><span class="plate-art" data-ink="distillation" style="--canvas: 1480; --x: 32; --y: 20; --w: 1417; --h: 632"><img alt="MSE loss" decoding="async" height="1859" loading="lazy" src="/assets/writing/a2a30d632c7ffe8380.webp" width="4096"/></span></a><figcaption>MSE loss</figcaption></figure>
 <p>Note the second problem with pure batching...you cannot run samples at different time steps within a batch... you see, the entire transformer forward is wrapped by a loop, you can't stop for select samples nor sample them. We found that this stopped the training runs from converging. </p>
 <p>Problem 2: Optimizer limitations. Holding both models in memory alongside the Adam optimizer state (which stores two extra copies of every parameter) exceeded our GPU memory budget (40 GB for each of teacher and student weights, 40GB for the derivatives, 40GB for the first moment, and 40GB for the second moment, puts us 20GB over the B200 memory limit) </p>
 <p>We were forced to fall back to SGD, which converges far more slowly and less reliably for this kind of fine-tuning.</p>
@@ -152,12 +341,30 @@ on artstation</pre>
 <h3 id="section-8">The QAD Paper was Right</h3>
 <p>You cannot use an MSE function...
 you have to use 61 MSE functions.</p>
-<figure><a aria-label="Open figure 21 at full resolution · MSE on Intermediates" class="enlarge" href="/assets/writing/62ebbc991a8bec427e.jpg"><img alt="MSE on Intermediates" decoding="async" height="1794" loading="lazy" src="/assets/writing/62ebbc991a8bec427e.webp" width="4096"/></a><figcaption>MSE on Intermediates</figcaption></figure>
+<figure><a aria-label="Open figure 21 at full resolution · MSE on Intermediates" class="enlarge" href="/assets/writing/62ebbc991a8bec427e.jpg"><span class="plate-art" data-ink="distillation" style="--canvas: 1480; --x: 32; --y: 20; --w: 1417; --h: 609"><img alt="MSE on Intermediates" decoding="async" height="1794" loading="lazy" src="/assets/writing/62ebbc991a8bec427e.webp" width="4096"/></span></a><figcaption>MSE on Intermediates</figcaption></figure>
 <p>This extraction did not come cheap... one had to run the model and extract 60 states, and what's more, the states were extracted at a larger dimensionality (since they hadn't been reduced by the final down projection, so each of them was larger than the final latent output). </p>
 <p>However, it was this that finally did the trick, and gave us the following results compared to our baseline:</p>
-<figure><a aria-label="Open figure 22 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/e32f1d7b1a0d09221a.jpg"><img alt="Emma Watson" decoding="async" height="2019" loading="lazy" src="/assets/writing/e32f1d7b1a0d09221a.webp" width="4096"/></a><figcaption>Emma Watson</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">PTQ vs Baseline</div>
+  <a aria-label="Open figure 22 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/e32f1d7b1a0d09221a.jpg"><span class="photo-labels"><span>full precision</span><span>fp4</span></span><span class="plate-art photo-windows" style="--panel: 44.5%; --canvas: 1480; --x: 516; --y: 192; --w: 892; --h: 403"><img alt="Emma Watson" decoding="async" height="2019" loading="lazy" src="/assets/writing/e32f1d7b1a0d09221a.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>full precision</em> · Bfloat16 image. This is the model out of the box</li>
+    <li data-key="blue"><em>quantized</em> · NVFP4 PTQ</li>
+  </ul>
+</div>
+<figcaption>Emma Watson</figcaption></figure>
 <p>And now we ask you...which one is FP4?</p>
-<figure><a aria-label="Open figure 23 at full resolution · AB Test for reader" class="enlarge" href="/assets/writing/0050720832f6480223.jpg"><img alt="AB Test for reader" decoding="async" height="2019" loading="lazy" src="/assets/writing/0050720832f6480223.webp" width="4096"/></a><figcaption>AB Test for reader</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">A/B test</div>
+  <a aria-label="Open figure 23 at full resolution · AB Test for reader" class="enlarge" href="/assets/writing/0050720832f6480223.jpg"><span class="photo-labels"><span>?</span><span>?</span></span><span class="plate-art photo-windows" style="--panel: 44.1%; --canvas: 1480; --x: 520; --y: 203; --w: 888; --h: 384"><img alt="AB Test for reader" decoding="async" height="2019" loading="lazy" src="/assets/writing/0050720832f6480223.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>full precision</em> · Bfloat16 image. This is the model out of the box</li>
+    <li data-key="blue"><em>quantized</em> · NVFP4 Model after QAD training</li>
+  </ul>
+</div>
+<figcaption>AB Test for reader</figcaption></figure>
 <h3 id="section-9">What we learned</h3>
 <p>If you've made it this far, we assume you must be a researcher, so here are some other things we've tried that did not work, and why we think they did not work. Here are also some of our findings:</p>
 <p>1. Freezing Half the Layers Beats Training All (STE Accumulation) : Freeze MLP → 22.34 dB vs train everything → 19.12 dB. Halving the STE chain gives more accurate gradients.</p>

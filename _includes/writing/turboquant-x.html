@@ -1,27 +1,76 @@
 {% raw %}
 
-<figure><a aria-label="Open figure 1 at full resolution" class="enlarge" href="/assets/writing/eb1dc13afa9c4ddb90.jpg"><img alt="" decoding="async" height="563" loading="eager" src="/assets/writing/eb1dc13afa9c4ddb90.jpg" width="1408"/></a></figure>
+<figure><a aria-label="Open figure 1 at full resolution · Two figures reaching toward a glowing cube against a dark field of numbers" class="enlarge" data-ink="frontispiece" data-size="wide" href="/assets/writing/eb1dc13afa9c4ddb90.jpg"><img alt="Two figures reaching toward a glowing cube against a dark field of numbers" decoding="async" height="563" loading="eager" src="/assets/writing/eb1dc13afa9c4ddb90.jpg" width="1408"/></a></figure>
 <p>How does TurboQuant actually work?
 Is it worth the hype?
 Is it any different from modern quantization techniques like Nvidia's FP4?</p>
-<figure><a aria-label="Open figure 2 at full resolution · Conditioning of PolarQuant" class="enlarge" href="/assets/writing/70f54619ff867fb224.jpg"><img alt="Conditioning of PolarQuant" decoding="async" height="1859" loading="lazy" src="/assets/writing/70f54619ff867fb224.webp" width="4096"/></a><figcaption>Conditioning of PolarQuant</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Before conditioning</div>
+    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/70f54619ff867fb224.jpg"><span class="plate-art" data-ink="night" style="--canvas: 1480; --x: 52; --y: 172; --w: 618; --h: 445"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="4096" height="1859" src="/assets/writing/70f54619ff867fb224.webp"/></span></a>
+    <div class="study-note">Vectors hug the axes.</div>
+  </div>
+  <div class="study-part">
+    <div class="study-label">After conditioning</div>
+    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/70f54619ff867fb224.jpg"><span class="plate-art" data-ink="dusk" style="--canvas: 1480; --x: 814; --y: 184; --w: 614; --h: 441"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="4096" height="1859" src="/assets/writing/70f54619ff867fb224.webp"/></span></a>
+    <div class="study-note">Vectors cluster toward the diagonal.</div>
+  </div>
+  </div>
+</div>
+<figcaption>Conditioning of PolarQuant</figcaption></figure>
 <p>To understand TurboQuant, one must first understand PolarQuant:</p>
 <blockquote>a novel quantization method employing random preconditioning and polar transformation. Our method transforms the KV embeddings into polar coordinates using a recursive algorithm and then quantizes resulting angles. The long-context evaluation demonstrates that PolarQuant compresses the KV cache by over 4.2x</blockquote>
 <p>That's a lot to take in. Let's break it down. From the very beginning:</p>
 <h2 id="section-2">KV Cache: The Problem </h2>
-<figure><a aria-label="Open figure 3 at full resolution · Attention is all you need" class="enlarge" href="/assets/writing/7f8b08e22ab6f862b9.jpg"><img alt="Attention is all you need" decoding="async" height="2380" loading="lazy" src="/assets/writing/7f8b08e22ab6f862b9.webp" width="3156"/></a><figcaption>Attention is all you need</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <a aria-label="Open figure 3 at full resolution · Attention is all you need" class="enlarge" href="/assets/writing/7f8b08e22ab6f862b9.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 715; --y: 115; --w: 737; --h: 978"><img alt="Attention is all you need" decoding="async" height="2380" loading="lazy" src="/assets/writing/7f8b08e22ab6f862b9.webp" width="3156"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>The Transformer</em> · Encode on left, Decode on right</li>
+  </ul>
+</div>
+<figcaption>Attention is all you need</figcaption></figure>
 <p>Every transformer-based LLM computes attention the same way. For each token, the model produces three vectors: a query (what am I looking for?), a key (what do I contain?), and a value (what information do I carry). Attention scores are computed as softmax(Q·K^T/√d)·V :  the query dot-products every key to figure out which tokens matter, then takes a weighted sum of the values.</p>
-<figure><a aria-label="Open figure 4 at full resolution · KV Cache and GEMV" class="enlarge" href="/assets/writing/69a921f18aa0d38e8f.jpg"><img alt="KV Cache and GEMV" decoding="async" height="2620" loading="lazy" src="/assets/writing/69a921f18aa0d38e8f.webp" width="3448"/></a><figcaption>KV Cache and GEMV </figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Attention is all you need</div>
+  <a aria-label="Open figure 4 at full resolution · KV Cache and GEMV" class="enlarge" href="/assets/writing/69a921f18aa0d38e8f.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 50; --y: 272; --w: 1401; --h: 788"><img alt="KV Cache and GEMV" decoding="async" height="2620" loading="lazy" src="/assets/writing/69a921f18aa0d38e8f.webp" width="3448"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>KV Cache</em></li>
+  </ul>
+</div>
+<figcaption>KV Cache and GEMV </figcaption></figure>
 <p>The trick that makes autoregressive generation fast is KV caching. Once a token's key and value vectors are computed, they never change for a given sequence. So you store them and reuse them for every future token in that request. The problem: this cache grows linearly with sequence length. Every new token adds one key vector and one value vector per layer per head. For Llama-3.1-8B with 32 layers, 8 KV heads, head dimension 128, and 128K context: that's 128,000 × 32 × 8 × 128 × 2 (K and V) × 2 bytes (FP16) = 16 GB of KV cache alone. For a single user session. Add a bunch more concurrent sessions on the same GPU and the KV cache becomes the memory bottleneck.</p>
-<figure><a aria-label="Open figure 5 at full resolution · KV Cache running out of memory" class="enlarge" href="/assets/writing/0208ead59ae2797d0e.png"><img alt="KV Cache running out of memory" decoding="async" height="2284" loading="lazy" src="/assets/writing/0208ead59ae2797d0e.webp" width="3732"/></a><figcaption>KV Cache running out of memory</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">KV Cache and Memory Requirement</div>
+  <a aria-label="Open figure 5 at full resolution · KV Cache running out of memory" class="enlarge" href="/assets/writing/0208ead59ae2797d0e.png"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 54; --y: 155; --w: 1373; --h: 729"><img alt="KV Cache running out of memory" decoding="async" height="2284" loading="lazy" src="/assets/writing/0208ead59ae2797d0e.webp" width="3732"/></span></a>
+</div>
+<figcaption>KV Cache running out of memory</figcaption></figure>
 <h3 id="section-3">Quantization: Existing Solutions</h3>
 <p>Currently, the most aggressive quantization solution is NVFP4 two layer quantization. This was covered in previous posts, but, to give a brief overview, here's how it works:</p>
-<figure><a aria-label="Open figure 6 at full resolution · FP4 2 Layer Quantization" class="enlarge" href="/assets/writing/b3937d42f7b96844f1.jpg"><img alt="FP4 2 Layer Quantization" decoding="async" height="3735" loading="lazy" src="/assets/writing/b3937d42f7b96844f1.webp" width="4096"/></a><figcaption>FP4 2 Layer Quantization</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Two Layer NVFP4 Quantization</div>
+  <a aria-label="Open figure 6 at full resolution · FP4 2 Layer Quantization" class="enlarge" href="/assets/writing/b3937d42f7b96844f1.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 41; --y: 97; --w: 1398; --h: 1174"><img alt="FP4 2 Layer Quantization" decoding="async" height="3735" loading="lazy" src="/assets/writing/b3937d42f7b96844f1.webp" width="4096"/></span></a>
+</div>
+<figcaption>FP4 2 Layer Quantization</figcaption></figure>
 <p>You scan through the entire matrix. You find the global maximum value in the matrix. You then find the maximum value for each block of 16 elements. This gives you a local and global granularity. You divide the number down by the local maximum, and you divide the scales by the global maximum. You then cast the numbers into the closest 4 bit bucket. You do this for both matrices (weights and activations). You multiply the two, making use of specialized cores, which internally will take your scaling factors, reconstruct them, and multiply the result of your matrix multiplication with the inverse of the scaling factors to yank them back into full-precision. </p>
 <h3 id="section-4">The Bucketing Problem </h3>
 <p>Every quantization method is, at its core, a mapping. You take a continuous number and assign it to the nearest bucket. With 4 bits you have 16 buckets. With 2 bits you have 4. The problem isn't the mapping itself : it's that you need to know where to place the buckets, and that requires measuring your data first.</p>
 <p>For each block of values, you compute a scale factor (max value) and a zero-point (offset), store them in full 16-bit precision alongside your quantized values, and use them to reconstruct later. These normalization constants are pure overhead. One outlier corrupts the entire block's precision.</p>
-<figure><a aria-label="Open figure 7 at full resolution · Quantization Ranges" class="enlarge" href="/assets/writing/a3574c0fedd0bab806.jpg"><img alt="Quantization Ranges" decoding="async" height="3368" loading="lazy" src="/assets/writing/a3574c0fedd0bab806.webp" width="4096"/></a><figcaption>Quantization Ranges</figcaption></figure>
+<figure>
+<div class="plate side-key">
+  <div class="plate-title">KV Cache and Memory Requirement</div>
+  <a aria-label="Open figure 7 at full resolution · Quantization Ranges" class="enlarge" href="/assets/writing/a3574c0fedd0bab806.jpg"><span class="plate-art" data-ink="light" style="clip-path: url(#frame-ranges); --canvas: 1480; --x: 28; --y: 55; --w: 1003; --h: 1118"><img alt="Quantization Ranges" decoding="async" height="3368" loading="lazy" src="/assets/writing/a3574c0fedd0bab806.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>large range / unclustered</em> · the range being mapped from is too large…we lose precision</li>
+    <li data-key="ochre"><em>clustered around a center</em> · the range we map to can be preserved…precision maintained</li>
+  </ul>
+</div>
+<figcaption>Quantization Ranges</figcaption></figure>
 <p>How can we fix bucket problem?</p>
 <p>What if we knew the distribution of our data ahead of time? What if we could guarantee that all values cluster in a predictable, tight range?</p>
 <p>But...there exists no way through which we can somehow magically manipulate our data into a tightly clustered distribution to ensure that we can map it effectively. so we pay the price of 2-layered quantization. we accept this mediocrity at face value.</p>
@@ -42,7 +91,12 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
     for ax, d in zip(axes, dims):
         x = torch.randn(n_samples, d)
         norms = torch.norm(x, dim=1).numpy()</pre>
-<figure><a aria-label="Open figure 8 at full resolution · Distribution proof of fact 1" class="enlarge" href="/assets/writing/7ae5bc5568e4ca3b72.jpg"><img alt="Distribution proof of fact 1" decoding="async" height="3448" loading="lazy" src="/assets/writing/7ae5bc5568e4ca3b72.webp" width="3244"/></a><figcaption>Distribution proof of fact 1</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Fact 1</div>
+  <a aria-label="Open figure 8 at full resolution · Distribution proof of fact 1" class="enlarge" href="/assets/writing/7ae5bc5568e4ca3b72.jpg"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 24; --y: 161; --w: 1403; --h: 1351"><img alt="Distribution proof of fact 1" decoding="async" height="3448" loading="lazy" src="/assets/writing/7ae5bc5568e4ca3b72.webp" width="3244"/></span></a>
+</div>
+<figcaption>Distribution proof of fact 1</figcaption></figure>
 <pre>    tokenizer = AutoTokenizer.from_pretrained("gpt2")
     model = GPT2LMHeadModel.from_pretrained("gpt2")
     model.eval()
@@ -65,14 +119,35 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
     y_all = y_all.squeeze(-1) </pre>
 <p>Proving the second fact, that for any vector x, if S is a random matrix with i.i.d. normal entries, the vector matrix product has a multivariate normal distribution, is just as simple. We pick one token, in this case head 0, layer 5, token 5. It has 64 dimensions. In this case, this token happens to have a norm of 9.85. </p>
 <p>We then draw 10k random matrices. We multiply each of these randomized matrices with the vector x. We then analyze the distributions of each dimension. </p>
-<figure><a aria-label="Open figure 9 at full resolution · Distribution proof of fact 2" class="enlarge" href="/assets/writing/bdeb65a7b21a71caa9.jpg"><img alt="Distribution proof of fact 2" decoding="async" height="3448" loading="lazy" src="/assets/writing/bdeb65a7b21a71caa9.webp" width="3244"/></a><figcaption>Distribution proof of fact 2</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Fact 2</div>
+  <a aria-label="Open figure 9 at full resolution · Distribution proof of fact 2" class="enlarge" href="/assets/writing/bdeb65a7b21a71caa9.jpg"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-coordinates); --canvas: 1480; --x: 24; --y: 161; --w: 1403; --h: 1351"><img alt="Distribution proof of fact 2" decoding="async" height="3448" loading="lazy" src="/assets/writing/bdeb65a7b21a71caa9.webp" width="3244"/></span></a>
+</div>
+<figcaption>Distribution proof of fact 2</figcaption></figure>
 <p>This proves to us that, after random preconditioning, vectors behave like Gaussians. Every feature of the vector, sampled across all the products, follow the distribution of a normal random variable. </p>
 <p>Satisfied with the above and having seen it work, we can begin to develop some intuition for it. </p>
 <p>So we've established two things. First, multiplying any vector by a random matrix produces Gaussian output. Second, the length of a Gaussian vector concentrates tightly around √d. But what does pre-conditioning actually do?</p>
 <p>Well, it just combines the above two facts. It generates a random matrix S, and multiplies it by our vector to generate an output that is, in theory, a multivariate Gaussian centered at 0. This means that every coordinate of our new resultant vector acts as though it had been sampled from a standard bell curve.</p>
 <p>By the first fact, the length of our vector (or any vector sampled from a standard bell curve for that matter) follows a generalized gamma distribution, which, in high dimensions, guarantees that this length concentrates tightly around √d. </p>
 <p>If we apply this to our stored KV cache, our stored K matrix and V matrix, each coordinate in the KV embedding will behave *as though* it were drawn from the same bell curve. Each a random variable drawn from the normal distribution.</p>
-<figure><a aria-label="Open figure 10 at full resolution · Rotation clustering vectors" class="enlarge" href="/assets/writing/ac69356cb38e6475c4.jpg"><img alt="Rotation clustering vectors" decoding="async" height="1859" loading="lazy" src="/assets/writing/ac69356cb38e6475c4.webp" width="4096"/></a><figcaption>Rotation clustering vectors</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Before conditioning</div>
+    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/ac69356cb38e6475c4.jpg"><span class="plate-art" data-ink="night" style="--canvas: 1480; --x: 159; --y: 136; --w: 351; --h: 290"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="4096" height="1859" src="/assets/writing/ac69356cb38e6475c4.webp"/></span></a>
+    <div class="study-note">Vectors hug the axes.</div>
+  </div>
+  <div class="study-part">
+    <div class="study-label">After conditioning</div>
+    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/ac69356cb38e6475c4.jpg"><span class="plate-art" data-ink="dusk" style="clip-path: polygon(0 0,100% 0,100% 100%,7% 100%,7% 54%,0 54%); --canvas: 1480; --x: 988; --y: 190; --w: 354; --h: 332"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="4096" height="1859" src="/assets/writing/ac69356cb38e6475c4.webp"/></span></a>
+    <div class="study-note">Vectors cluster toward the diagonal.</div>
+  </div>
+  </div>
+</div>
+{% endraw %}{% include rotation-example.html %}{% raw %}
+<figcaption>Rotation clustering vectors</figcaption></figure>
 <h3 id="section-6">Why does this matter</h3>
 <p>Now we get into the crux of the algorithm.</p>
 <blockquote>At a high level, our approach begins by grouping pairs of coordinates of a d-dimensional vector x and transforming each pair into 2D polar coordinates. This produces d/2 radius and angle pairs. Next, we gather d/2 of radii and apply the polar transform to them. This procedure is recursively repeated log(d) times and the final output consists of a single final radius and a collection of 1,2,4,...,d/2-dimensional angle vectors.</blockquote>
@@ -80,7 +155,17 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <p>But how do we convert d_embed coordinates? Simple really. Just pair them into groups of 2 coordinates, and each (x1,x2) pair becomes a (r, Θ) pair. You  then have a list of d_embed/2 radii and d_embed/2 Θ's. Store the Θ's away. Take all the radii. They become our new coordinate pairs (r1, r2). Each pair becomes converted into (R, Θ).
 You then have a list of d_embed/4 radii and d_embed/4 Θ's Store the Θ's away. Take all the radii. They become our new coordinate pairs...
 I think this is why they made for loops. You get the idea. We keep going till the very last pair, the very last R and Θ. </p>
-<figure><a aria-label="Open figure 11 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/04b952ac1f4457cc3b.jpg"><img alt="Polar quantization bubbling up" decoding="async" height="1624" loading="lazy" src="/assets/writing/04b952ac1f4457cc3b.webp" width="4096"/></a><figcaption>Polar quantization bubbling up</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">PolarQuant</div>
+  <a aria-label="Open figure 11 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/04b952ac1f4457cc3b.jpg"><span class="plate-art" data-ink="chalk" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="1624" loading="lazy" src="/assets/writing/04b952ac1f4457cc3b.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>Cartesian → Polar</em> · transform (x, y) pairs into (r, θ)</li>
+    <li data-key="ochre"><em>Recursive Pairing</em> · gather radii and repeat transform</li>
+    <li data-key="blue"><em>Final Output</em> · 1 radius + angle vectors</li>
+  </ul>
+</div>
+<figcaption>Polar quantization bubbling up</figcaption></figure>
 <p>Now, if I haven't lost you, let's think back to what our x1 and x2 (or any pair) of our values will be. After pre-conditioning, they both have the same variance, the same mean, and are drawn from the same N(0, σ²) for some σ, distribution. </p>
 <p>What operation are we doing?
 arctan(x2/x1)
@@ -93,7 +178,17 @@ and arctan(1) = π/4 = 45°.</p>
 <p>Now things get interesting. We do arctan(r₂/r₁). Each radius is √(x₁² + x₂²) of two different pairs from the previous level. This means that the possibility that either radius is negative is 0. We are guaranteed to have values exclusively between 0 and π/2. So we do our math, and for each radii pair, we produce a new radius and angle. At level 1, raw coordinates could be negative, so angles spanned the full [0, 2π). Now, radii are always positive, so the angle we produce is locked into [0, π/2]. The angle literally cannot stray as far as the previous level. Also, the angles produced here are even more tightly centered around π/4 than the previous level. Why so?</p>
 <p>As we keep recursing, each radius becomes the norm of a longer sub-vector. At level 2, each radius summarizes 2 coordinates (r₁ = √(x₁² + x₂²), and r₂ = √(x₃² + x₄²)). If r₃ = √(r₁² + r₂²), that's √(x₁² + x₂² + x₃² + x₄²). Why does this matter?</p>
 <p>Fact 1 told us: the longer the sub-vector, the more tightly its norm concentrates around its expected value. We can graphically see this. </p>
-<figure><a aria-label="Open figure 12 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/15157d0c555cf01df0.jpg"><img alt="Distributions visualized in Desmos" decoding="async" height="2059" loading="lazy" src="/assets/writing/15157d0c555cf01df0.webp" width="4096"/></a><figcaption>Distributions visualized in Desmos</figcaption></figure>
+<figure>
+<div class="plate long-key">
+  <div class="plate-title">Fact 1</div>
+  <a aria-label="Open figure 12 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/15157d0c555cf01df0.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="2059" loading="lazy" src="/assets/writing/15157d0c555cf01df0.webp" width="4096"/></span></a>
+  <ul class="plate-key">
+    <li data-key="rose"><em>Distributions</em> · <span>d=16, centers at 3.87 = √15</span> <span>d=9, centers at 2.82 = √8</span> <span>d=4, centers at 1.73 = √3</span></li>
+    <li data-key="plain">At d=4 (the broad curve), one sample might be 1.2, the other might be 2.8. Ratio = 0.43. arctan(0.43) = 23°. Far from 45°.</li>
+    <li data-key="plain">At d=16 (the tall black curve), one sample might be 3.7, the other might be 4.0. Ratio = 0.93. arctan(0.93) = 43°. Very close to 45°.</li>
+  </ul>
+</div>
+<figcaption>Distributions visualized in Desmos</figcaption></figure>
 <p>At level 3, each radius summarizes 4. At level 4, each radius summarizes 8. And Fact 1 told us: the longer the sub-vector, the more tightly its norm concentrates around its expected value. A 2D norm can still vary a lot. An 8D norm barely varies at all. So when you divide two 8D norms, the ratio is extremely close to 1, and arctan is extremely close to 45°.</p>
 <p>Level 3 pairs radii that are norms of 4D sub-vectors (d=4 curve, narrower, angles tighter).
 Level 4 pairs radii of 8D sub-vectors (d=8, even tighter).
@@ -111,7 +206,21 @@ f_{\Psi^{(1)}} : [0, 2\pi)^{d/2} \to (2\pi)^{-d/2}
 f_{\Psi^{(\ell)}}(\psi) = \prod_{i=1}^{d/2^\ell} \frac{\Gamma(2^{\ell-1})}{2^{2^{\ell-1}-2} \cdot \Gamma(2^{\ell-2})^2} \sin^{(2^{\ell-1}-1)}(2\psi_i)</annotation></semantics></math></div>
 <h3 id="section-7">The Algorithm</h3>
 <p>First, we construct the rotation matrix. This part's simple enough. A random matrix, with Gram-Schmidt applied on top. Stored and re-used across the board. </p>
-<figure><a aria-label="Open figure 13 at full resolution · Algorithm Part 1" class="enlarge" href="/assets/writing/1539458b64fc28b6cc.jpg"><img alt="Algorithm Part 1" decoding="async" height="1548" loading="lazy" src="/assets/writing/1539458b64fc28b6cc.webp" width="4096"/></a><figcaption>Algorithm Part 1</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">Implementation of Preconditioning Matrix</div>
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Paper</div>
+    <a class="enlarge" aria-label="Enlarge Preconditioning algorithm" href="/assets/writing/1539458b64fc28b6cc.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 57; --y: 219; --w: 673; --h: 234"><img alt="Preconditioning algorithm" decoding="async" loading="lazy" width="4096" height="1548" src="/assets/writing/1539458b64fc28b6cc.webp"/></span></a>
+  </div>
+  <div class="study-part">
+    <div class="study-label">Implementation</div>
+    <a class="enlarge" aria-label="Enlarge Preconditioning code" href="/assets/writing/1539458b64fc28b6cc.jpg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 783; --y: 228; --w: 648; --h: 286"><img alt="Preconditioning code" decoding="async" loading="lazy" width="4096" height="1548" src="/assets/writing/1539458b64fc28b6cc.webp"/></span></a>
+  </div>
+  </div>
+</div>
+<figcaption>Algorithm Part 1</figcaption></figure>
 <p>Use the rotation matrix to precondition, and then apply the polar transformation as shown in the figure above. </p>
 <pre data-language="python">    r = y.clone()
     angles = []
@@ -176,27 +285,55 @@ f_{\Psi^{(\ell)}}(\psi) = \prod_{i=1}^{d/2^\ell} \frac{\Gamma(2^{\ell-1})}{2^{2^
             break</pre>
 <p>we draw boundaries at midpoints between adjacent centroids (with the absolute low being 0, and the absolute high being 2π for level 0, or π/2 for subsequent levels, as discussed earlier).  </p>
 <p>we then recompute each centroid as the probability-weighted average of all points in its bin (so centroids get pulled toward the peak, not the geometric center), repeat until nothing moves. Out come 4 perfectly centered centroids. Here's a visual:</p>
-<figure><a aria-label="Open figure 14 at full resolution · My artwork" class="enlarge" href="/assets/writing/21f65cd8cf1f8a8182.jpg"><img alt="My artwork" decoding="async" height="585" loading="lazy" src="/assets/writing/21f65cd8cf1f8a8182.webp" width="1931"/></a><figcaption>My artwork</figcaption></figure>
+<figure><a aria-label="Open figure 14 at full resolution · My artwork" class="enlarge" data-ink="sketch" data-size="wide" href="/assets/writing/21f65cd8cf1f8a8182.jpg"><img alt="My artwork" decoding="async" height="585" loading="lazy" src="/assets/writing/21f65cd8cf1f8a8182.webp" width="1931"/></a><figcaption>My artwork</figcaption></figure>
 <p>Just kidding. I would never. Here you go:</p>
-<figure><a aria-label="Open figure 15 at full resolution · Claude's translation of my artwork" class="enlarge" href="/assets/writing/b107fec7dee2da0e64.jpg"><img alt="Claude's translation of my artwork" decoding="async" height="1056" loading="lazy" src="/assets/writing/b107fec7dee2da0e64.webp" width="2682"/></a><figcaption>Claude's translation of my artwork</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">KL Divergence — Distribution Levels<small>Normalized density distributions across quantization levels</small></div>
+  <a aria-label="Open figure 15 at full resolution · Claude's translation of my artwork" class="enlarge" href="/assets/writing/b107fec7dee2da0e64.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 112; --w: 1436; --h: 434"><img alt="Claude's translation of my artwork" decoding="async" height="1056" loading="lazy" src="/assets/writing/b107fec7dee2da0e64.webp" width="2682"/></span></a>
+</div>
+<figcaption>Claude's translation of my artwork</figcaption></figure>
 <p>We KNOW all our angles (at this level) are going to be quantized to one of these 4 centroids. We're certain of this. So, we precompute cos and sin of each centroid. And that, is the codebook. A 4-entry lookup table. </p>
 <pre data-language="python">cos_table = torch.cos(centroids)
 sin_table = torch.sin(centroids)</pre>
 <p>and then we can actually quantize by mapping to closest centroid. </p>
-<figure><a aria-label="Open figure 16 at full resolution · Algorithm Part 3" class="enlarge" href="/assets/writing/9fddd4169029431dd2.jpg"><img alt="Algorithm Part 3" decoding="async" height="1210" loading="lazy" src="/assets/writing/9fddd4169029431dd2.webp" width="3082"/></a><figcaption>Algorithm Part 3</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="study">
+  <div class="study-part">
+    <div class="study-label">Paper</div>
+    <a class="enlarge" aria-label="Enlarge Quantization algorithm" href="/assets/writing/9fddd4169029431dd2.jpg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 43; --y: 173; --w: 689; --h: 188"><img alt="Quantization algorithm" decoding="async" loading="lazy" width="3082" height="1210" src="/assets/writing/9fddd4169029431dd2.webp"/></span></a>
+  </div>
+  <div class="study-part">
+    <div class="study-label">Implementation</div>
+    <a class="enlarge" aria-label="Enlarge Quantization code" href="/assets/writing/9fddd4169029431dd2.jpg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 781; --y: 177; --w: 656; --h: 367"><img alt="Quantization code" decoding="async" loading="lazy" width="3082" height="1210" src="/assets/writing/9fddd4169029431dd2.webp"/></span></a>
+  </div>
+  </div>
+</div>
+<figcaption>Algorithm Part 3</figcaption></figure>
 <p>If we take a closer look at our distribution of angles we genuinely see the number of angles spike at π/4. </p>
-<figure><a aria-label="Open figure 17 at full resolution · Distribution Visualized" class="enlarge" href="/assets/writing/f7e30b832fc8de8f1c.jpg"><img alt="Distribution Visualized" decoding="async" height="990" loading="lazy" src="/assets/writing/f7e30b832fc8de8f1c.webp" width="2672"/></a><figcaption>Distribution Visualized</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">KL Divergence — Distribution Levels<small>Normalized density distributions across quantization levels</small></div>
+  <a aria-label="Open figure 17 at full resolution · Distribution Visualized" class="enlarge" href="/assets/writing/f7e30b832fc8de8f1c.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 105; --w: 1440; --h: 423"><img alt="Distribution Visualized" decoding="async" height="990" loading="lazy" src="/assets/writing/f7e30b832fc8de8f1c.webp" width="2672"/></span></a>
+</div>
+<figcaption>Distribution Visualized</figcaption></figure>
 <p>This is why PolarQuant can design codebooks without seeing any data. After preconditioning, the angles only depend on the distribution of S·x, which is Gaussian regardless of what the original embeddings looked like. The relative error and dot product preservation is also perfect. </p>
-<figure><a aria-label="Open figure 18 at full resolution · Accuracy Visualized" class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg"><img alt="Accuracy Visualized" decoding="async" height="1722" loading="lazy" src="/assets/writing/88c023454dbca0c485.webp" width="2680"/></a><figcaption>Accuracy Visualized</figcaption></figure>
+<figure>
+<div class="plate">
+  <div class="plate-title">PolarQuant reconstruction quality</div>
+  <a aria-label="Open figure 18 at full resolution · Accuracy Visualized" class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 24; --y: 82; --w: 1428; --h: 844"><img alt="Accuracy Visualized" decoding="async" height="1722" loading="lazy" src="/assets/writing/88c023454dbca0c485.webp" width="2680"/></span></a>
+</div>
+<figcaption>Accuracy Visualized</figcaption></figure>
 <p>If we look closely, after encoding, each 128-dimensional token is stored as: 64 angle indices at 4 bits each (level 1, where angles span the full circle), 32 indices at 2 bits (level 2), 16 at 2 bits (level 3), 8 at 2 bits (level 4), and 8 leftover radii in full 16-bit precision. That's 256 + 64 + 32 + 16 + 128 = 496 bits per token. The original FP16 vector was 128 × 16 = 2,048 bits. </p>
 <p>Compression: 4.13×</p>
-<figure><a aria-label="Open figure 19 at full resolution · Quantization Visualized" class="enlarge" href="/assets/writing/bf5ae949d7aea07e15.jpg"><img alt="Quantization Visualized" decoding="async" height="1194" loading="lazy" src="/assets/writing/bf5ae949d7aea07e15.webp" width="1954"/></a><figcaption>Quantization Visualized</figcaption></figure>
+<figure><a aria-label="Open figure 19 at full resolution · Quantization Visualized" class="enlarge" href="/assets/writing/bf5ae949d7aea07e15.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 66; --y: 49; --w: 1341; --h: 820"><img alt="Quantization Visualized" decoding="async" height="1194" loading="lazy" src="/assets/writing/bf5ae949d7aea07e15.webp" width="1954"/></span></a><figcaption>Quantization Visualized</figcaption></figure>
 <h3 id="section-8">The Code </h3>
 <p>This covers the theory. But how do we actually use this quantization scheme in practice, and how does it fare against cuBLAS matmul?</p>
 <p>The kernels (all created by agents using <a href="https://x.com/@karpathy">@karpathy</a> auto-tuning framework), yielded interesting results:</p>
 <ul><li>The most optimized kernel could get ~75% the performance of cuBLAS at 65k and 512k sequence length.</li><li>Any sequence length under 8K was bound by time it took to launch kernel, no difference here</li><li>CuBLAS is consistently ~50% better on everything else. </li></ul>
-<figure><a aria-label="Open figure 20 at full resolution · Kernel Perf" class="enlarge" href="/assets/writing/0f99c9805c6e5ed2c1.png"><img alt="Kernel Perf" decoding="async" height="496" loading="lazy" src="/assets/writing/0f99c9805c6e5ed2c1.png" width="1248"/></a><figcaption>Kernel Perf</figcaption></figure>
-<figure><a aria-label="Open figure 21 at full resolution · Kernel Benchmark" class="enlarge" href="/assets/writing/0edff83c7983a94a25.png"><img alt="Kernel Benchmark" decoding="async" height="740" loading="lazy" src="/assets/writing/0edff83c7983a94a25.webp" width="1516"/></a><figcaption>Kernel Benchmark</figcaption></figure>
+<figure><a aria-label="Open figure 20 at full resolution · Kernel Perf" class="enlarge" data-ink="terminal" data-size="wide" href="/assets/writing/0f99c9805c6e5ed2c1.png"><img alt="Kernel Perf" decoding="async" height="496" loading="lazy" src="/assets/writing/0f99c9805c6e5ed2c1.png" width="1248"/></a><figcaption>Kernel Perf</figcaption></figure>
+<figure><a aria-label="Open figure 21 at full resolution · Kernel Benchmark" class="enlarge" data-ink="terminal" href="/assets/writing/0edff83c7983a94a25.png"><img alt="Kernel Benchmark" decoding="async" height="740" loading="lazy" src="/assets/writing/0edff83c7983a94a25.webp" width="1516"/></a><figcaption>Kernel Benchmark</figcaption></figure>
 <p>I think I could have squeezed more performance if I prompted harder, but I ran out of tokens and got a bit bored.
 
 The code for the kernels is available here:

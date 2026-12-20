@@ -1,0 +1,79 @@
+{% comment %}Graph Navigation, transcribed from the task linked in the report. Seals are the fares, not decoration.{% endcomment %}
+<div class="mail-sheet">
+  <div class="postmark">Office of the Royal Mails</div>
+  <div class="dateline">Establish’d at Caelora Port · the 5th day of the month · 10 coaches on the road</div>
+  <div class="mail-grid">
+    <div>
+      <div class="mail-heading">Passages by mail coach from Caelora Port</div>
+      {% assign routes = "Ashara Hollow|3|15|4|10|2,Auroran Landing|2|13|2|8|3,Minneapolis|3|20|9|5|2,Paramaribo|5|26|2|9|3" | split: "," %}
+      {% for line in routes %}
+        {% assign route = line | split: "|" %}
+        {% assign fare = route[3] | plus: 0 %}
+        {% assign inside = route[5] | plus: 0 %}
+        <div class="mail-route">
+          <span>To {{ route[0] }}<small>by the slow coach, {{ route[1] }} stages, {{ route[2] }} hours</small></span>
+          <span class="wax" role="img" aria-label="Fare of {{ fare }} seals">{% for i in (1..fare) %}<i></i>{% endfor %}</span>
+          <span><small>Departs</small>{{ route[4] }} o’clock</span>
+          <span><small>Inside</small><span class="seats" role="img" aria-label="{{ inside }} of 4 marked">{% for i in (1..4) %}<i{% if i <= inside %} class="marked"{% endif %}></i>{% endfor %}</span></span>
+        </div>
+      {% endfor %}
+      <div class="coach">
+        <svg viewBox="0 0 169 80" width="128" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round">
+          <defs>
+            <g id="spokes">
+              <circle r="17"/><circle r="14.8" stroke-width=".55"/><circle r="3" fill="currentColor"/>
+              <path d="M-15 0H15M0-15V15M-10.5-10.5l21 21m0-21-21 21M-13.8-6l27.6 12M-13.8 6l27.6-12M-6-13.8l12 27.6M6-13.8-6 13.8" stroke-width=".8"/>
+            </g>
+          </defs>
+          <path d="M6 52Q17 30 42 46H106Q120 29 137 47L160 27h-31L99 11H9Q6 11 6 15ZM3 11h100M14 8V5Q14 2 17 2H83L89 8ZM19 18H42V34H19ZM56 18H82V34H56ZM101 13V45M26 60L120 54M118 27h44M110 33h11M53 49V16H86V47"/>
+          <use href="#spokes" x="26" y="60"/><use href="#spokes" transform="translate(120 54) scale(.8)"/>
+        </svg>
+        <small>sworn to the road, come frost or flood</small>
+      </div>
+      <div class="mail-heading">The Copperplate Press</div>
+      <small class="dateline">prices as marked, no credit given</small>
+      {% assign stock = "Quire of laid paper,Travelling pen case,Stick of black wax" | split: "," %}
+      {% for item in stock %}
+        {% assign price = forloop.index %}
+        <div class="mail-rate">
+          {{ item }}<span class="wax" role="img" aria-label="{{ price }} seal{% if price > 1 %}s{% endif %}">{% for i in (1..price) %}<i></i>{% endfor %}</span>
+          <span>{{ price }} guinea{% if price > 1 %}s{% endif %}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <div>
+      <div class="mail-heading">Book of departures</div>
+      <table aria-label="Book of departures">
+        <thead><tr><th>Coach</th><th>Guard</th><th>Horses</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td>The Meteor</td><td>B. Mott</td><td>4</td><td>waiting the mails</td></tr>
+          <tr><td>The Nonpareil</td><td>W. Stagg</td><td>2</td><td>waiting the mails</td></tr>
+          <tr><td>The Old Reliance</td><td>N. Pickersgill</td><td>6</td><td>waiting the mails</td></tr>
+          <tr><td>The Regulator</td><td>A. Winch</td><td>6</td><td>at the wheelwright</td></tr>
+          <tr><td>The Comet</td><td>M. Feather</td><td>6</td><td>overdue</td></tr>
+        </tbody>
+      </table>
+      <div class="mail-heading">State of the roads</div>
+      <div class="road-notes">
+        Kettleby lane · <em>drover with 9 score of geese blocking the way</em><br>
+        Longfurlong straight · <em>hard frost, sharp-shod teams only</em><br>
+        Harrow Dean cutting · <em>mired after heavy rain, allow 4 hours more</em><br>
+        Marlden causeway · <em>dust very bad, keep 5 chains behind the mail</em><br>
+        Brackenfield ford · <em>highwaymen reported, guard doubled</em>
+      </div>
+      <div class="mail-heading">Waybills taken this day</div>
+      <div class="waybills">
+        <span>№ 2150<small>sundries 16<br>hampers 34</small></span>
+        <span>№ 7550<small>bags 11<br>letters 16</small></span>
+        <span>№ 5234<small>packets 2<br>despatches 5</small></span>
+        <span>№ 4098<small>parcels 27<br>despatches 18</small></span>
+        <span>№ 7257<small>hampers 26<br>parcels 24</small></span>
+      </div>
+      <div class="mail-heading">Royal proclamations</div>
+      <div class="road-notes"><em>No passenger may carry above 26 pounds of parcels without paying carriage.
+        It is forbidden to delay the mails for any private carriage whatsoever.
+        All letters for the packet boats must be sealed before the evening bell.</em></div>
+      <div class="dateline">God save the King</div>
+    </div>
+  </div>
+</div>

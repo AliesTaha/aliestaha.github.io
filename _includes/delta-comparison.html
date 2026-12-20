@@ -1,0 +1,117 @@
+<figure class="delta-comparison">
+  <fieldset>
+    <legend>Compare implementations</legend>
+    <label><input type="radio" name="rule-{{ include.stage }}" value="delta">Delta Rule</label>
+    <label><input type="radio" name="rule-{{ include.stage }}" value="gated" {% unless include.stage == "kda" %}checked{% endunless %}>Gated Delta Rule</label>
+    {% if include.stage == "kda" %}
+    <label><input type="radio" name="rule-kda" value="kda" checked>Kimi Delta</label>
+    {% endif %}
+  </fieldset>
+  <div data-rule="delta">
+<pre data-language="Pseudocode">def chunk_delta_rule_forward(Q, K, V, beta, C):
+    # L: sequence length, d: head dimension
+    L, d = Q.shape
+    # chunking
+    Q, K, V = map(lambda x: x.reshape(-1,C,d), [Q, K, V])
+    beta = beta.reshape(-1, C)
+    K_beta = K * beta.unsqueeze(-1)
+    V_beta = V * beta.unsqueeze(-1)
+
+    # compute eq. 10 with vectorized forward substitution for fast inverse
+    T = -(K_beta @ K.t()).tril(-1)
+    for i in range(1, C):
+        T[i, :i] = T[i, :i] + (T[i, :, None] * T[:, :i]).sum(-2)
+
+    T += torch.eye(C)
+    W = T @ K_beta
+    U = T @ V_beta
+
+    # chunkwise parallel. Eq. 8-9
+    S = torch.zeros(d, d)
+    O = torch.empty_like(V)
+
+    for i in range(L//C):
+        q_i, k_i, w_i = Q[i], K[i], W[i]
+        u_i = U[i] - w_i @ S # the corrections, all of one chunk
+        o_inter = q_i @ S
+        A_i = (q_i @ k_i.t()).tril() #qk.t
+        o_intra = A_i @ u_i # attention @ v (with corrections, so u)
+        S += k_i.t() @ u_i # update state with addition
+        O[i] = o_intra + o_inter #update output with flash + recurrent
+    return O.reshape(L, d)</pre>
+  </div>
+  <div data-rule="gated">
+<pre data-language="Pseudocode">def chunk_gated_delta_rule_forward(Q, K, V, beta, C):
+    L, d = Q.shape
+    Q, K, V = [x.reshape(nb, C, d) for x in (Q, K, V)]
+    beta, <mark>alpha</mark> = beta.reshape(nb, C), alpha.reshape(nb, C)
+
+    # After step 3, S has accumulated α₃ × α₂ × α₁ × S₀
+    <mark>g = alpha.cumprod(-1)</mark>
+    <mark>Gm = g[:, :, None] / g[:, None, :]</mark>
+    K_beta = K * beta[..., None]
+    V_beta = V * beta[..., None]
+
+    # Scale the key-key products by Gamma
+    T = -((K_beta @ K.transpose(-1, -2)) * <mark>Gm</mark>).tril(-1)
+    for i in range(1, C):
+        T[:, i, :i] = T[:, i, :i] + (T[:, i, :, None] * T[:, :, :i]).sum(-2)
+    T += torch.eye(C)
+
+    W = T @ (K_beta <mark>* g[..., None]</mark>)
+    U = T @ V_beta
+
+    # Chunkwise parallel
+    S = torch.zeros(d, d)
+    O = torch.empty_like(V)
+
+    for i in range(L//C):
+        <mark>gc, gC = g[i], g[i][-1]</mark>
+        u_i = U[i] - W[i] @ S
+        o_inter = <mark>(Q[i] * gc[:, None])</mark> @ S
+        A = Q[i] @ K[i].T
+        o_intra = (<mark>A * Gm[i]</mark>).tril() @ u_i
+        S = <mark>gC * S</mark> + (K[i] <mark>* (gC / gc)</mark>[:, None]).transpose(-1,-2) @ u_i
+        O[i] = o_intra + o_inter
+
+    return O.reshape(L, d)</pre>
+  </div>
+  {% if include.stage == "kda" %}
+  <div data-rule="kda">
+<pre data-language="Pseudocode">def chunk_kda_forward(Q, K, V, beta, C):
+    L, d = Q.shape
+    Q, K, V = [x.reshape(nb, C, d) for x in (Q, K, V)]
+    beta, alpha = beta.reshape(nb, C), <mark>alpha.reshape(nb, C, d)</mark>
+
+    # One cumulative product per channel
+    g = alpha.cumprod(<mark>-2</mark>)
+    Gm = g[:, :, <mark>None, :</mark>] / g[:, None, :, :]
+    K_beta = K * beta[..., None]
+    V_beta = V * beta[..., None]
+
+    # Gamma now participates in the contraction
+    T = -<mark>torch.einsum('brd,bsd,brsd-&gt;brs', K_beta, K, Gm)</mark>.tril(-1)
+    for i in range(1, C):
+        T[:, i, :i] = T[:, i, :i] + (T[:, i, :, None] * T[:, :, :i]).sum(-2)
+    T += torch.eye(C)
+
+    W = T @ (K_beta * <mark>g</mark>)
+    U = T @ V_beta
+
+    # Chunkwise parallel
+    S = torch.zeros(d, d)
+    O = torch.empty_like(V)
+
+    for i in range(L//C):
+        gc, gC = g[i], g[i][-1]
+        u_i = U[i] - W[i] @ S
+        o_inter = (Q[i] * <mark>gc</mark>) @ S
+        A = <mark>torch.einsum('rd,sd,rsd-&gt;rs', Q[i], K[i], Gm[i])</mark>
+        <mark>o_intra = A.tril() @ u_i</mark>
+        S = <mark>gC[:, None] * S</mark> + (K[i] * (gC / gc)).transpose(-1,-2) @ u_i
+        O[i] = o_intra + o_inter
+
+    return O.reshape(L, d)</pre>
+  </div>
+  {% endif %}
+</figure>

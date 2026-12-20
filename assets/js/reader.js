@@ -1,4 +1,100 @@
 (() => {
+  function setupFigures(reader) {
+    const modal = reader.querySelector("dialog");
+    if (!modal?.showModal) return;
+
+    const windowEl = modal.querySelector(".figure-window");
+    const zoom = modal.querySelector("[data-zoom]");
+    const original = modal.querySelector("a");
+    const image = windowEl?.querySelector(".enlargement");
+    if (!image || !zoom || !original) return;
+    let drag;
+
+    function setZoom(zoomed, x = .5, y = .5) {
+      modal.classList.toggle("zoomed", zoomed);
+      zoom.textContent = zoomed ? "Fit" : "Zoom in";
+      if (zoomed) {
+        windowEl.tabIndex = 0;
+        windowEl.scrollLeft = x * image.offsetWidth - windowEl.clientWidth / 2;
+        windowEl.scrollTop = y * image.offsetHeight - windowEl.clientHeight / 2;
+        windowEl.focus({ preventScroll: true });
+      } else {
+        windowEl.removeAttribute("tabindex");
+        windowEl.scrollTo(0, 0);
+      }
+    }
+
+    reader.querySelector(".prose").addEventListener("click", event => {
+      const link = event.target.closest("a.enlarge");
+      if (!link || event.defaultPrevented || event.button !== 0 ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const thumb = link.querySelector("img");
+      // Enlarge exactly the selected panel, including its masks and ink.
+      // The full-resolution link still opens the entire unaltered source.
+      const art = link.querySelector(".plate-art, .ink-detail, img").cloneNode(true);
+      drag = null;
+      if (link.dataset.ink) windowEl.dataset.ink = link.dataset.ink;
+      else delete windowEl.dataset.ink;
+      image.replaceChildren(art);
+      const images = image.querySelectorAll("img");
+      for (const layer of images) {
+        layer.loading = "eager";
+        layer.draggable = false;
+      }
+
+      const unit = name => Number(art.style.getPropertyValue("--" + name));
+      const width = Number(thumb.getAttribute("width")) || thumb.naturalWidth;
+      const height = Number(thumb.getAttribute("height")) || thumb.naturalHeight;
+      const panel = art.classList.contains("plate-art");
+      modal.style.setProperty("--native", (panel ? width * unit("w") / unit("canvas") : width) + "px");
+      modal.style.setProperty("--ratio", panel ? unit("w") / unit("h") : width / height);
+      original.href = link.href;
+      setZoom(false);
+      modal.showModal();
+      if (thumb.src !== link.href) {
+        const full = new Image();
+        full.src = link.href;
+        full.decode().then(() => {
+          if (modal.open && images[0].isConnected) {
+            for (const layer of images) layer.src = full.src;
+          }
+        }).catch(() => { /* Keep the preview and the direct link. */ });
+      }
+    });
+
+    zoom.addEventListener("click", () => setZoom(!modal.classList.contains("zoomed")));
+    image.addEventListener("click", event => {
+      if (drag?.moved) return;
+      const bounds = image.getBoundingClientRect();
+      setZoom(!modal.classList.contains("zoomed"),
+        (event.clientX - bounds.left) / bounds.width,
+        (event.clientY - bounds.top) / bounds.height);
+    });
+    // Fingers pan the scroll container natively. Allow dragging with a mouse.
+    image.addEventListener("pointerdown", event => {
+      drag = null;
+      if (event.pointerType !== "mouse" || event.button || !modal.classList.contains("zoomed")) return;
+      image.setPointerCapture(event.pointerId);
+      drag = { x: event.clientX, y: event.clientY, left: windowEl.scrollLeft, top: windowEl.scrollTop };
+    });
+    image.addEventListener("pointermove", event => {
+      if (!drag || !image.hasPointerCapture(event.pointerId)) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved) {
+        windowEl.scrollLeft = drag.left - dx;
+        windowEl.scrollTop = drag.top - dy;
+      }
+    });
+    modal.addEventListener("click", event => { if (event.target === modal) modal.close(); });
+    modal.addEventListener("close", () => {
+      if (modal.open) return;
+      image.replaceChildren();
+      drag = null;
+    });
+  }
+
   // Use the very same article for its permalink and the in-page reader.
   function enhance(reader) {
     const chapters = reader.querySelector(".chapters");
@@ -15,20 +111,7 @@
     }
     chapters.hidden = chapters.querySelectorAll("li").length < 2;
 
-    const modal = reader.querySelector("dialog");
-    if (modal.showModal) {
-      for (const link of reader.querySelectorAll("a.enlarge")) {
-        link.addEventListener("click", event => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const img = modal.querySelector("img");
-          img.alt = link.querySelector("img").alt;
-          img.src = modal.querySelector("a").href = link.href;
-          modal.showModal();
-        });
-      }
-      modal.addEventListener("click", event => { if (event.target === modal) modal.close(); });
-    }
+    setupFigures(reader);
     for (const pre of reader.querySelectorAll("pre")) {
       const tools = document.createElement("div");
       tools.className = "code-tools";
@@ -99,6 +182,7 @@
     status.setAttribute("role", "status");
     status.textContent = "Opening “" + edition.textContent + "”…";
     reader.replaceChildren(status);
+    let article;
     try {
       // Only fetch known Jekyll pages. A template keeps the rest of the
       // document inert, including its scripts and unrelated images.
@@ -107,18 +191,12 @@
       const template = document.createElement("template");
       template.innerHTML = await response.text();
       if (signal.aborted) return;
-      const article = template.content.querySelector("main.reader");
+      article = template.content.querySelector("main.reader");
       if (!article?.querySelector(".prose")) throw new Error("Article missing");
-      reader.replaceChildren(...article.childNodes);
-      cleanup = enhance(reader);
-      // A copied section link should also work outside the portfolio.
-      for (const link of reader.querySelectorAll('a[href^="#"]')) {
-        link.href = edition.pathname + link.hash;
-      }
     } catch (error) {
       if (signal.aborted) return;
       const source = document.createElement("a");
-      source.href = edition.dataset.source || edition.href;
+      source.href = edition.href;
       source.target = "_blank";
       source.rel = "noopener noreferrer";
       source.textContent = "Open “" + edition.textContent + "” in a new tab ↗";
@@ -128,6 +206,18 @@
       back.textContent = "← All posts";
       status.replaceChildren(back, document.createElement("br"), "Couldn’t load the article. ", source);
       reader.replaceChildren(status);
+      return;
+    }
+
+    // A failed enhancement must never replace a successfully loaded article.
+    reader.replaceChildren(...article.childNodes);
+    try {
+      cleanup = enhance(reader);
+      for (const link of reader.querySelectorAll('a[href^="#"]')) {
+        link.href = edition.pathname + link.hash;
+      }
+    } catch (error) {
+      console.error("Couldn’t enable all reader controls", error);
     }
   }
 

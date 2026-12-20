@@ -33,7 +33,11 @@ class Check(HTMLParser):
         self.catalog = set()
         self.mind_links = []
         self.in_reader = False
-        self.feed(path.read_text())
+        self.in_dialog = False
+        self.dialog_image = False
+        html = path.read_text()
+        assert 'ContentMathRecord' not in html and '{% include ' not in html, path
+        self.feed(html)
         self.close()
 
     def handle_starttag(self, tag, attrs):
@@ -47,6 +51,14 @@ class Check(HTMLParser):
             assert src.startswith('/') and not src.startswith('//'), src
         if tag == 'main' and attr.get('class') == 'reader':
             self.in_reader = True
+        if self.in_reader and tag == 'dialog':
+            self.in_dialog = True
+        if self.in_reader and tag == 'img':
+            if self.in_dialog:
+                self.dialog_image = True
+            else:
+                assert src and int(attr['width']) > 0 and int(attr['height']) > 0, (self.path, src)
+                assert attr.get('alt') or attr.get('aria-hidden') == 'true', (self.path, src)
         if self.in_reader and tag == 'a' and src.startswith(('http:', 'https:')):
             assert attr.get('target') == '_blank' and 'noopener' in attr.get('rel', '').split(), (self.path, src)
         if src.startswith('/'):
@@ -63,6 +75,8 @@ class Check(HTMLParser):
                 self.fragments.append((dest, parts.fragment))
 
     def handle_endtag(self, tag):
+        if tag == 'dialog':
+            self.in_dialog = False
         if tag == 'main':
             self.in_reader = False
 
@@ -74,11 +88,12 @@ assert posts and set(pages) == expected, set(pages) ^ expected
 home = Check(site / 'index.html')
 assert 'mind-reader' in home.ids
 assert home.catalog == set(pages), home.catalog ^ set(pages)
-assert len(home.mind_links) == 2 * len(posts)  # Each title has a technical report link.
-assert posts <= set(home.mind_links) <= home.catalog
+assert sorted(home.mind_links) == sorted(posts), 'Each Mind title should link to its article exactly once'
 assert '/assets/writing/' not in home.path.read_text(), 'Article media should load on demand'
 assert not (site / 'writing/notes/index.html').exists()
 for page in pages.values():
+    # Tabs opened before a release may still attach handlers to the initial image.
+    assert page.dialog_image, (page.path, 'Missing zoom image for existing reader tabs')
     for dest, fragment in page.fragments:
         assert fragment in pages[dest].ids, (dest, fragment)
 for tag in ('img','video','math','pre'):

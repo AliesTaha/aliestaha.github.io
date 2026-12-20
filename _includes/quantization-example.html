@@ -1,0 +1,77 @@
+{% comment %}The same worked example appears in Four Bits and Optimizing FLUX.2.{% endcomment %}
+<div class="quant-example">
+  <div class="quant-stage">Inputs <i>X × W</i></div>
+  <div class="quant-pair">
+    <div>
+      <i>X</i>
+      <table aria-label="Input X"><tbody>
+        <tr><td>−1.2135693</td><td>28.734085</td><td>8.497408</td></tr>
+        <tr><td>−1.9210271</td><td>−23.742136</td><td>16.26094</td></tr>
+      </tbody></table>
+    </div>
+    <div>
+      <i>W</i>
+      <table aria-label="Weights W"><tbody>
+        <tr><td>−6.8723836</td><td>6.75319</td><td>8.909883</td><td>−8.496755</td></tr>
+        <tr><td>3.7517512</td><td>−4.1331525</td><td>−2.9586632</td><td>7.767899</td></tr>
+        <tr><td>−17.868917</td><td>−17.386122</td><td>−19.393448</td><td>4.9785953</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="quant-stage">Scale <i>X</i> by <i>S</i> = 6 / 28.73 and round to FP4</div>
+  <div class="quant-pair">
+    <div>
+      <i>S × X</i>
+      <table aria-label="Scaled X"><tbody>
+        <tr><td>−0.2534069</td><td>6</td><td>1.7743542</td></tr>
+        <tr><td>−0.40113205</td><td>−4.957625</td><td>3.395467</td></tr>
+      </tbody></table>
+    </div>
+    <span aria-hidden="true" class="quant-arrow"></span>
+    <div>
+      <i>X<sub>q</sub></i>
+      <table aria-label="Quantized X"><tbody>
+        <tr><td>−0.5</td><td>6</td><td>2</td></tr>
+        <tr><td>−0.5</td><td>−4</td><td>3</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="quant-pair">
+    <span>Repeat with <i>W</i> and its own scale</span>
+    <div>
+      <i>W<sub>q</sub></i>
+      <table aria-label="Quantized W"><tbody>
+        <tr><td>−2</td><td>2</td><td>3</td><td>−3</td></tr>
+        <tr><td>1</td><td>−1.5</td><td>−1</td><td>2</td></tr>
+        <tr><td>−6</td><td>−6</td><td>−6</td><td>1.5</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="quant-stage">Multiply and compare the outputs</div>
+  <div class="quant-pair">
+    <div>
+      <i>Y</i><sub>FP32</sub>
+      <table aria-label="FP32 result"><tbody>
+        <tr><td>−35.69623</td><td>−274.6948</td><td>−260.62128</td><td>275.82004</td></tr>
+        <tr><td>−366.43796</td><td>−197.55789</td><td>−262.22684</td><td>−87.14738</td></tr>
+      </tbody></table>
+    </div>
+    <div>
+      <i>Y</i><sub>FP4</sub>
+      <table aria-label="Dequantized FP4 result"><tbody>
+        <tr><td>−77.39625</td><td>−340.5435</td><td>−301.84537</td><td>255.40762</td></tr>
+        <tr><td>−325.06424</td><td>−201.23026</td><td>−239.92838</td><td>−30.9585</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="quant-pair">
+    <div>
+      Relative error (%)
+      <table aria-label="Relative error in percent"><tbody>
+        <tr><td>116.81909</td><td>23.971584</td><td>15.817623</td><td>7.400628</td></tr>
+        <tr><td>11.290784</td><td>1.8588796</td><td>8.503501</td><td>64.4757</td></tr>
+      </tbody></table>
+    </div>
+    <em>≈ 31.2% error</em>
+  </div>
+</div>

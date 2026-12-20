@@ -121,12 +121,6 @@ permalink: /
                   {% if category == 'personal' and post.description %}
                     <p class="soul-description">{{ post.description | escape }}</p>
                   {% endif %}
-                  {% if category == 'technical' %}
-                    {% assign report_url = post.technical_report_url | default: post.external_url | default: post.url %}
-                    <div class="post-meta">
-                      <a href="{{ report_url | relative_url | escape }}" aria-label="technical report for {{ post.title | escape }}"{% if report_url contains '://' %} target="_blank" rel="external noopener noreferrer"{% else %} data-mind-post{% endif %}>technical report</a>
-                    </div>
-                  {% endif %}
                 </div>
               </article>
             {% endfor %}

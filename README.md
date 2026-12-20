@@ -32,13 +32,15 @@ Use `category: technical` for technical writing. For an external article, use `l
 
 Mind loads one article at a time into the center column. The timeline and training calendar open the same reader, with shareable links such as `/#mind/turboquant`. The standalone `/writing/turboquant/` page works without JavaScript and supplies the article HTML to the reader. Keep each permalink slug unique.
 
-Mind uses title case. Set `technical_report_url` to a local article path when a separate report exists. Otherwise the report link opens the article itself. Off-site sources open in a new tab.
+Use title case for Mind. Each title links directly to the complete article. Off-site sources open in a new tab.
 
 Use `layout: technical`, `category: technical`, a title, date, description, byline, estimated minutes, and a stable `/writing/.../` permalink. Write new Markdown directly below the front matter. Existing imports use `manuscript: writing/name.html` instead. Edit those files directly, keeping the Liquid raw tags around the HTML so code samples remain literal. No importer runs at build time.
 
 Use `source_url` and `source_name` for attribution. Keep `external_url` for link-only posts. Use `related_url` and `related_title` for a companion edition. Secondary editions live in `editions/` and are linked from their primary articles. Only long-form writing belongs in Mind.
 
 Keep media under `assets/writing/`. Link a preview image to the full file with `<a class="enlarge" href="...">`. Use relative site-root paths. All article content works without JavaScript. The script adds figure zoom, heading navigation, reading progress and code copying.
+
+For illustrations, choose a `data-ink` treatment on the preview link or its `.plate-art` panel. Use `sketch` for drawings and `plot` for white-backed charts. Leave photos in color. Use HTML for code and data that readers need to copy. Check the interior of each illustration as well as its edges in both the inline reader and zoom view.
 
 Build with `bundle exec jekyll build`, then run `python3 scripts/check_writing.py`. The check covers generated local links, assets, unique IDs, XML and reader page counts. Verify coauthor credit and republication rights before deploying company editions.
 
