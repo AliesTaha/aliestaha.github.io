@@ -172,7 +172,6 @@
   let resizeTimer;
   let renderedSize = "";
   let connectionFrame = 0;
-  let chartNumber = 0;
   let pulseRecordKey;
   const chartStates = new Map();
   function svgEl(tag, attrs = {}, text) {
@@ -208,19 +207,16 @@
     const xAt = index => pad.l + (window.days === 1 ? .5 : index / (window.days - 1)) * plotWidth;
     const x = date => xAt((timestamp(date) - start) / DAY);
     const y = value => pad.t + (1 - (value - low) / (high - low)) * plotHeight;
-    const gradientId = `health-area-${++chartNumber}`;
-    const defs = svgEl("defs");
-    const gradient = svgEl("linearGradient", { id: gradientId, x1: 0, x2: 0, y1: 0, y2: 1 });
-    gradient.append(svgEl("stop", { offset: "0%", "stop-color": "var(--health-accent)", "stop-opacity": ".13" }), svgEl("stop", { offset: "100%", "stop-color": "var(--health-accent)", "stop-opacity": "0" }));
-    defs.append(gradient);
-    svg.append(defs);
     splitSegments(rows, key).forEach(segment => {
       if (segment.length === 1) {
         if (range !== "W") svg.append(svgEl("circle", { cx: x(segment[0].date), cy: y(segment[0][key]), r: 2, class: "health-svg-day-point" }));
         return;
       }
       const path = segment.map((row, i) => `${i ? "L" : "M"}${x(row.date).toFixed(2)},${y(row[key]).toFixed(2)}`).join(" ");
-      svg.append(svgEl("path", { d: `${path} L${x(segment[segment.length - 1].date)},${height - pad.b} L${x(segment[0].date)},${height - pad.b} Z`, fill: `url(#${gradientId})` }));
+      svg.append(svgEl("path", {
+        d: `${path} L${x(segment[segment.length - 1].date)},${height - pad.b} L${x(segment[0].date)},${height - pad.b} Z`,
+        fill: "url(#health-wash)", mask: "url(#health-fade)"
+      }));
       svg.append(svgEl("path", { d: path, class: "health-svg-line" }));
     });
     splitSegments(model.ema, "value").forEach(segment => {

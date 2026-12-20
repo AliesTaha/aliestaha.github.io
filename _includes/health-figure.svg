@@ -1,7 +1,7 @@
 <svg class="health-body-figure" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1536" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" fill="none">
   <defs>
     <clipPath id="health-silhouette">
-      <path clip-rule="evenodd" d="
+      <path id="health-outline" clip-rule="evenodd" fill-rule="evenodd" d="
         M429 124 Q425 65 495 54 Q550 42 594 82 L658 46 Q675 37 702 46 L785 73
         Q832 85 866 129 Q901 149 886 180 L864 248 Q850 295 812 315 L805 331
         L781 346 769 366 Q760 439 731 506 L728 602 766 715 747 729 Q749 762 730 796
@@ -21,8 +21,17 @@
         M618 156 Q618 177 624 202 Q625 228 648 241 L663 244 Q683 218 720 213
         Q730 186 759 174 L731 137 Q704 112 684 103 Q663 151 638 156Z"/>
     </clipPath>
+    <radialGradient id="health-ground">
+      <stop stop-color="var(--health-accent)" stop-opacity=".23"/>
+      <stop offset="1" stop-color="var(--health-accent)" stop-opacity="0"/>
+    </radialGradient>
   </defs>
+  <g fill="url(#health-ground)">
+    <ellipse cx="521" cy="1488" rx="185" ry="16"/>
+    <ellipse cx="859" cy="1474" rx="101" ry="13"/>
+  </g>
   <g data-athlete>
+    <use href="#health-outline" fill="var(--paper)"/>
     <image class="health-body-portrait" data-src="{{ '/assets/images/health-portrait.webp' | relative_url }}?v={{ site.asset_version }}" width="1024" height="1536" clip-path="url(#health-silhouette)"/>
     <g class="health-body-points" fill="var(--health-accent)">
       <circle data-body-anchor="sleep_performance" cx="456" cy="145" r="7"/>

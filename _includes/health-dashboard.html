@@ -76,11 +76,11 @@
     </div>
   </div>
 
+  {% include gym-art.svg %}
   <div class="body-views">
     <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
       <div class="strength-content" data-lifting-content hidden>
         <div class="gym" data-gym>
-          {% include gym-art.svg %}
           <button type="button" class="lift-step" data-lift-step="-1" hidden></button>
           <div class="gym-room" role="group" aria-label="Show progress by exercise">
             {% for lift in page.strength_lifts %}
@@ -131,9 +131,32 @@
 
     <section class="vitals" id="vitals" role="tabpanel" aria-busy="true" aria-labelledby="vitals-title" hidden>
       <div id="health-dashboard" hidden>
+        <svg class="health-chart-definitions" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="health-wash" x2="0" y2="1">
+              <stop stop-color="var(--health-accent)" stop-opacity=".115"/>
+              <stop offset="1" stop-color="var(--health-accent)" stop-opacity="0"/>
+            </linearGradient>
+            <linearGradient id="health-edges">
+              <stop stop-color="white" stop-opacity="0"/>
+              <stop offset=".05" stop-color="white" stop-opacity=".2"/>
+              <stop offset=".2" stop-color="white"/>
+              <stop offset=".8" stop-color="white"/>
+              <stop offset=".95" stop-color="white" stop-opacity=".2"/>
+              <stop offset="1" stop-color="white" stop-opacity="0"/>
+            </linearGradient>
+            <!-- Each continuous run of data fades independently at both ends. -->
+            <mask id="health-fade" maskContentUnits="objectBoundingBox">
+              <rect width="1" height="1" fill="url(#health-edges)"/>
+            </mask>
+          </defs>
+        </svg>
         <div class="health-body-map">
           <svg class="health-connections-overlay" aria-hidden="true" focusable="false"></svg>
           <div class="health-figure" aria-hidden="true">
+            <svg class="gym-architecture" viewBox="0 0 200 300" fill="none" focusable="false">
+              <use href="#gym-frame"/>
+            </svg>
             {% include health-figure.svg %}
           </div>
           <div class="health-dates" role="group" aria-label="Explore daily WHOOP readings">

@@ -94,8 +94,10 @@
      drawing at the element where it blends with the page instead. */
   .health-page:not([hidden]) :is(
     .lifting-panel, .body-toolbar, .gym-station, .lift-label, .lift-step, .strength-panel,
-    .health-body-figure, .health-connections-overlay, .health-card, .health-dates, .health-chart-legend
+    .health-body-figure, .health-figure .gym-architecture, .health-connections-overlay,
+    .health-card, .health-dates, .health-chart-legend
   ),
+  .health-page:not([hidden]) .health-body-map::before,
   .health-page:not([hidden]) .gym.examining::before { animation: reveal-ink 300ms ease-out; }
   @keyframes reveal-ink { from { opacity: 0; } }
 
@@ -208,20 +210,32 @@
   gap: clamp(6px, 3svh - 19px, 16px) 16px;
 }
 
+/* The waterfront runs behind the window and tapers off under the charts. */
+.health-body-map::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: url("../images/ink/bay-bridge.webp") center 52% / 76% auto no-repeat;
+  opacity: .29;
+  mask-image: linear-gradient(to right, transparent 4%, #0003 19%, black 35% 65%, #0003 81%, transparent 96%);
+}
+@media (max-width: 640px) {
+  .health-body-map::before { background-image: url("../images/mobile/ink/bay-bridge.webp"); }
+}
+
 .health-figure {
   position: relative;
   grid-column: 2;
   grid-row: 1 / 4;
   align-self: stretch;
   margin-block: 39px 0;
-  background: radial-gradient(ellipse, #dfc69739, transparent 70%);
+  pointer-events: none;
 }
 
 @media (min-width: 800px) and (min-height: 1100px) {
   .health-body-map { grid-template-columns: 1fr min(46%, 36svh) 1fr; }
 }
-
-.health-body-figure { mix-blend-mode: multiply; }
 
 .health-figure svg, .health-connections-overlay {
   position: absolute;
@@ -232,6 +246,19 @@
   overflow: visible;
 }
 
+/* Match the window's fade to the portrait, even in tall, narrow columns. */
+.health-figure .gym-architecture {
+  height: auto;
+  max-height: 100%;
+  margin: auto;
+  transform: translateY(-5%);
+  opacity: .5;
+}
+
+/* Blend the ink with its paper silhouette so the window stays behind it. */
+.health-body-figure { isolation: isolate; }
+.health-body-portrait { mix-blend-mode: multiply; }
+.health-chart-definitions { position: absolute; }
 .health-connections-overlay { z-index: 1; pointer-events: none; }
 .health-body-connector {
   fill: none;
@@ -263,7 +290,14 @@
 @media (prefers-reduced-motion: reduce) {
   .health-page[data-heartbeat="true"] .health-heart-pulse { animation: none; }
 }
-.health-card { display: flex; flex-direction: column; position: relative; z-index: 2; min-width: 0; padding-top: 4px; border-top: 1px solid var(--line); }
+.health-card { display: flex; flex-direction: column; position: relative; z-index: 2; min-width: 0; padding-top: 5px; }
+.health-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--rule, var(--line)) 18% 82%, transparent);
+}
 .health-card-sleep { grid-column: 1; grid-row: 1; }
 .health-card-recovery { grid-column: 3; grid-row: 1; }
 .health-card-strain { grid-column: 1; grid-row: 2; }
@@ -291,9 +325,9 @@
 .health-svg-hover-point { fill: var(--health-accent); stroke: var(--paper); stroke-width: 2; pointer-events: none; }
 .health-svg-empty { fill: var(--muted); font: 10px var(--book); }
 .health-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-.health-card.active { border-top-color: var(--health-accent); }
+.health-card.active::before { --rule: var(--health-muted-accent); }
 .health-card.active h3, .health-card.active .health-card-value { color: var(--health-accent); }
-.health-card-value, .health-card h3, .health-card { transition: color 250ms, border-color 250ms; }
+.health-card-value, .health-card h3 { transition: color 250ms; }
 @media (max-width: 699px) {
   .health-body-map { grid-template-columns: minmax(0, 1fr) 39% minmax(0, 1fr); gap: 8px 4px; }
   .health-heart-pulse { stroke-width: 6; }
