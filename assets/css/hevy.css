@@ -421,6 +421,40 @@
 }
 
 .training-history { position: relative; }
+.lift-web {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  fill: none;
+  stroke: #935d30;
+  stroke-width: .55;
+}
+.lift-web g { opacity: .21; }
+.lift-web path { stroke-opacity: .52; }
+.lift-web circle { fill: var(--health-accent); stroke: var(--paper); stroke-width: 1; }
+.lift-web.tracing g { opacity: .045; }
+.lift-web.tracing g.linked { opacity: .5; }
+.lift-web g.linked path { stroke-width: .7; stroke-opacity: .58; }
+.lift-web.one-day g.linked { opacity: .8; }
+.lift-web.one-day g.linked path { stroke-opacity: .025; }
+.lift-web.one-day g.linked path.linked { stroke-width: 1.1; stroke-opacity: 1; }
+
+.history-scroll, .log-footer, .strength-section .body-heading { position: relative; z-index: 2; }
+.log-footer p, .log-footer button, .strength-section .body-heading > * {
+  background: var(--paper);
+  box-shadow: 0 0 6px 3px var(--paper);
+}
+.log-day.trained.linked:not(.published)::before {
+  background: radial-gradient(circle, #fff0c8 0 1.5px, transparent 2px), var(--cell);
+}
+.strength-tabs button.linked { color: var(--health-accent); font-weight: 600; }
+.gym .gym-room .gym-station.linked img { opacity: 1; filter: none; transform: scale(1); }
+@media (prefers-reduced-motion: no-preference) {
+  .lift-web g { transition: opacity 160ms ease; }
+}
 .log-day.published {
   position: relative;
   appearance: none;

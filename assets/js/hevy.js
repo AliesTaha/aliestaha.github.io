@@ -56,11 +56,15 @@
   // A swipe can browse the illustrations without opening the chart.
   const room = $("[data-gym-room]");
   const compactGym = matchMedia("(max-width: 640px)");
+  // Touch browsers can synthesize mouse events after tapping a date.
+  const canHover = matchMedia("(any-hover: hover)");
+  const mouseHover = event => event.pointerType === "mouse" && canHover.matches;
   let drag = null;
   function releaseDrag() {
     drag = null;
     room.classList.remove("dragging");
     room.style.removeProperty("--drag");
+    queueWeb();
   }
 
   viewport.addEventListener("pointerdown", event => {
@@ -76,6 +80,7 @@
     const distance = event.clientX - drag.x;
     room.classList.add("dragging");
     room.style.setProperty("--drag", Math.max(-drag.width, Math.min(drag.width, distance)) + "px");
+    queueWeb();
   });
   viewport.addEventListener("lostpointercapture", releaseDrag);
   viewport.addEventListener("pointerup", event => {
@@ -89,6 +94,7 @@
       const next = EXERCISES.indexOf(exercise) - Math.sign(travel);
       chooseExercise(EXERCISES[next], !progress.hidden);
     } else if (target && vertical < 12 && Math.abs(travel) < 12) {
+      if (selectedDay !== null) inspectLog(null);
       exerciseButtons[EXERCISES.indexOf(target)].focus({ preventScroll: true });
       toggleExercise(target);
     }
@@ -189,8 +195,133 @@
   const earlier = $('[data-week-step="-1"]');
   const later = $('[data-week-step="1"]');
 
+  // Join the lift series to real Hevy dates. Calendar estimates have no
+  // exercise history, even when the estimated routine says "trained".
+  const web = $("[data-lift-web]");
+  let bundles = [];
+  let hoveredLift = null;
+  let webFrame = 0;
+
+  function buildWeb() {
+    const dates = new Map();
+    calendarDays.forEach((row, i) => {
+      if (!row.estimated && row.sessions > 0) dates.set(row.date, cells[i]);
+    });
+    bundles = strength.map(({ key, series }) => {
+      const index = EXERCISES.indexOf(key);
+      const group = svgElement("g", { "data-lift": key });
+      const links = new Map();
+      for (const { date } of series) {
+        const cell = dates.get(date);
+        if (!cell) continue;
+        const path = svgElement("path", { "data-date": date });
+        links.set(date, { cell, path });
+        group.append(path);
+      }
+      const pin = svgElement("circle", { r: 2.6 });
+      group.append(pin);
+      return { key, group, links, pin, station: stations[index], button: exerciseButtons[index] };
+    });
+    web.replaceChildren(...bundles.map(bundle => bundle.group));
+    queueWeb();
+  }
+
+  function queueWeb() {
+    if (!webFrame && !body.hidden) webFrame = requestAnimationFrame(drawWeb);
+  }
+
+  // Start at the crown of each window and take the last few pixels up
+  // the gutter beside the day. Keep both ends inside their scrolling views.
+  function drawWeb() {
+    webFrame = 0;
+    if (body.hidden || !bundles.length || !web.clientWidth) return;
+    const box = web.getBoundingClientRect();
+    const grid = $(".log-columns").getBoundingClientRect();
+    const axis = $(".weekday-labels").getBoundingClientRect();
+    const scene = viewport.getBoundingClientRect();
+    const bottom = grid.bottom - box.top;
+    const y = scene.top - box.top + scene.height * 10 / 330;
+    const draw = [];
+    for (const { station, links, group, pin } of bundles) {
+      const rect = station.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - box.left;
+      const visible = x > 0 && x < box.width;
+      const lines = [];
+      if (visible) {
+        for (const { cell, path } of links.values()) {
+          const square = cell.getBoundingClientRect();
+          const cx = square.left + square.width / 2;
+          if (cx < axis.right || cx > box.right) {
+            if (path.hasAttribute("d")) lines.push([path, null]);
+            continue;
+          }
+          const end = cx - box.left;
+          const cy = grid.top - box.top + cell.offsetTop + square.height / 2;
+          const side = end + Math.sign(x - end) * square.width / 2;
+          const depth = (bottom - cy) / grid.height;
+          const d = `M${x},${y} C${x + (side - x) * .22},${y - 40 - depth * 34} ${side},${bottom + 56 - depth * 24} ${side},${bottom} V${cy} H${end}`;
+          lines.push([path, d]);
+        }
+      }
+      draw.push({ group, pin, x, lines, visible });
+    }
+    web.style.height = (y + 5) + "px";
+    for (const { group, pin, x, lines, visible } of draw) {
+      group.style.display = visible && lines.some(([, d]) => d) ? "" : "none";
+      if (!visible) continue;
+      pin.setAttribute("cx", x);
+      pin.setAttribute("cy", y);
+      for (const [path, d] of lines) {
+        if (d) path.setAttribute("d", d);
+        else path.removeAttribute("d");
+      }
+    }
+    if (room.getAnimations().length) queueWeb();
+  }
+  room.addEventListener("transitionend", event => {
+    if (event.target === room && event.propertyName === "transform") queueWeb();
+  });
+
+  function traceLifts() {
+    const date = calendarDays[selectedDay]?.date;
+    const focused = gym.querySelector("[data-strength-tab]:focus-visible")?.dataset.strengthTab;
+    const lift = date ? null : hoveredLift || focused || (!progress.hidden && exercise);
+    const target = date || (lift === exercise && strengthSelected);
+    web.classList.toggle("tracing", Boolean(lift || target));
+    web.classList.toggle("one-day", Boolean(target));
+    for (const cell of calendar.querySelectorAll(".linked")) cell.classList.remove("linked");
+    for (const { key, group, button, station, links } of bundles) {
+      const active = (!lift || lift === key) && (target ? links.has(target) : !!lift);
+      group.classList.toggle("linked", active);
+      station.classList.toggle("linked", active);
+      button.classList.toggle("linked", active);
+      group.querySelector(".linked")?.classList.remove("linked");
+      if (!active) continue;
+      if (target) {
+        const { path, cell } = links.get(target);
+        path.classList.add("linked");
+        cell.classList.add("linked");
+      } else {
+        for (const { cell } of links.values()) cell.classList.add("linked");
+      }
+    }
+  }
+
+  gym.addEventListener("pointerover", event => {
+    if (!mouseHover(event)) return;
+    const next = event.target.closest("[data-gym-station]")?.dataset.gymStation ||
+      event.target.closest("[data-strength-tab]")?.dataset.strengthTab;
+    if (next === hoveredLift) return;
+    hoveredLift = next;
+    traceLifts();
+  });
+  gym.addEventListener("pointerleave", () => { hoveredLift = null; traceLifts(); });
+  gym.addEventListener("focusin", traceLifts);
+  gym.addEventListener("focusout", traceLifts);
+
   function updateCalendarNav() {
     if (body.hidden || !scroller.clientWidth) return;
+    queueWeb();
     const overflow = scroller.scrollWidth - scroller.clientWidth;
     earlier.hidden = later.hidden = overflow <= 1;
     earlier.disabled = scroller.scrollLeft <= 1;
@@ -340,6 +471,8 @@
     previewTap = null;
   });
   document.addEventListener("pointerdown", event => {
+    // A swipe can reveal other lifts from the same day.
+    if (compactGym.matches && viewport.contains(event.target)) return;
     if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
   }, { passive: true });
   preview.addEventListener("pointerleave", event => {
@@ -428,6 +561,7 @@
     calendar.replaceChildren(labels, grid);
     if (atEnd) scroller.scrollLeft = scroller.scrollWidth;
     logRenderedFor = rows;
+    buildWeb();
     inspectLog(null);
     updateCalendarNav();
   }
@@ -448,13 +582,17 @@
     selectedDay = index;
     cells[index]?.classList.add("inspecting");
     highlightGap(row?.gap);
+    traceLifts();
 
     let reading = "";
     if (row) {
       const status = row.sessions === null ? "Unavailable" : row.sessions ? "Trained" : row.gap ? gapContext(index) : "Skipped";
       reading = [dateLabel(row.date, true), status, row.estimated && "Estimated"].filter(Boolean).join(" · ");
     }
-    $("[data-log-detail]").textContent = reading;
+    const detail = $("[data-log-detail]");
+    detail.textContent = reading;
+    const lifts = row && bundles.filter(bundle => bundle.links.has(row.date)).map(bundle => bundle.button.textContent);
+    if (lifts?.length) detail.append(part("span", "health-visually-hidden", ". " + lifts.join(", ")));
     const description = [reading, row?.gap?.reason].filter(Boolean).join(". ");
     const label = cells[index]?.getAttribute("aria-label") || description || "Daily training log";
     calendar.setAttribute("aria-label", label + ". Use arrow keys to explore dates.");
@@ -472,12 +610,13 @@
     if (index !== selectedDay) inspectLog(index);
     if (event.type === "click" && target.type === "button") preview.querySelector("a")?.focus({ preventScroll: true });
   }
-  calendar.addEventListener("pointerover", event => { if (event.pointerType === "mouse") inspectTarget(event); });
+  calendar.addEventListener("pointerover", event => { if (mouseHover(event)) inspectTarget(event); });
   calendar.addEventListener("focusin", inspectTarget);
   calendar.addEventListener("pointerleave", event => {
-    if (event.pointerType === "mouse" && !preview.contains(event.relatedTarget)) inspectLog(null);
+    if (mouseHover(event) && !preview.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("focusout", event => {
+    if (drag && compactGym.matches) return;
     if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("keydown", event => {
@@ -544,6 +683,7 @@
   function inspectStrength(date) {
     strengthSelected = date;
     if (!strengthGeometry) return;
+    traceLifts();
     const { item, points, svg, line, dot, x, y, description } = strengthGeometry;
     const point = date ? points.find(point => point.date === date) : points.at(-1);
     const row = date ? rows.find(row => row.date === date) : null;
@@ -711,6 +851,8 @@
     progress.setAttribute("aria-labelledby", "strength-tab-" + key);
     progress.inert = !expanded;
     progress.hidden = !expanded;
+    traceLifts();
+    queueWeb();
     if (!expanded || !rows.length) return;
     renderStrength();
     if (!wasOpen || reducedMotion.matches) return;
@@ -855,6 +997,10 @@
       if (strengthChart.clientWidth !== strengthWidth) renderStrength();
     });
     new ResizeObserver(updateCalendarNav).observe(scroller);
+    const webObserver = new ResizeObserver(queueWeb);
+    webObserver.observe(viewport);
+    webObserver.observe($(".log-footer"));
+    webObserver.observe($("#strength .body-heading"));
     if (strengthChart) observer.observe(strengthChart);
   }
   window.setInterval(freshness, 60000);
@@ -863,8 +1009,11 @@
   document.addEventListener("site:sectionchange", event => {
     if (event.detail?.section === "body") {
       render();
+      traceLifts();
+      queueWeb();
       if (!document.hidden) load();
     } else {
+      hoveredLift = null;
       if (selectedDay !== null) inspectLog(null);
       chooseExercise(EXERCISES[0], false);
     }
