@@ -21,9 +21,11 @@ permalink: /
   <div class="masthead">
     <div class="intro">
       {% include site-header.html %}
-      <p class="intro-copy">
-        i'm ali taha. i go by <a href="https://x.com/ali_taha" rel="me">@ali_taha</a> on twitter. i work on inference and research at <a href="https://www.baseten.co/">baseten</a>. this is a collection of my personal and technical writings, as well as a tracker of my current passion, weightlifting.
-      </p>
+      <div class="intro-copy">
+        <p>i'm ali taha. i work on making intelligence cheaper.</p>
+        <p>currently at <a href="https://www.baseten.co/" target="_blank" rel="noopener noreferrer">baseten</a>, somewhere between research and the hardware.</p>
+        <p>outside of work, i lift and write.</p>
+      </div>
     </div>
     <div class="writing-heading">
       <div class="filters" role="group" aria-label="Choose a section">
@@ -84,6 +86,7 @@ permalink: /
                       <h2 id="title-{{ slug | escape }}" tabindex="-1">{{ post.title | escape }}</h2>
                     </header>
                     <div class="post-body">{{ post.content | markdownify }}</div>
+                    {% include post-follow-up.html post=post %}
                   </article>
                 {% endunless %}
               {% endfor %}

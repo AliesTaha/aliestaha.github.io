@@ -15,7 +15,7 @@
   const soul = document.getElementById("soul-posts");
   const reader = soul.querySelector(".soul-reader");
   const entries = new Map(Array.from(reader.querySelectorAll("[data-entry]"), entry => [entry.dataset.entry, entry]));
-  const titles = Array.from(soul.querySelectorAll("a[data-soul-post]"));
+  const titles = Array.from(soul.querySelectorAll(".post-row a[data-soul-post]"));
   const mind = window.mindReader;
   const siteTitle = document.title;
   let activeEntry = null;

@@ -3,7 +3,7 @@ description: "Ali Taha. Inference and research at Baseten."
 url: "https://alibytes.com"
 baseurl: ""
 lang: "en"
-asset_version: "20261219-mind-reader"
+asset_version: "20261219-intro"
 timezone: "America/Los_Angeles"
 
 markdown: kramdown

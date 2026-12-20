@@ -94,6 +94,17 @@ a {
   text-decoration: none;
 }
 
+.site-header nav a {
+  padding-block: 6px;
+  margin-block: -6px;
+}
+
+.site-header nav a:is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+}
+
 .wordmark {
   font-size: 19px;
   line-height: 1;
@@ -102,7 +113,7 @@ a {
 
 .site-header nav {
   display: flex;
-  gap: 20px;
+  gap: clamp(14px, 4.5vw, 20px);
   color: var(--muted);
   font-style: italic;
 }
@@ -151,7 +162,7 @@ h1 {
 .portfolio [data-section="soul"] { --stop: 1; }
 .portfolio [data-section="body"] { --stop: 2; }
 .portfolio main { flex: 1; }
-.portfolio .site-header { border-bottom: 0; padding: 0 0 5px; }
+.portfolio .site-header { border-bottom: 0; padding: 0 0 9px; }
 .portfolio .site-footer { padding: clamp(3px, 2svh - 12px, 12px) 0; }
 
 .masthead {
@@ -163,12 +174,14 @@ h1 {
 }
 
 .intro-copy {
-  margin: 0;
   color: var(--accent);
   font-size: clamp(16px, 1.7svh, 17.5px);
-  line-height: 1.27;
-  text-wrap: pretty;
+  line-height: 1.3;
+  text-wrap: balance;
 }
+
+.intro-copy p { margin: 0; }
+.intro-copy p + p { margin-top: .26em; }
 
 .filters, .city-line {
   display: grid;
@@ -599,7 +612,7 @@ h1 {
     width: min(calc(100% - 30px), var(--content));
   }
 
-  .portfolio .site-header { padding-bottom: 4px; }
+  .portfolio .site-header { padding-bottom: 8px; }
   .portfolio .site-shell { min-height: 100dvh; }
   .portfolio .site-footer { padding: 12px 0 calc(24px + env(safe-area-inset-bottom)); }
   .masthead { display: contents; }

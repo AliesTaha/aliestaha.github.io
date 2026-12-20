@@ -51,6 +51,24 @@
   padding: 0.09em 0.12em 0 0;
 }
 
+.post-follow-up {
+  margin-top: 1em;
+  text-align: center;
+  color: var(--muted);
+  font: italic 17px/1.4 var(--book);
+  text-wrap: balance;
+}
+
+.post-follow-up a {
+  padding-block: 6px;
+  text-decoration-color: var(--line);
+}
+
+.post-follow-up a:is(:hover, :focus-visible) {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
 .post-journal del {
   color: inherit;
   text-decoration-line: line-through;
@@ -191,8 +209,8 @@
   text-wrap: pretty;
 }
 .soul-reader .post-body p { margin-bottom: .8em; }
-.soul-reader .post-body > p:only-child { text-align: center; text-wrap: balance; }
-.soul-reader .post-body > p:only-child::first-letter {
+:is(.soul-reader, .post-journal:has(.post-follow-up)) .post-body > p:only-child { text-align: center; text-wrap: balance; }
+:is(.soul-reader, .post-journal:has(.post-follow-up)) .post-body > p:only-child::first-letter {
   float: none;
   font-size: inherit;
   line-height: inherit;

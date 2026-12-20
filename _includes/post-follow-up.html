@@ -1,0 +1,6 @@
+{% if include.post.follow_up %}
+  {% assign follow_up = include.post.follow_up %}
+  <footer class="post-follow-up">
+    <a href="{{ follow_up.url | relative_url | escape }}" data-soul-post="{{ follow_up.url | split: '/' | last | escape }}">{{ follow_up.text | escape }}</a>
+  </footer>
+{% endif %}
