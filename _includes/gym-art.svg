@@ -22,7 +22,7 @@
   </defs>
   <g clip-path="url(#gym-windows)">
     <path fill="url(#gym-wash)" opacity=".68" d="M0 0h1000v220H0z"/>
-    <image class="gym-view" href="{{ '/assets/images/gym-bay.webp' | relative_url }}" width="1080" height="360" x="-40" y="-127"/>
+    <image class="gym-view" data-src="{{ '/assets/images/gym-bay.webp' | relative_url }}" width="1080" height="360" x="-40" y="-127"/>
   </g>
   <g opacity=".53">
     {% for bay in (0..4) %}

@@ -93,7 +93,11 @@
   align-self: center;
   width: 100%;
   aspect-ratio: 2 / 3;
-  background: radial-gradient(ellipse, #dfc69739, transparent 70%);
+  background:
+    url("../images/health-portrait.webp") center / contain no-repeat,
+    radial-gradient(ellipse, #dfc69739, transparent 70%),
+    var(--paper);
+  background-blend-mode: multiply, normal, normal;
 }
 
 .health-figure svg, .health-connections-overlay {
@@ -249,7 +253,6 @@
 
 .health-replay:hover { background: var(--soft); }
 .health-dial { opacity: .67; }
-.health-body-portrait { pointer-events: none; }
 .health-body-points circle:not([data-body-anchor="resting_hr"]) { r: 10px; }
 .health-body-points circle.active:not([data-body-anchor="resting_hr"]) { r: 16px; }
 @media (max-width: 699px) {

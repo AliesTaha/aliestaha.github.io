@@ -30,7 +30,7 @@
   font: 16px/1.55 Georgia, serif;
 }
 
-.log-summary, .log-reading, .history-heading, .log-gaps {
+.log-summary, .log-reading, .history-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -177,6 +177,8 @@
 }
 
 .histogram {
+  position: relative;
+  isolation: isolate;
   background: linear-gradient(to top,
     var(--line) 1px, transparent 1px,
     transparent calc(var(--middle) - .5px), var(--soft) calc(var(--middle) - .5px),
@@ -190,7 +192,13 @@
   padding: 0 1px;
 }
 
-.week-bar.break { background: var(--gap-fill); }
+.week-gap {
+  position: absolute;
+  inset-block: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--gap-fill);
+}
 .week-bar.unknown { background: var(--cell); }
 .week-bar::after {
   content: "";
@@ -201,7 +209,6 @@
 }
 
 .week-bar.inspecting::after { background: var(--ink); }
-.week-bar.break.inspecting { background: var(--cell); }
 .log-reading {
   min-height: 2em;
   margin: 5px 0 12px;
@@ -210,18 +217,24 @@
 
 .log-reading span:first-child { color: var(--accent); }
 .log-gaps {
-  align-items: center;
-  padding: 13px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(218px, 1fr));
+  align-items: baseline;
+  gap: 3px 32px;
+  padding: 14px 0;
   border-block: 1px solid var(--line);
-  gap: 6px 18px;
 }
+
+.gap-title { grid-column: 1 / -1; margin-bottom: 4px; }
+.gap-link small { display: block; color: var(--muted); font-size: 11px; }
 
 .gap-link {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 11px;
-  padding: 4px 0;
+  gap: 7px;
+  padding: 5px 0;
+  text-align: left;
   color: inherit;
   border: none;
   background: none;
@@ -266,8 +279,7 @@
 .lifting-chart:focus-visible, .strength-chart:focus-visible { outline: 1px solid var(--health-accent); outline-offset: 3px; }
 
 @media (max-width: 640px) {
-  .log-summary, .history-heading, .log-reading, .log-gaps { flex-direction: column; }
-  .log-gaps { align-items: stretch; gap: 4px; }
+  .log-summary, .history-heading, .log-reading { flex-direction: column; }
   .log-reading { gap: 2px; font-size: 11px; }
   .history-heading { gap: 3px; margin-top: 20px; }
   .history-plots { --step: 14px; width: max(100%, calc(34px + var(--week-count) * 14px)); }
@@ -354,15 +366,15 @@
   display: block;
   pointer-events: none;
   position: relative;
-  opacity: .70;
-  filter: saturate(.56);
+  opacity: .74;
+  filter: saturate(.6);
   transform-origin: center 95%;
-  transform: scale(.88);
+  transform: scale(.91);
   transition: transform 580ms var(--ease), opacity 400ms ease, filter 400ms ease;
 }
 
-.gym-station[data-gym-station="pullups"] img { width: 114%; margin-left: -7%; }
-.gym-station[data-gym-station="curls"] img { left: 7%; }
+.gym-station[data-gym-station="pullups"] img { width: 118%; margin-left: -9%; }
+.gym-station[data-gym-station="curls"] img { width: 108%; margin-left: -4%; }
 .gym-station.is-active img {
   transform: scale(1);
   opacity: 1;
@@ -370,7 +382,7 @@
 }
 
 @media (hover: hover) {
-  .gym-station:not(.is-active):hover img { transform: scale(.93); opacity: .86; }
+  .gym-station:not(.is-active):hover img { transform: scale(.96); opacity: .9; }
 }
 
 .strength-tabs {

@@ -95,7 +95,7 @@ a {
 }
 
 .intro {
-  padding: 72px 0 62px;
+  padding: 46px 0 34px;
 }
 
 .eyebrow {
@@ -132,46 +132,83 @@ h1 {
 }
 
 .writing {
-  padding-bottom: 72px;
+  padding-bottom: 24px;
 }
 
 .writing-heading {
-  display: flex;
-  align-items: end;
-  justify-content: flex-end;
-  gap: 24px;
-  margin-bottom: 18px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
 }
 
 .filters {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  position: relative;
 }
 
 .filter-button {
-  border: 0;
-  border-radius: 999px;
-  padding: 8px 13px;
-  background: transparent;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 0 15px;
+  background: none;
   color: var(--muted);
+  border: 0;
   cursor: pointer;
-  font-size: 13px;
-  line-height: 1;
-  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-decoration: none;
+  font: 400 clamp(18px, 3vw, 23px)/1.15 Georgia, serif;
+  letter-spacing: -.02em;
 }
 
-.filter-button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
+.filter-button img {
+  display: block;
+  width: min(94%, 178px);
+  height: auto;
+  opacity: .68;
+  filter: brightness(1.02);
+  mix-blend-mode: multiply;
+  transform: scale(.94);
+  transform-origin: 50% 95%;
+}
+
+.filter-button:is([aria-pressed="true"], :focus-visible) {
+  color: var(--ink);
+}
+
+.filter-button:is([aria-pressed="true"], :focus-visible) img {
+  opacity: 1;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .filter-button:hover { color: var(--ink); }
+  .filter-button:hover img { opacity: 1; transform: translateY(-3px); }
+}
+
+.filters::after {
+  position: absolute;
+  content: "";
+  left: 0;
+  bottom: -1px;
+  width: calc(100% / 3);
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+[data-section="soul"] .filters::after { transform: translateX(100%); }
+[data-section="body"] .filters::after { transform: translateX(200%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .filters::after, .filter-button img {
+    transition: transform 420ms cubic-bezier(.22,.75,.22,1), opacity 320ms ease;
+  }
+  .filter-button { transition: color 240ms ease; }
 }
 
 .filter-status {
   min-height: 1.4em;
-  margin-bottom: 4px;
+  margin-bottom: 14px;
+  text-align: center;
   color: var(--muted);
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 12px;
@@ -291,6 +328,25 @@ h1 {
   text-underline-offset: 0.16em;
 }
 
+.city-view {
+  aspect-ratio: 4;
+  margin: 0 auto 12px;
+  background: url("../images/bay-bridge.webp") center / cover no-repeat;
+  mix-blend-mode: multiply;
+  filter: brightness(1.02);
+  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent);
+  opacity: .78;
+}
+
+[data-section="soul"] .city-view {
+  background-image: url("../images/gym-bay.webp");
+  background-position: center 72%;
+}
+
+[data-section="body"] .city-view {
+  background-image: url("../images/cable-car.webp");
+}
+
 .site-footer {
   display: flex;
   justify-content: space-between;
@@ -304,7 +360,7 @@ h1 {
 .post-page {
   max-width: 680px;
   margin: 0 auto;
-  padding: 82px 0 120px;
+  padding: 82px 0 58px;
 }
 
 .post-header {
@@ -415,13 +471,13 @@ h1 {
   }
 
   .intro {
-    padding: 58px 0 52px;
+    padding: 32px 0 26px;
   }
 
-  .writing-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+  .writing-heading { margin-bottom: 23px; }
+  .filter-button { gap: 7px; padding-bottom: 12px; }
+
+  .filter-status { text-align: left; }
 
   .post-list::before {
     left: 7px;
@@ -458,7 +514,7 @@ h1 {
   }
 
   .post-page {
-    padding: 64px 0 88px;
+    padding: 64px 0 42px;
   }
 }
 

@@ -5,14 +5,15 @@
       <div class="lifting-status" role="status">
         <span data-lifting-status>Hevy · Loading…</span>
         <button type="button" data-lifting-retry hidden>Retry</button>
+        <a href="#vitals">Vitals ↓</a>
       </div>
     </header>
     <div data-lifting-content hidden>
-      <p class="body-intro">i log my <a href="#strength">lifts</a> in Hevy and track my <a href="#vitals">vitals</a> with WHOOP. each square is one day.</p>
+      <p class="body-intro">I log my <a href="#strength">sets</a> in Hevy. Each square is a day. 10+ days appear as a gap.</p>
       <div class="log-summary">
         <p data-log-summary></p>
         <div class="log-key">
-          <span class="logged">Logged</span><span>No session</span><span class="break">14+ day gap</span>
+          <span class="logged">Logged</span><span>No session</span><span class="break">Gap</span>
         </div>
       </div>
 
@@ -77,7 +78,7 @@
               {% assign stations = "bench,squat,pullups,curls,rows" | split: "," %}
               {% for station in stations %}
                 <div class="gym-station" data-gym-station="{{ station }}">
-                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}" width="1254" height="1254" alt="" loading="lazy" decoding="sync">
+                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="sync">
                 </div>
               {% endfor %}
             </div>
@@ -108,7 +109,7 @@
             <button class="strength-best" type="button" data-strength-best hidden></button>
           </div>
           <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
-          <p class="strength-note">Each dot is a day I logged this lift. Shading marks at least 14 days without a Hevy session.</p>
+          <p class="strength-note">Each dot is a day I logged this lift. Shading marks gaps in my training log.</p>
         </div>
       </section>
     </div>
@@ -192,7 +193,7 @@
 
   <details class="body-method">
     <summary>How I track this</summary>
-    <p>I log sets, reps and weights in Hevy. Days follow Toronto time and weeks start on Sunday. Two workouts on the same day count as two sessions. A gap means I didn’t log a workout in Hevy.</p>
+    <p>I log sets, reps and weights in Hevy. Days follow Toronto time and weeks start on Sunday. Two workouts on the same day count as two sessions. I mark a gap after 10 days without a session. A single visit with at least six days off on each side stays inside the gap. That workout still counts.</p>
     <p>I follow one variation of each lift. For loaded movements, I use <a href="https://help.hevyapp.com/hc/en-us/articles/36954464726167-Understanding-Your-Estimated-One-Rep-Max-1RM-in-Hevy">Hevy’s one-rep max estimate</a> from the best working set of the day. Dumbbell weights are per hand. For pull-ups, I track the most unweighted reps I completed in a single workout that day.</p>
     <p>WHOOP tracks my sleep, recovery, strain, resting heart rate, workout time and steps separately. The numbers are averages for days with readings, except for resting heart rate, which shows the latest measurement. During playback the heart follows each day’s recorded resting rate. It pauses on days without a reading. The arrows show the change in the exponential moving average (EMA) over the selected dates.</p>
     <p>Week and Month cover the last 7 and 30 days. Both logs refresh automatically. Missing readings stay blank.</p>

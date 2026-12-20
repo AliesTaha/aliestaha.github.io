@@ -16,12 +16,20 @@
   };
 
   const applySection = (section, updateUrl = false) => {
+    document.querySelector(".site-shell").dataset.section = section;
     buttons.forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.filter === section));
     });
     const isBody = section === "body";
     postList.hidden = isBody;
     bodyPanel.hidden = !isBody;
+    if (isBody) {
+      // Inline SVG images load even in hidden sections. Fetch them on the first visit.
+      bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
+        image.setAttribute("href", image.dataset.src);
+        image.removeAttribute("data-src");
+      });
+    }
     const visible = posts.filter(post => post.dataset.category === sections[section]);
     posts.forEach(post => { post.hidden = !visible.includes(post); });
     visible.forEach((post, index) => { post.dataset.side = index % 2 === 0 ? "left" : "right"; });

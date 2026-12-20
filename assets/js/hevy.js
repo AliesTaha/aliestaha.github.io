@@ -136,7 +136,7 @@
     } while (tick <= end);
   }
 
-  // Keep calendar dates even when Hevy has no data. Only explicit zeros count toward a break.
+  // Only explicit rest days count. An unknown date must split the log.
   function buildCalendar(history) {
     if (!history.length) return { days: [], gaps: [] };
     const start = stamp(history[0].date);
@@ -144,24 +144,36 @@
     if ((end - start) / DAY >= 12000) throw new Error("Invalid log span");
     const byDate = new Map(history.map(row => [row.date, row]));
     const days = [];
-    const gaps = [];
-    let run = [];
-    function finishRun() {
-      if (run.length >= 14) {
-        const gap = { start: run[0].date, end: run.at(-1).date, count: run.length };
-        gaps.push(gap);
-        run.forEach(row => { row.gap = gap; });
-      }
-      run = [];
-    }
     for (let t = start; t <= end; t += DAY) {
       const date = day(t);
-      const row = byDate.get(date) || { date, sessions: null, working_sets: null, volume_lb: null };
-      if (row.sessions === 0) run.push(row);
-      else if (run.length) finishRun();
-      days.push(row);
+      days.push(byDate.get(date) || { date, sessions: null, working_sets: null, volume_lb: null });
     }
-    finishRun();
+
+    const minimumBreak = 10;
+    const restAroundVisit = 6;
+    const runs = [];
+    for (let i = 0; i < days.length;) {
+      const from = i;
+      while (days[i]?.sessions === 0) i++;
+      if (i - from >= restAroundVisit) runs.push({ from, to: i });
+      i++;
+    }
+
+    const gaps = [];
+    for (let i = 0; i < runs.length; i++) {
+      let { from, to } = runs[i];
+      const next = runs[i + 1];
+      // Join at most two runs. Several weekly visits are a training pattern.
+      const isolated = next?.from === to + 1 && days[to].sessions > 0;
+      if (isolated) to = runs[++i].to;
+      if (to - from < minimumBreak) continue;
+      const gap = {
+        start: days[from].date, end: days[to - 1].date,
+        from, count: to - from, isolated
+      };
+      gaps.push(gap);
+      for (let j = from; j < to; j++) days[j].gap = gap;
+    }
     return { days, gaps };
   }
 
@@ -283,7 +295,6 @@
         cells.push(cell);
         column.append(cell);
       });
-      if (week.days.every(row => row.gap)) bar.classList.add("break");
       if (week.sessions === null) bar.classList.add("unknown");
       else bar.style.setProperty("--height", 100 * week.sessions / top + "%");
       grid.append(column);
@@ -299,15 +310,22 @@
     bars.replaceChildren(ticks, histogram);
     gapList.replaceChildren();
     gapList.hidden = !gaps.length;
-    if (gaps.length) gapList.append(part("span", "", "Gaps in the log"));
+    if (gaps.length) gapList.append(part("span", "gap-title", "Gaps in the log"));
     gaps.forEach(gap => {
-      const button = part("button", "gap-link", dateSpan(gap.start, gap.end));
+      // Shade only the affected fraction of each week, underneath its session count.
+      const band = part("span", "week-gap");
+      band.style.left = 100 * (offset + gap.from) / (7 * total) + "%";
+      band.style.width = 100 * gap.count / (7 * total) + "%";
+      histogram.append(band);
+
+      const button = part("button", "gap-link");
       button.type = "button";
-      button.append(part("strong", "", gap.count + " days"));
+      const dates = part("span", "", dateSpan(gap.start, gap.end));
+      if (gap.isolated) dates.append(part("small", "", "1 day logged"));
+      button.append(dates, part("strong", "", gap.count + " days"));
       button.addEventListener("click", () => {
-        const index = rows.findIndex(row => row.date === gap.start);
-        inspectLog(index);
-        revealWeek(weekForDay(index + Math.floor(gap.count / 2)), true);
+        inspectLog(gap.from);
+        revealWeek(weekForDay(gap.from + Math.floor(gap.count / 2)), true);
       });
       gapList.append(button);
     });
@@ -377,6 +395,7 @@
     if (sets !== null) values.push(number(sets) + " sets");
     if (minutes !== null) values.push(number(minutes) + " min");
     if (volume !== null) values.push(number(volume) + " lb");
+    if (days.length === 1 && days[0].gap) values.push(days[0].gap.count + "-day gap");
     return values.join(" · ");
   }
 
@@ -456,7 +475,7 @@
     let average = null;
     const alpha = 2 / (7 + 1);
     history.forEach(row => {
-      if (row.gap || !finite(row.sessions) || !finite(row.volume_lb)) {
+      if ((row.gap && !row.sessions) || !finite(row.sessions) || !finite(row.volume_lb)) {
         series.push({ ...row, volume_lb: null, trend_lb: null });
       } else if (row.sessions > 0) {
         average = average === null ? row.volume_lb : alpha * row.volume_lb + (1 - alpha) * average;
@@ -556,7 +575,7 @@
     const duration = stamp(window.end) - stamp(window.start);
     const x = date => duration ? pad.left + (stamp(date) - stamp(window.start)) / duration * plotWidth : width / 2;
     const y = value => pad.top + plotHeight * (1 - value / max);
-    const description = `External-load volume per training day in pounds, ${dateLabel(window.start, true)} to ${dateLabel(window.end, true)}. ${measured.length} measured training days; ${missing} days missing measurements; ${emptyDays} days without logged sessions. The seven-training-day moving average uses prior history. Missing measurements and breaks of at least 14 days interrupt the trend line.`;
+    const description = `External-load volume per training day in pounds, ${dateLabel(window.start, true)} to ${dateLabel(window.end, true)}. ${measured.length} measured training days; ${missing} days missing measurements; ${emptyDays} days without logged sessions. The seven-training-day moving average uses prior history. Missing measurements and training gaps interrupt the trend line. A workout inside a gap still appears as a dot.`;
     const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": description });
     shadeGaps(svg, window, x, pad, height, width);
     svg.append(svgElement("line", { class: "lifting-axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
@@ -719,7 +738,7 @@
     const exact = day(stamp(window.start) + Math.round((target - stamp(window.start)) / DAY) * DAY);
     const near = Math.abs(strengthGeometry.x(closest.date) - pixel) <= 7;
     const row = rows[(stamp(exact) - stamp(rows[0].date)) / DAY];
-    const date = near && row && finite(row.sessions) && !row.gap ? closest.date : exact;
+    const date = near && row && finite(row.sessions) && (!row.gap || row.sessions > 0) ? closest.date : exact;
     if (date !== strengthSelected) inspectStrength(date);
   }
   function render() {
@@ -877,5 +896,5 @@
   window.setInterval(() => { if (!document.hidden && !body?.hidden) load(); }, 5 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !body?.hidden) load(); });
   document.addEventListener("site:sectionchange", event => { if (event.detail?.section === "body") { render(); if (!document.hidden) load(); } });
-  load();
+  if (!body.hidden) load();
 })();

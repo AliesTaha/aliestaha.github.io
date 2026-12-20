@@ -607,5 +607,5 @@
   });
   updateHeartbeat();
   updateMotionState();
-  load();
+  if (!page.hidden) load();
 })();

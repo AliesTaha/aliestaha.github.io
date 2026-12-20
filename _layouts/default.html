@@ -46,7 +46,7 @@
     {% endif %}
   </head>
   <body>
-    <div class="site-shell">
+    <div class="site-shell" data-section="{% if page.category == 'personal' %}soul{% else %}mind{% endif %}">
       <header class="site-header">
         <a class="wordmark" href="{{ '/' | relative_url }}">Ali Taha</a>
         <nav aria-label="Primary">
@@ -56,6 +56,7 @@
 
       {{ content }}
 
+      <div class="city-view" aria-hidden="true"></div>
       <footer class="site-footer">
         <span>© {{ site.time | date: "%Y" }} Ali Taha</span>
         <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
