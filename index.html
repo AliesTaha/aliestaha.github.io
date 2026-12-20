@@ -16,20 +16,20 @@ permalink: /
 ---
 
 <main>
-  <section class="intro" aria-label="Introduction">
-    <p class="intro-copy">
-      i'm ali taha. i go by <a href="https://x.com/ali_taha" rel="me">@ali_taha</a> on twitter. i work on inference and research at <a href="https://www.baseten.co/">baseten</a>. this is a collection of my personal and technical writings, as well as a tracker of my current passion, weightlifting.
-    </p>
-  </section>
-
-  <section class="writing" aria-label="Mind, Soul, Body">
+  <div class="masthead">
+    <div class="intro">
+      {% include site-header.html %}
+      <p class="intro-copy">
+        i'm ali taha. i go by <a href="https://x.com/ali_taha" rel="me">@ali_taha</a> on twitter. i work on inference and research at <a href="https://www.baseten.co/">baseten</a>. this is a collection of my personal and technical writings, as well as a tracker of my current passion, weightlifting.
+      </p>
+    </div>
     <div class="writing-heading">
       <div class="filters" role="group" aria-label="Choose a section">
-        <button class="filter-button" type="button" data-filter="mind" aria-pressed="true" aria-controls="post-list" aria-label="Mind: technical posts">
+        <button class="filter-button" type="button" data-filter="mind" aria-pressed="true" aria-controls="mind-posts" aria-label="Mind: technical posts">
           <img src="{{ '/assets/images/window-mind.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
           <span>Mind</span>
         </button>
-        <button class="filter-button" type="button" data-filter="soul" aria-pressed="false" aria-controls="post-list" aria-label="Soul: personal posts">
+        <button class="filter-button" type="button" data-filter="soul" aria-pressed="false" aria-controls="soul-posts" aria-label="Soul: personal posts">
           <img src="{{ '/assets/images/window-soul.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
           <span>Soul</span>
         </button>
@@ -37,42 +37,63 @@ permalink: /
           <img src="{{ '/assets/images/window-body.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
           <span>Body</span>
         </button>
+        {% include cable-car.svg %}
       </div>
     </div>
+  </div>
 
-    <p class="filter-status" id="filter-status" aria-live="polite"></p>
-
-    <div class="post-list" id="post-list">
+  <section class="writing" aria-label="Mind, Soul, Body">
+    {% for edge in (1..2) %}
+      <div class="city-margin {% if edge == 1 %}west{% else %}east{% endif %}" aria-hidden="true">
+        <div class="city-track">
+          <div class="city-mind"></div>
+          <div class="city-soul"></div>
+          <div class="city-body"></div>
+        </div>
+      </div>
+    {% endfor %}
+    <div id="post-list">
       {% assign blogs = site.pages | where_exp: "entry", "entry.path contains 'blogs/'" | sort: 'date' | reverse %}
-      {% for post in blogs %}
-        <article
-          class="post-row"
-          data-category="{{ post.category }}"
-          data-side="{% cycle 'left', 'right' %}"
-        >
-          <div class="post-meta">
-            <time datetime="{{ post.date | date: '%Y-%m-%d' }}">
-              {{ post.date | date: "%b %-d, %Y" }}
-            </time>
-            {% if post.views %}
-              <span>{{ post.views }}</span>
-            {% endif %}
+      {% assign categories = "technical,personal" | split: "," %}
+      {% for category in categories %}
+        {% assign entries = blogs | where: "category", category %}
+        {% assign section = 'mind' %}
+        {% if category == 'personal' %}{% assign section = 'soul' %}{% endif %}
+        <div class="writing-page" id="{{ section }}-posts" data-page="{{ section }}"{% unless forloop.first %} hidden{% endunless %}>
+          <p class="filter-status">{{ entries | size }} posts</p>
+          <div class="post-list">
+            {% for post in entries %}
+              <article
+                class="post-row"
+                data-category="{{ post.category }}"
+                data-side="{% cycle category: 'left', 'right' %}"
+              >
+                <div class="post-meta">
+                  <time datetime="{{ post.date | date: '%Y-%m-%d' }}">
+                    {{ post.date | date: "%b %-d, %Y" }}
+                  </time>
+                  {% if post.views %}
+                    <span>{{ post.views }}</span>
+                  {% endif %}
+                </div>
+                <div class="post-summary">
+                  <h3>
+                    {% if post.external_url %}
+                      <a href="{{ post.external_url }}" rel="external">{{ post.title }}</a>
+                    {% else %}
+                      <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+                    {% endif %}
+                  </h3>
+                  {% if post.technical_report_url %}
+                    <div class="post-meta">
+                      <a href="{{ post.technical_report_url }}" rel="external">Technical report</a>
+                    </div>
+                  {% endif %}
+                </div>
+              </article>
+            {% endfor %}
           </div>
-          <div class="post-summary">
-            <h3>
-              {% if post.external_url %}
-                <a href="{{ post.external_url }}" rel="external">{{ post.title }}</a>
-              {% else %}
-                <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
-              {% endif %}
-            </h3>
-            {% if post.technical_report_url %}
-              <div class="post-meta">
-                <a href="{{ post.technical_report_url }}" rel="external">Technical report</a>
-              </div>
-            {% endif %}
-          </div>
-        </article>
+        </div>
       {% endfor %}
     </div>
     {% include health-dashboard.html %}
@@ -115,4 +136,3 @@ permalink: /
   ]
 }
 </script>
-

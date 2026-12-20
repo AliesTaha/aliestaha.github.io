@@ -185,8 +185,8 @@
     container.replaceChildren();
     const { key, label, summary } = model;
     const width = Math.max(40, Math.round(container.clientWidth || 180));
-    const compact = container.clientHeight === 60;
-    const height = compact ? 60 : 84;
+    const compact = container.clientWidth < 150 || container.clientHeight < 55;
+    const height = container.clientHeight;
     const pad = { l: 3, r: 3, t: 8, b: compact ? 6 : 18 };
     const plotWidth = width - pad.l - pad.r;
     const plotHeight = height - pad.t - pad.b;
@@ -559,6 +559,7 @@
 
   const layoutSize = () => [
     ...cards.map(card => card.querySelector("[data-metric-chart]").clientWidth),
+    cards[0].querySelector("[data-metric-chart]").clientHeight,
     bodyMap?.clientWidth || 0, bodyMap?.clientHeight || 0,
     figure?.clientWidth || 0, figure?.clientHeight || 0
   ].join(",");
@@ -575,7 +576,7 @@
   function drawConnections() {
     connectionFrame = 0;
     const overlay = bodyMap.querySelector(".health-connections-overlay");
-    if (!overlay || !visible()) return;
+    if (!overlay || page.hidden) return;
     const mapRect = bodyMap.getBoundingClientRect();
     if (!mapRect.width || !mapRect.height) return;
     overlay.setAttribute("viewBox", `0 0 ${mapRect.width} ${mapRect.height}`);
@@ -606,7 +607,11 @@
     connectionFrame = window.requestAnimationFrame(drawConnections);
   }
   function renderCharts() {
-    if (!allRows.length || !visible()) return;
+    if (!allRows.length || page.hidden) return;
+    if (renderedSize === layoutSize()) {
+      if (!connections.length) scheduleConnections();
+      return;
+    }
     const window = selectRange(allRows, range);
     const start = timestamp(window.start);
     if (position !== null && period.start !== window.start) {
@@ -688,6 +693,7 @@
       const receivedRows = normalizeDaily(data.daily);
       if (!receivedRows.length) throw new Error("No daily measurements have been published yet.");
       allRows = receivedRows;
+      renderedSize = "";
       publication = data;
       refreshFailed = false;
       $("#health-status").removeAttribute("data-error");
@@ -710,9 +716,11 @@
   }
   cards.forEach(setupChartInteraction);
   page.querySelectorAll("[data-range]").forEach(button => button.addEventListener("click", () => {
+    if (range === button.dataset.range) return;
     position = null;
     pausePlayback();
     range = button.dataset.range;
+    renderedSize = "";
     renderCharts();
     if (!reducedMotion.matches) {
       cards.forEach(card => card.querySelector("[data-metric-chart]").animate(
@@ -724,7 +732,7 @@
   $("#health-retry").addEventListener("click", () => load());
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => {
-      if (!allRows.length || !visible() || layoutSize() === renderedSize) return;
+      if (!allRows.length || page.hidden || layoutSize() === renderedSize) return;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(renderCharts, 100);
     });
@@ -742,13 +750,12 @@
   });
   page.addEventListener("bodyviewchange", () => {
     updateMotionState();
-    renderCharts();
   });
   document.addEventListener("site:sectionchange", () => {
     updateMotionState();
     if (page.hidden) return;
     renderCharts();
-    if (!document.hidden) load({ background: true });
+    if (!document.hidden && !publication) load({ background: true });
   });
   updateHeartbeat();
   updateMotionState();

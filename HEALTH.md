@@ -16,7 +16,7 @@ For each loaded exercise, the chart uses the best eligible set on each local tra
 
 Pull-ups sum unweighted working-set reps within each workout. When several workouts share a date, the chart shows the greatest complete workout total. Missing eligible set data makes a workout total unknown. Lifting schema v2 publishes these daily summaries. The publisher can still read older five-lift snapshots for comparison and requires all eight exercises in new ones.
 
-The training log stays visible above a switch for Strength and Vitals. Body opens on Strength. Select a tab or use the left and right arrow keys to change views. The links `/#strength` and `/#vitals` open the respective tabs directly. Switching tabs keeps the selected lift and time ranges and pauses Vitals playback.
+The training log stays above the switch for Strength and Vitals. The first visit to Body opens Strength. Returning from Mind or Soul restores the last view. Select a tab or use the left and right arrow keys to change views. The links `/#strength` and `/#vitals` open the respective tabs directly. Both panels share one grid cell so switching preserves the page height, selected lift, chart ranges and paused playback position.
 
 Strength opens with eight illustrations. Select an illustration or its label to show that lift’s progress. The chart opens on All and also offers Week and Month. Select the lift again or press Escape to collapse the chart. Swipe on mobile or use the arrow keys to browse the lifts. The chart updates while open. The `strength_lifts` list in `index.html` sets the order of the windows, illustrations, labels and calendar links.
 

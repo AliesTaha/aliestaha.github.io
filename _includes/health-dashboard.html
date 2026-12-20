@@ -11,7 +11,10 @@
       <p class="body-intro">I log my <a href="#strength">sets</a> in Hevy. Each square is a day. Red marks 7+ days off in a row.</p>
       <p class="body-aside">(I’m often deep in a project during those gaps. The stars link to what I published.)</p>
       <div class="log-summary">
-        <p data-log-summary></p>
+        <div class="log-totals">
+          <p data-log-summary></p>
+          <p class="log-average" data-log-average></p>
+        </div>
         <div class="log-key">
           <span class="trained">Trained</span><span>Skipped</span><span class="gap">Gap</span>
         </div>
@@ -30,7 +33,6 @@
         </div>
         <div class="log-footer">
           <button type="button" data-week-step="-1" aria-label="Show earlier weeks" hidden>‹</button>
-          <p class="log-average" data-log-average></p>
           <p class="log-reading" data-log-detail aria-live="polite" aria-atomic="true"></p>
           <button type="button" data-week-step="1" aria-label="Show later weeks" hidden>›</button>
         </div>
@@ -44,124 +46,126 @@
       <button type="button" role="tab" id="vitals-title" aria-controls="vitals" aria-selected="false" tabindex="-1">Vitals</button>
     </div>
     <span class="strength-period" data-strength-period hidden></span>
+    <div class="health-chart-toolbar">
+      <p id="health-range-label"></p>
+      <div class="health-ranges" role="group" aria-label="Chart time range">
+        <button type="button" data-range="W" aria-pressed="false" aria-label="Past week">Week</button>
+        <button type="button" data-range="M" aria-pressed="true" aria-label="Past month">Month</button>
+        <button type="button" data-range="ALL" aria-pressed="false" aria-label="All time">All</button>
+      </div>
+    </div>
     <div class="health-status" id="health-status" role="status">
       <span id="health-status-text">WHOOP · Loading…</span>
       <button id="health-retry" type="button" hidden>Retry</button>
     </div>
   </div>
 
-  <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
-    <div data-lifting-content hidden>
-      {% assign station_count = page.strength_lifts | size %}
-      <div class="gym" data-gym style="--station-count: {{ station_count }}">
-        <div class="gym-viewport">
-          <div class="gym-room" data-gym-room aria-hidden="true">
-            {% include gym-art.svg %}
+  <div class="body-views">
+    <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
+      <div data-lifting-content hidden>
+        {% assign station_count = page.strength_lifts | size %}
+        <div class="gym" data-gym style="--station-count: {{ station_count }}">
+          <div class="gym-viewport">
+            <div class="gym-room" data-gym-room aria-hidden="true">
+              {% include gym-art.svg %}
+              {% for lift in page.strength_lifts %}
+                {% assign station = lift[0] %}
+                <div class="gym-station" data-gym-station="{{ station }}">
+                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async">
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
             {% for lift in page.strength_lifts %}
-              {% assign station = lift[0] %}
-              <div class="gym-station" data-gym-station="{{ station }}">
-                <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="sync">
-              </div>
+              <button type="button" id="strength-tab-{{ lift[0] }}" data-strength-tab="{{ lift[0] }}" aria-controls="strength-panel" aria-expanded="false">{{ lift[1] }}</button>
             {% endfor %}
           </div>
         </div>
-        <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
-          {% for lift in page.strength_lifts %}
-            <button type="button" id="strength-tab-{{ lift[0] }}" data-strength-tab="{{ lift[0] }}" aria-controls="strength-panel" aria-expanded="false">{{ lift[1] }}</button>
-          {% endfor %}
+        <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
+          <div class="strength-progress">
+            <div class="strength-toolbar">
+              <h3 data-strength-variant></h3>
+              <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
+                <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
+                <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
+                <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
+              </div>
+            </div>
+            <div class="strength-readout">
+              <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
+              <div>
+                <p class="strength-metric" data-strength-metric></p>
+                <p class="strength-detail" data-strength-detail></p>
+              </div>
+              <button class="strength-best" type="button" data-strength-best hidden></button>
+            </div>
+            <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
+          </div>
         </div>
       </div>
-      <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
-        <div class="strength-progress">
-          <div class="strength-toolbar">
-            <h3 data-strength-variant></h3>
-            <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
-              <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
-              <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
-              <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
-            </div>
-          </div>
-          <div class="strength-readout">
-            <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
-            <div>
-              <p class="strength-metric" data-strength-metric></p>
-              <p class="strength-detail" data-strength-detail></p>
-            </div>
-            <button class="strength-best" type="button" data-strength-best hidden></button>
-          </div>
-          <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="vitals" id="vitals" role="tabpanel" aria-busy="true" aria-labelledby="vitals-title" hidden>
-    <div id="health-dashboard" hidden>
-      <div class="health-chart-toolbar">
-        <p id="health-range-label"></p>
-        <div class="health-ranges" role="group" aria-label="Chart time range">
-          <button type="button" data-range="W" aria-pressed="false" aria-label="Past week">Week</button>
-          <button type="button" data-range="M" aria-pressed="true" aria-label="Past month">Month</button>
-          <button type="button" data-range="ALL" aria-pressed="false" aria-label="All time">All</button>
+    <section class="vitals" id="vitals" role="tabpanel" aria-busy="true" aria-labelledby="vitals-title" hidden>
+      <div id="health-dashboard" hidden>
+        <div class="health-body-map">
+          <svg class="health-connections-overlay" aria-hidden="true" focusable="false"></svg>
+          <div class="health-figure" aria-hidden="true">
+            {% include health-figure.svg %}
+          </div>
+          <div class="health-dates" role="group" aria-label="Explore daily WHOOP readings">
+            <button type="button" data-step="-1" aria-label="Previous day">‹</button>
+            <button type="button" data-overview disabled>Overview</button>
+            <button type="button" data-step="1" aria-label="Next day">›</button>
+          </div>
+          <p class="health-attendance" title="Hevy totals for the 14 days ending on this date" data-attendance></p>
+          <button type="button" class="health-replay" data-replay>
+            <span data-replay-label>Play month</span>
+          </button>
+          <article class="health-card health-card-sleep" data-health-metric="sleep_performance" aria-labelledby="sleep-score-label">
+            <div class="health-card-heading"><h3 id="sleep-score-label">Sleep score</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+          </article>
+          <article class="health-card health-card-recovery" data-health-metric="recovery" aria-labelledby="recovery-label">
+            <div class="health-card-heading"><h3 id="recovery-label">Recovery</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+          </article>
+          <article class="health-card health-card-strain" data-health-metric="strain" aria-labelledby="strain-label">
+            <div class="health-card-heading"><h3 id="strain-label">Daily strain</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+          </article>
+          <article class="health-card health-card-heart" data-health-metric="resting_hr" aria-labelledby="heart-rate-label" aria-describedby="heart-pulse-note">
+            <div class="health-card-heading"><h3 id="heart-rate-label">Resting heart rate</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+            <span class="health-visually-hidden" id="heart-pulse-note" data-heartbeat-label></span>
+          </article>
+          <article class="health-card health-card-workout" data-health-metric="workout_minutes" aria-labelledby="workout-label">
+            <div class="health-card-heading"><h3 id="workout-label">Workout time</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+          </article>
+          <article class="health-card health-card-steps" data-health-metric="steps" aria-labelledby="steps-label">
+            <div class="health-card-heading"><h3 id="steps-label">Steps</h3><span class="health-card-trend" data-metric-trend></span></div>
+            <p class="health-card-value" data-metric-value></p>
+            <div class="health-card-chart" data-metric-chart></div>
+            <p class="health-card-detail" data-metric-detail></p>
+          </article>
+        </div>
+        <div class="health-chart-legend">
+          <span class="health-legend-daily">Daily</span>
+          <span class="health-legend-ema" id="health-ema-label">7-day EMA</span>
+          <p>Figure size tracks gym days over the past 14 days.</p>
         </div>
       </div>
-      <div class="health-body-map">
-        <svg class="health-connections-overlay" aria-hidden="true" focusable="false"></svg>
-        <div class="health-figure" aria-hidden="true">
-          {% include health-figure.svg %}
-        </div>
-        <div class="health-dates" role="group" aria-label="Explore daily WHOOP readings">
-          <button type="button" data-step="-1" aria-label="Previous day">‹</button>
-          <button type="button" data-overview disabled>Overview</button>
-          <button type="button" data-step="1" aria-label="Next day">›</button>
-        </div>
-        <p class="health-attendance" title="Hevy totals for the 14 days ending on this date" data-attendance></p>
-        <button type="button" class="health-replay" data-replay>
-          <span data-replay-label>Play month</span>
-        </button>
-        <article class="health-card health-card-sleep" data-health-metric="sleep_performance" aria-labelledby="sleep-score-label">
-          <div class="health-card-heading"><h3 id="sleep-score-label">Sleep score</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-        </article>
-        <article class="health-card health-card-recovery" data-health-metric="recovery" aria-labelledby="recovery-label">
-          <div class="health-card-heading"><h3 id="recovery-label">Recovery</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-        </article>
-        <article class="health-card health-card-strain" data-health-metric="strain" aria-labelledby="strain-label">
-          <div class="health-card-heading"><h3 id="strain-label">Daily strain</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-        </article>
-        <article class="health-card health-card-heart" data-health-metric="resting_hr" aria-labelledby="heart-rate-label" aria-describedby="heart-pulse-note">
-          <div class="health-card-heading"><h3 id="heart-rate-label">Resting heart rate</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-          <span class="health-visually-hidden" id="heart-pulse-note" data-heartbeat-label></span>
-        </article>
-        <article class="health-card health-card-workout" data-health-metric="workout_minutes" aria-labelledby="workout-label">
-          <div class="health-card-heading"><h3 id="workout-label">Workout time</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-        </article>
-        <article class="health-card health-card-steps" data-health-metric="steps" aria-labelledby="steps-label">
-          <div class="health-card-heading"><h3 id="steps-label">Steps</h3><span class="health-card-trend" data-metric-trend></span></div>
-          <p class="health-card-value" data-metric-value></p>
-          <div class="health-card-chart" data-metric-chart></div>
-          <p class="health-card-detail" data-metric-detail></p>
-        </article>
-      </div>
-      <div class="health-chart-legend">
-        <span class="health-legend-daily">Daily</span>
-        <span class="health-legend-ema" id="health-ema-label">7-day EMA</span>
-        <p>Figure size tracks gym days over the past 14 days.</p>
-      </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </section>

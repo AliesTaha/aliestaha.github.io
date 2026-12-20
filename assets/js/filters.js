@@ -1,15 +1,19 @@
 (() => {
+  const shell = document.querySelector(".site-shell");
   const buttons = Array.from(document.querySelectorAll("[data-filter]"));
-  const posts = Array.from(document.querySelectorAll("[data-category]"));
-  const postList = document.querySelector("#post-list");
+  const pages = Array.from(document.querySelectorAll(".writing-page"));
   const bodyPanel = document.querySelector("#body-panel");
-  const status = document.querySelector("#filter-status");
-  const sections = { mind: "technical", soul: "personal", body: null };
   const aliases = { technical: "mind", personal: "soul", heart: "soul", health: "body" };
-  if (!buttons.length || !postList || !bodyPanel) return;
+  if (!buttons.length || !pages.length || !bodyPanel) return;
 
   const tabs = Array.from(bodyPanel.querySelectorAll(".body-switch [role=tab]"));
-  const viewFromHash = () => location.hash.toLowerCase() === "#vitals" ? "vitals" : "strength";
+  const currentView = () => tabs.find(tab => tab.getAttribute("aria-selected") === "true").getAttribute("aria-controls");
+
+  // The pages share a grid cell. Only the visible page can receive input.
+  function show(element, active) {
+    element.inert = !active;
+    element.hidden = !active;
+  }
 
   function setBodyView(view) {
     tabs.forEach(tab => {
@@ -17,90 +21,68 @@
       const active = id === view;
       tab.setAttribute("aria-selected", String(active));
       tab.tabIndex = active ? 0 : -1;
-      document.getElementById(id).hidden = !active;
+      show(document.getElementById(id), active);
     });
   }
 
-  function selectTab(tab) {
-    if (tab.getAttribute("aria-selected") === "true") return;
-    const view = tab.getAttribute("aria-controls");
-    // Make the selected view shareable without scrolling away from the switch.
+  function selectView(view) {
+    if (view === currentView()) return;
     history.replaceState(null, "", "#" + view);
     setBodyView(view);
     bodyPanel.dispatchEvent(new Event("bodyviewchange"));
   }
 
   tabs.forEach((tab, index) => {
-    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("click", () => selectView(tab.getAttribute("aria-controls")));
     tab.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[1 - index];
-      selectTab(next);
+      selectView(next.getAttribute("aria-controls"));
       next.focus({ preventScroll: true });
     });
   });
 
-  const sectionFromHash = () => {
-    const hash = window.location.hash.slice(1).toLowerCase();
-    if (hash === "strength" || hash === "vitals") return "body";
-    const section = aliases[hash] || hash;
-    return Object.hasOwn(sections, section) ? section : "mind";
-  };
+  bodyPanel.querySelector(".body-intro a").addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    selectView("strength");
+    tabs[0].focus({ preventScroll: true });
+  });
 
-  const applySection = (section, updateUrl = false) => {
-    document.querySelector(".site-shell").dataset.section = section;
-    buttons.forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.filter === section));
-    });
-    const isBody = section === "body";
-    postList.hidden = isBody;
-    if (isBody) setBodyView(updateUrl ? "strength" : viewFromHash());
-    bodyPanel.hidden = !isBody;
-    if (isBody) {
-      // Inline SVG images load even in hidden sections. Fetch them on the first visit.
+  function applySection(section, view) {
+    shell.dataset.section = section;
+    buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === section)));
+    pages.forEach(page => show(page, page.dataset.page === section));
+    if (section === "body") {
+      setBodyView(view);
       bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
         image.setAttribute("href", image.dataset.src);
         image.removeAttribute("data-src");
       });
     }
-    const visible = posts.filter(post => post.dataset.category === sections[section]);
-    posts.forEach(post => { post.hidden = !visible.includes(post); });
-    visible.forEach((post, index) => { post.dataset.side = index % 2 === 0 ? "left" : "right"; });
-    if (status) {
-      status.hidden = isBody;
-      status.textContent = `${visible.length} ${visible.length === 1 ? "post" : "posts"}`;
-    }
-    if (updateUrl && window.location.hash !== `#${section}`) {
-      history.pushState(null, "", `#${section}`);
-    }
+    show(bodyPanel, section === "body");
     document.dispatchEvent(new CustomEvent("site:sectionchange", { detail: { section } }));
-  };
-
-  buttons.forEach(button => button.addEventListener("click", () => applySection(button.dataset.filter, true)));
-  window.addEventListener("hashchange", () => {
-    const section = sectionFromHash();
-    if (section !== "body" || bodyPanel.hidden) return applySection(section);
-    const view = viewFromHash();
-    if (document.getElementById(view).hidden) {
-      setBodyView(view);
-      bodyPanel.dispatchEvent(new Event("bodyviewchange"));
-      if (location.hash === "#" + view) document.getElementById(view).scrollIntoView();
-    }
-  });
-  applySection(sectionFromHash());
-  const hash = window.location.hash.slice(1).toLowerCase();
-  // The initial browser fragment jump can run while the charts are still hidden.
-  if (hash === "strength" || hash === "vitals") {
-    const target = document.getElementById(hash);
-    const observer = new MutationObserver(scrollWhenReady);
-    function scrollWhenReady() {
-      if (bodyPanel.querySelector(".lifting-panel[aria-busy]") || target.hasAttribute("aria-busy")) return;
-      observer.disconnect();
-      if (location.hash.slice(1) === hash) target.scrollIntoView({ behavior: "instant" });
-    }
-    observer.observe(bodyPanel, { attributes: true, attributeFilter: ["aria-busy"], subtree: true });
-    scrollWhenReady();
   }
-  if (aliases[hash]) history.replaceState(null, "", `#${aliases[hash]}`);
+
+  buttons.forEach(button => button.addEventListener("click", () => {
+    const section = button.dataset.filter;
+    if (shell.dataset.section === section) return;
+    const view = currentView();
+    history.pushState(null, "", "#" + (section === "body" && view === "vitals" ? view : section));
+    applySection(section, view);
+  }));
+
+  function readLocation() {
+    const hash = location.hash.slice(1).toLowerCase();
+    const section = hash === "vitals" || hash === "strength" ? "body" :
+      buttons.some(button => button.dataset.filter === hash) ? hash : aliases[hash] || "mind";
+    applySection(section, hash === "vitals" ? "vitals" : "strength");
+    if (aliases[hash]) history.replaceState(null, "", "#" + section);
+  }
+
+  window.addEventListener("hashchange", readLocation);
+  readLocation();
+  // Set the first scene without travelling from the Mind stop on deep links.
+  requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.add("ready")));
 })();

@@ -358,6 +358,7 @@
 
   const firstPost = [...postsByDate.keys()].filter(validDate).sort()[0];
   const preview = $("#post-preview");
+  const navigation = document.querySelector(".writing-heading");
   let calendarDays = [];
   let highlighted = [];
 
@@ -424,7 +425,8 @@
     const space = preview.offsetHeight + 16;
     const anchor = gapOnly ? grid : cell;
     const lowerRows = cell.top > grid.top + calendar.clientHeight * .6;
-    const below = anchor.top < space || (!gapOnly && lowerRows && anchor.bottom + space < window.innerHeight);
+    const navBottom = Math.max(0, navigation.getBoundingClientRect().bottom);
+    const below = anchor.top - navBottom < space || (!gapOnly && lowerRows && anchor.bottom + space < window.innerHeight);
     preview.classList.toggle("below", below);
     preview.style.left = left + "px";
     preview.style.top = (below ? anchor.bottom + 9 : anchor.top - preview.offsetHeight - 9) - box.top + "px";
@@ -499,8 +501,8 @@
     const visits = known.filter(row => row.sessions > 0).length;
     const rate = (7 * visits / known.length).toFixed(1);
     average.replaceChildren(
-      part("strong", "", rate), rate === "1.0" ? " gym day per week" : " gym days per week",
-      part("span", "", " · " + year + " average")
+      part("strong", "", rate), rate === "1.0" ? " day/week" : " days/week",
+      part("span", "", " · " + year)
     );
     average.title = visits + " of " + known.length + " days · " + dateSpan(known[0].date, known.at(-1).date);
   }
@@ -535,7 +537,6 @@
       const week = Math.floor((offset + index) / 7);
       if (index === 0 || weekday === 0) {
         column = part("div", "week-column");
-        column.style.setProperty("--delay", Math.round(week / total * 410) + "ms");
         grid.append(column);
       }
       if (row.date.endsWith("-01") && week - lastLabel >= 4 && week < total - 2) {
@@ -558,7 +559,6 @@
       column.append(cell);
       return cell;
     });
-    if (!logRenderedFor) grid.classList.add("enter");
     calendar.replaceChildren(labels, grid);
     if (atEnd) scroller.scrollLeft = scroller.scrollWidth;
     logRenderedFor = rows;
@@ -767,12 +767,15 @@
 
   function renderStrength() {
     if (progress.hidden || body.hidden || !strengthChart.clientWidth) return;
+    const item = strength.find(item => item.key === exercise);
+    const height = strengthChart.clientHeight;
+    if (strengthGeometry && strengthGeometry.item === item && strengthGeometry.range === strengthRange &&
+        strengthWidth === strengthChart.clientWidth && strengthGeometry.height === height) return;
     const window = rangeWindow(strengthRange);
     if (!window.start) return;
     rangeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
     $("[data-strength-period]").textContent = dateSpan(window.start, window.end);
     bestButton.hidden = true;
-    const item = strength.find(item => item.key === exercise);
     $("[data-strength-variant]").textContent = item?.variant || $("[aria-expanded='true'][data-strength-tab]").textContent;
     $("[data-strength-metric]").textContent = item?.metric_label || (exercise === "pullups" ? "Reps per workout" : "Estimated 1RM");
     $("[data-strength-unit]").textContent = item?.unit || (exercise === "pullups" ? "reps" : "lb");
@@ -787,7 +790,7 @@
       return;
     }
     strengthWidth = strengthChart.clientWidth;
-    const width = Math.max(200, strengthWidth), height = 180;
+    const width = Math.max(200, strengthWidth);
     const pad = { left: 34, right: 8, top: 14, bottom: 26 };
     const plotWidth = width - pad.left - pad.right;
     const points = item.series.filter(point => point.date >= window.start && point.date <= window.end);
@@ -834,7 +837,7 @@
     const dot = svgElement("circle", { class: "lifting-hover-dot", r: 4, visibility: "hidden" });
     svg.append(line, dot);
     strengthChart.replaceChildren(svg);
-    strengthGeometry = { item, points, svg, line, dot, x, y, width, pad, plotWidth, window, description };
+    strengthGeometry = { item, range: strengthRange, points, svg, line, dot, x, y, width, height, pad, plotWidth, window, description };
     inspectStrength(points.some(point => point.date === strengthSelected) ? strengthSelected : null);
   }
   function chooseExercise(key, expanded) {
@@ -948,6 +951,7 @@
     inspectStrength(bestButton.dataset.date);
   });
   rangeButtons.forEach(button => button.addEventListener("click", () => {
+    if (strengthRange === button.dataset.strengthRange) return;
     strengthRange = button.dataset.strengthRange;
     strengthSelected = null;
     renderStrength();
@@ -990,12 +994,15 @@
       const next = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 : Math.max(0, Math.min(points.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1)));
       inspectStrength(points[next].date);
     });
-    document.addEventListener("pointerdown", event => { if (!strengthChart.contains(event.target) && !bestButton.contains(event.target)) inspectStrength(null); }, { passive: true });
+    document.addEventListener("pointerdown", event => {
+      if (!strengthView.hidden && !body.hidden && !event.target.closest(".body-switch, [data-filter]") &&
+          !strengthChart.contains(event.target) && !bestButton.contains(event.target)) inspectStrength(null);
+    }, { passive: true });
   }
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => {
       if (!publication || body.hidden || !rows.length) return;
-      if (strengthChart.clientWidth !== strengthWidth) renderStrength();
+      renderStrength();
     });
     new ResizeObserver(updateCalendarNav).observe(scroller);
     const webObserver = new ResizeObserver(queueWeb);
@@ -1020,11 +1027,10 @@
       render();
       traceLifts();
       queueWeb();
-      if (!document.hidden) load();
+      if (!document.hidden && !publication) load();
     } else {
       hoveredLift = null;
       if (selectedDay !== null) inspectLog(null);
-      chooseExercise(EXERCISES[0], false);
     }
   });
   if (!body.hidden) load();
