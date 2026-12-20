@@ -7,7 +7,6 @@ category: technical
 permalink: /writing/optimizing-flux-2-on-b200/
 source_url: https://x.com/ali_taha/status/2024493443905683859
 source_name: X
-technical_report_url: /writing/sub-second-image-generation-flux2-and-qwen-image/
 views: 3.3K views
 byline: Ali Taha
 minutes: 16

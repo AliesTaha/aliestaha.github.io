@@ -5,7 +5,24 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
-site = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / '_site'
+root = Path(__file__).resolve().parents[1]
+site = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / '_site'
+
+
+def native_pages(folder):
+    """Check against the published sources so retired pages cannot linger in the build."""
+    expected = set()
+    for source in (root / folder).glob('*.md'):
+        header = source.read_text().split('---', 2)[1]
+        fields = {}
+        for line in header.splitlines():
+            key, _, value = line.partition(':')
+            fields[key] = value.strip().strip("'\"")
+        if fields.get('layout') == 'technical' and fields.get('published') != 'false':
+            expected.add(site / fields['permalink'].strip('/') / 'index.html')
+    return expected
+
+
 class Check(HTMLParser):
     def __init__(self, path):
         super().__init__()
@@ -51,11 +68,14 @@ class Check(HTMLParser):
 
 
 pages = {p: Check(p) for p in site.glob('writing/*/index.html') if 'class="reader"' in p.read_text()}
-assert len(pages) >= 18
+posts = native_pages('blogs/technical')
+expected = posts | native_pages('editions')
+assert posts and set(pages) == expected, set(pages) ^ expected
 home = Check(site / 'index.html')
 assert 'mind-reader' in home.ids
 assert home.catalog == set(pages), home.catalog ^ set(pages)
-assert len(home.mind_links) >= 30 and set(home.mind_links) <= home.catalog
+assert len(home.mind_links) == 2 * len(posts)  # Each title has a technical report link.
+assert posts <= set(home.mind_links) <= home.catalog
 assert '/assets/writing/' not in home.path.read_text(), 'Article media should load on demand'
 assert not (site / 'writing/notes/index.html').exists()
 for page in pages.values():
