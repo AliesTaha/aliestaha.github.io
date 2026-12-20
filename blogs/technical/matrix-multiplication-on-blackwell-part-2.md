@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Matrix multiplication on Blackwell, part 2: using the hardware"
+title: "Matrix Multiplication on Blackwell, Part 2: Using the Hardware"
 description: "Using tcgen05 instructions and tensor memory to build faster matrix multiplication kernels."
 date: 2025-09-05
 category: technical

@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Matrix multiplication on Blackwell, part 3: the optimizations behind 85% of SOTA"
+title: "Matrix Multiplication on Blackwell, Part 3: The Optimizations Behind 85% of SOTA"
 description: "Register allocation, memory coalescing, and pipelining strategies for higher matmul performance."
 date: 2025-09-12
 category: technical

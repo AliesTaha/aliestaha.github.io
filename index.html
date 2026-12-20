@@ -93,7 +93,7 @@ permalink: /
                 </div>
                 <div class="post-summary">
                   <h3>
-                    {% assign display_title = post.title | escape | replace: '-', '&#8209;' | replace: 'part ', 'part&nbsp;' %}
+                    {% assign display_title = post.title | escape | replace: '-', '&#8209;' | replace: 'Part ', 'Part&nbsp;' %}
                     {% if post.external_url %}
                       <a href="{{ post.external_url }}" rel="external">{{ display_title }}</a>
                     {% elsif category == 'personal' %}
@@ -105,9 +105,10 @@ permalink: /
                   {% if category == 'personal' and post.description %}
                     <p class="soul-description">{{ post.description | escape }}</p>
                   {% endif %}
-                  {% if post.technical_report_url %}
+                  {% if category == 'technical' %}
+                    {% assign report_url = post.technical_report_url | default: post.external_url | default: post.url %}
                     <div class="post-meta">
-                      <a href="{{ post.technical_report_url }}" rel="external">Technical report</a>
+                      <a href="{{ report_url | relative_url | escape }}" aria-label="technical report for {{ post.title | escape }}"{% if post.technical_report_url or post.external_url %} rel="external"{% endif %}>technical report</a>
                     </div>
                   {% endif %}
                 </div>

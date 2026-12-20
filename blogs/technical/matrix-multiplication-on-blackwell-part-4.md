@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Matrix multiplication on Blackwell, part 4: breaking SOTA"
+title: "Matrix Multiplication on Blackwell, Part 4: Breaking SOTA"
 description: "The final optimizations that push a matmul kernel past cuBLAS to 103% of the comparison baseline on Blackwell."
 date: 2025-09-19
 category: technical

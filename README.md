@@ -28,6 +28,8 @@ Soul shows the description under each title and renders the full Markdown inline
 
 Use `category: technical` for technical writing. For an external article, use `layout: external` and add `external_url` and `external_source`. The homepage, RSS feed, and sitemap use these files automatically, sorted by date. Add `published: false` to keep a draft off the site.
 
+Mind uses title case. When a post has a separate write-up, set `technical_report_url` to its URL. Otherwise the “technical report” link opens the post itself.
+
 `redirects/` preserves old links. It contains no articles.
 
 ## Preview

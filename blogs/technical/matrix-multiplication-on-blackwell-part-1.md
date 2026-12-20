@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Matrix multiplication on Blackwell, part 1: introduction"
+title: "Matrix Multiplication on Blackwell, Part 1: Introduction"
 description: "GPU programming fundamentals and the first step toward building a matmul kernel that can beat cuBLAS."
 date: 2025-08-28
 category: technical

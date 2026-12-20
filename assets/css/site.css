@@ -396,6 +396,14 @@ h1 {
   .post-meta span::before { content: "·"; margin-inline: 4px; }
 }
 
+/* Let long titles wrap without making every entry as tall as the longest. */
+@media (min-width: 641px) and (max-width: 799px) {
+  [data-page="mind"] .post-list {
+    grid-auto-rows: minmax(30px, auto);
+    row-gap: 6px;
+  }
+}
+
 .city-view {
   aspect-ratio: 4;
   margin: 0 auto 12px;

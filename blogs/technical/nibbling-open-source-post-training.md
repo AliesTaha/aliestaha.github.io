@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Nibbling: Open-source post-training of Inkling 2 Small"
+title: "Nibbling: Open-Source Post-Training of Inkling 2 Small"
 description: "Our Baseten team shares the training recipe, environments, and results from post-training Inkling 2 Small to use fewer output tokens."
 date: 2026-12-15
 category: technical

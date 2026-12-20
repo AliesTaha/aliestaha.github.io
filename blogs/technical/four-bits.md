@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Four bits"
+title: "Four Bits"
 description: "A 1.6× speedup with no perceptible quality loss through 4-bit quantization of FLUX.2 [dev]."
 date: 2026-02-18
 category: technical

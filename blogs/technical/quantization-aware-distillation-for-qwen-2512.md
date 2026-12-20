@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "Quantization-aware distillation for Qwen 2512"
+title: "Quantization-Aware Distillation for Qwen 2512"
 description: "A QAD pipeline that quantizes all 60 transformer blocks to FP4 with imperceptible quality loss."
 date: 2026-03-07
 category: technical

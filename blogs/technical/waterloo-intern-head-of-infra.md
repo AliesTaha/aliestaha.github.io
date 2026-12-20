@@ -1,6 +1,6 @@
 ---
 layout: external
-title: "waterloo intern = head of infra"
+title: "Waterloo Intern = Head of Infra"
 description: "A technical account of taking ownership of production infrastructure as an intern."
 date: 2026-05-23
 category: technical
