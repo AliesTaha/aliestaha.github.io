@@ -12,6 +12,49 @@
 
 .training-history { position: relative; }
 
+.log-periods, .log-years {
+  display: flex;
+  align-items: center;
+}
+.log-periods {
+  align-self: center;
+  margin-right: auto;
+  font: 15px/1.2 var(--book);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.log-periods:has(.log-years:empty) { visibility: hidden; }
+.log-years::after {
+  content: "";
+  width: 1px;
+  height: 1em;
+  margin: 0 5px;
+  background: var(--line);
+}
+.log-periods :is(button, select) {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 5px 8px;
+}
+.log-periods :is(button, select):hover { color: var(--ink); }
+.log-periods [aria-pressed="true"], .log-years select:has(option:checked:not(:disabled)) {
+  color: var(--ink);
+  background: url("../images/underline.svg") center bottom / calc(100% - 12px) 3px no-repeat;
+}
+@media (max-width: 719px) {
+  .body-heading { row-gap: 0; }
+  .log-periods { order: 3; flex-basis: 100%; }
+  .log-periods :is(button, select) { padding: 7px 8px; }
+  .log-years > :first-child { margin-left: -8px; }
+}
+@media (max-width: 369px) {
+  .log-periods { flex-basis: auto; font-size: 14px; align-self: start; }
+  .log-periods :is(button, select) { padding-inline: 6px; }
+  .log-years > :first-child { margin-left: -6px; }
+}
+
 .log-summary {
   display: flex;
   flex-wrap: wrap;
@@ -75,10 +118,11 @@
   min-height: calc(18px + 7 * var(--step));
   padding-top: 18px;
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px minmax(0, 1fr);
   cursor: default;
 }
 
+.calendar.all-time { width: 100%; }
 .calendar:focus-visible { outline-offset: -1px; outline-width: 1px; }
 .log-axis, .month-label, .lifting-axis-label {
   color: var(--muted);
@@ -104,23 +148,52 @@
   grid-template-rows: repeat(7, var(--step));
 }
 
-.week-column { position: relative; }
+.week-column {
+  position: relative;
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.week-column.year-start { margin-left: var(--year-gutter); }
+.week-column.year-start::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: calc(-.5 * var(--year-gutter));
+  width: 1px;
+  background: var(--line);
+}
 .weekday-labels { align-items: center; }
 
 .month-label {
   position: absolute;
   top: -17px;
-  left: 1px;
+  left: 0;
   white-space: nowrap;
 }
+.year-label {
+  color: var(--ink);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.year-label::before { content: attr(data-prefix); }
 
 .log-columns {
-  display: grid;
-  grid-template-columns: repeat(var(--week-count), 1fr);
+  display: flex;
+  position: relative;
+}
+
+.log-placeholder {
+  place-self: center;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--line);
 }
 
 .log-day {
-  padding: 1px;
+  padding: 1px min(1px, 9%);
+  min-width: 0;
 }
 
 .log-day::before {
@@ -215,7 +288,6 @@
   .gap-footnote em { font-size: 14px; }
 }
 .log-average strong { color: var(--health-accent); }
-.log-average span { color: var(--muted); }
 .strength-best:hover { text-decoration: underline; text-underline-offset: 4px; }
 .lifting-gap { fill: url(#gap-hatch); }
 #gap-hatch path { stroke: var(--accent); stroke-opacity: .22; stroke-width: .8; }
@@ -575,6 +647,8 @@
 }
 .log-day.published::after {
   position: absolute;
+  width: var(--marker-size);
+  height: var(--marker-size);
   inset: 0;
   margin: auto;
   z-index: 1;

@@ -2,6 +2,11 @@
   <div class="lifting-panel" aria-busy="true" data-lifting-url="{{ '/assets/data/lifting.json' | relative_url }}">
     <header class="body-heading">
       <h2>Training log</h2>
+      <div class="log-periods" role="group" aria-label="Training log period" data-log-periods>
+        <span class="log-years" data-log-years></span>
+        <button type="button" data-log-period="past" aria-pressed="true">Past year</button>
+        <button type="button" data-log-period="all" aria-pressed="false">All</button>
+      </div>
       <div class="lifting-status" role="status">
         <span data-lifting-status>Hevy · Loading…</span>
         <button type="button" data-lifting-retry hidden>Retry</button>
@@ -10,7 +15,7 @@
     <div data-lifting-content hidden>
       <p class="body-intro">I log my <a href="#strength">sets</a> using Hevy. The days I train on are shaded. There are periods when I cannot find the discipline to train, either due to utter complacency, or because I was hyperfixated on a project and unable to do anything else. I am working on reducing this.</p>
       <div class="log-summary">
-        <div class="log-totals">
+        <div class="log-totals" aria-live="polite" aria-atomic="true">
           <p data-log-summary></p>
           <p class="log-average" data-log-average></p>
         </div>

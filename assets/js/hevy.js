@@ -201,6 +201,9 @@
 
   const scroller = $("[data-history-scroll]");
   const calendar = $("[data-calendar]");
+  const periods = $("[data-log-periods]");
+  const years = $("[data-log-years]");
+  let logPeriod = "past";
   let cells = [];
   let selectedDay = null;
   let logRenderedFor;
@@ -395,8 +398,8 @@
     if (!note) return;
     $("[data-note-dates]").textContent = noteDates(note);
     $("[data-gap-note]").textContent = note.text || "";
-    const first = (stamp(note.start) - stamp(calendarDays[0].date)) / DAY;
-    const last = (stamp(note.end) - stamp(calendarDays[0].date)) / DAY;
+    const first = Math.max(0, (stamp(note.start) - stamp(calendarDays[0].date)) / DAY);
+    const last = Math.min(cells.length - 1, (stamp(note.end) - stamp(calendarDays[0].date)) / DAY);
     for (let i = first; i <= last; i++) cells[i].classList.add("in-gap");
   }
 
@@ -404,9 +407,10 @@
     const row = calendarDays[index];
     if (row.estimated) return row.sessions ? "Estimated training day" : "Estimated rest day";
     if (row.gap) return "Day " + gapDay(row) + " of a " + row.gap.count + "-day gap";
+    const position = (stamp(row.date) - stamp(rows[0].date)) / DAY;
     for (let distance = 1; distance <= 7; distance++) {
-      const before = calendarDays[index + distance]?.gap;
-      const after = calendarDays[index - distance]?.gap;
+      const before = rows[position + distance]?.gap;
+      const after = rows[position - distance]?.gap;
       if (before || after) {
         return distance + (distance === 1 ? " day " : " days ") +
           (before ? "before" : "after") + " a " + (before || after).count + "-day gap";
@@ -499,30 +503,125 @@
     inspectLog(null);
   });
 
-  function renderWeeklyAverage() {
-    const year = rows.at(-1).date.slice(0, 4);
-    const known = rows.filter(row => row.date.startsWith(year) && row.sessions !== null);
+  function choosePeriod(period) {
+    if (!rows.length || !period || logPeriod === period) return;
+    logPeriod = period;
+    logRenderedFor = null;
+    renderLog();
+  }
+
+  periods.addEventListener("click", event => choosePeriod(event.target.closest("[data-log-period]")?.dataset.logPeriod));
+  years.addEventListener("change", event => choosePeriod(event.target.value));
+
+  function renderPeriods(startYear, endYear) {
+    // Keep the control on one line as more years accumulate.
+    const span = startYear + "-" + endYear;
+    if (years.dataset.span !== span) {
+      years.dataset.span = span;
+      years.replaceChildren();
+      let older;
+      if (endYear - startYear > 2) {
+        older = part("select", "");
+        older.setAttribute("aria-label", "Earlier training years");
+        const prompt = new Option("Earlier", "");
+        prompt.disabled = true;
+        older.add(prompt);
+        years.append(older);
+      }
+      for (let year = startYear; year <= endYear; year++) {
+        if (older && year < endYear - 1) {
+          older.add(new Option(year, year));
+        } else {
+          const button = part("button", "", year);
+          button.type = "button";
+          button.dataset.logPeriod = year;
+          years.append(button);
+        }
+      }
+    }
+    const selectedYear = Number(logPeriod);
+    if (Number.isInteger(selectedYear) && (selectedYear < startYear || selectedYear > endYear)) logPeriod = "past";
+    for (const button of periods.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.logPeriod === logPeriod));
+    }
+    const older = years.querySelector("select");
+    if (older) older.value = selectedYear < endYear - 1 ? logPeriod : "";
+  }
+
+  function logRange(first, last) {
+    if (logPeriod === "all") return [first, last];
+    if (logPeriod !== "past") return [logPeriod + "-01-01", logPeriod + "-12-31"];
+    // Count back twelve months from the last published day, including leap days.
+    const anniversary = (Number(last.slice(0, 4)) - 1) + last.slice(4).replace("-02-29", "-02-28");
+    const start = day(stamp(anniversary) + DAY);
+    return [start < first ? first : start, last];
+  }
+
+  function renderLogTotals() {
+    const known = calendarDays.filter(row => !row.estimated && row.sessions !== null);
+    const visits = known.filter(row => row.sessions > 0).length;
+    $("[data-log-summary]").replaceChildren(part("strong", "", number(visits)), visits === 1 ? " day" : " days");
     const average = $("[data-log-average]");
-    average.hidden = !known.length;
-    if (!known.length) return;
+    // Don't project a single January workout as seven days a week.
+    average.hidden = known.length < 7;
+    if (average.hidden) return;
 
     // Count each gym date once. Days off and partial weeks belong in the denominator.
-    const visits = known.filter(row => row.sessions > 0).length;
     const rate = (7 * visits / known.length).toFixed(1);
-    average.replaceChildren(
-      part("strong", "", rate), rate === "1.0" ? " day/week" : " days/week",
-      part("span", "", " · " + year)
-    );
+    average.replaceChildren(part("strong", "", rate), rate === "1.0" ? " day/week" : " days/week");
     average.title = visits + " of " + known.length + " days · " + dateSpan(known[0].date, known.at(-1).date);
   }
 
+  function layoutCalendar() {
+    const grid = calendar.querySelector(".log-columns");
+    if (body.hidden || !grid || !grid.clientWidth) return;
+    const width = grid.clientWidth;
+    const breaks = grid.querySelectorAll(".year-start").length;
+    const gutter = Math.min(16, width / (8 * (breaks + 1)));
+    const step = (width - gutter * breaks) / grid.childElementCount;
+    grid.style.setProperty("--year-gutter", gutter + "px");
+    grid.style.setProperty("--marker-size", Math.max(2, Math.min(8, step - 1.5)) + "px");
+
+    // Year labels get first choice of space, even in a narrow All view.
+    const occupied = [];
+    const stride = step >= 7 ? 1 : step >= 3 ? 3 : 6;
+    const labels = [...grid.querySelectorAll(".month-label")].map(label => ({
+      label, anchor: label.parentElement.offsetLeft
+    }));
+    const yearLabels = labels.filter(({ label }) => label.classList.contains("year-label"));
+    let right = width;
+    for (const { label, anchor } of yearLabels.reverse()) {
+      // Reserve room for the first year, which may have only a few days.
+      const left = anchor ? 28 : 0;
+      const full = right - Math.max(left, anchor) >= 50 && step >= 8;
+      const size = full ? 46 : 24;
+      const x = Math.max(left, Math.min(anchor, width - size));
+      label.hidden = x + size > right;
+      if (label.hidden) continue;
+      label.dataset.prefix = full ? label.dataset.name + " " : "";
+      label.style.left = (x - anchor) + "px";
+      occupied.push([x, x + size]);
+      right = x - 4;
+    }
+    for (const { label, anchor } of labels) {
+      if (label.classList.contains("year-label")) continue;
+      const x = Math.min(anchor, width - 22);
+      label.hidden = Number(label.dataset.month) % stride !== 0 ||
+        occupied.some(([a, b]) => x < b + 4 && x + 26 > a);
+      if (!label.hidden) {
+        label.style.left = (x - anchor) + "px";
+        occupied.push([x, x + 22]);
+      }
+    }
+    updateCalendarNav();
+  }
+
   function renderLog() {
-    if (body.hidden || logRenderedFor === rows) return;
+    if (body.hidden) return;
+    if (logRenderedFor === rows) return layoutCalendar();
     stations.forEach(station => { station.querySelector("img").loading = "eager"; });
     const atEnd = !logRenderedFor || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 2;
-    const trained = rows.filter(row => row.sessions > 0).length;
-    $("[data-log-summary]").replaceChildren(part("strong", "", number(trained)), trained === 1 ? " day" : " days");
-    renderWeeklyAverage();
+    inspectLog(null);
 
     // Only the calendar includes estimated dates before the first recorded pair.
     const extra = firstPost && firstPost < rows[0].date
@@ -531,48 +630,73 @@
       date: day(stamp(firstPost) + i * DAY), estimated: true,
       sessions: (extra - i) % 3 === 1 ? 0 : 1
     }));
-    calendarDays = estimates.concat(rows);
-    const offset = new Date(stamp(calendarDays[0].date)).getUTCDay();
-    const total = Math.ceil((offset + calendarDays.length) / 7);
-    scroller.style.setProperty("--week-count", total);
+    const history = estimates.concat(rows);
+    renderPeriods(Number(history[0].date.slice(0, 4)), Number(history.at(-1).date.slice(0, 4)));
+    const [start, end] = logRange(history[0].date, history.at(-1).date);
+    calendarDays = history.filter(row => row.date >= start && row.date <= end);
+    renderLogTotals();
+
     const labels = part("div", "weekday-labels log-axis");
     ["Sun", "", "Tue", "", "Thu", "", "Sat"].forEach(label => labels.append(part("span", "", label)));
     const grid = part("div", "log-columns");
-    let lastLabel = -6;
+    const multiYear = start.slice(0, 4) !== end.slice(0, 4);
+    const firstDay = stamp(calendarDays[0].date);
+    const lastDay = stamp(end);
     let column;
-    cells = calendarDays.map((row, index) => {
-      const weekday = (offset + index) % 7;
-      const week = Math.floor((offset + index) / 7);
-      if (index === 0 || weekday === 0) {
+    cells = [];
+    for (let t = stamp(start); t <= lastDay; t += DAY) {
+      const date = day(t);
+      const weekday = new Date(t).getUTCDay();
+      const january = date.endsWith("-01-01");
+      // Split even a partial week at New Year's Day, preserving weekday alignment.
+      if (!column || weekday === 0 || january) {
         column = part("div", "week-column");
+        if (january && date !== start) column.classList.add("year-start");
         grid.append(column);
       }
-      if (row.date.endsWith("-01") && week - lastLabel >= 4 && week < total - 2) {
-        const january = row.date.slice(5, 7) === "01";
-        const label = new Date(stamp(row.date)).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-        column.append(part("span", "month-label", january ? label + " ’" + row.date.slice(2, 4) : label));
-        lastLabel = week;
+      if (date === start || date.endsWith("-01")) {
+        const name = new Date(t).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+        const year = multiYear && (date === start || january);
+        const label = part("span", year ? "month-label year-label" : "month-label", year ? date.slice(0, 4) : name);
+        label.dataset.name = name;
+        label.dataset.month = new Date(t).getUTCMonth();
+        column.append(label);
       }
-      const posts = postsByDate.get(row.date);
+
+      const index = (t - firstDay) / DAY;
+      const row = calendarDays[index];
+      // A partial year keeps its full scale without treating future dates as skipped.
+      if (!row) {
+        const placeholder = part("span", "log-placeholder");
+        placeholder.setAttribute("aria-hidden", "true");
+        placeholder.style.gridRow = 1 + weekday;
+        column.append(placeholder);
+        continue;
+      }
+      const posts = postsByDate.get(date);
       const cell = posts ? postCell(index, posts) : part("div", "log-day");
       // Give every date a tap target so mobile browsers don't redirect
       // a press on a rest day to a nearby publication link.
       cell.addEventListener("click", inspectTarget);
       cell.dataset.index = index;
+      cell.dataset.date = date;
       cell.style.gridRow = 1 + weekday;
       if (row.estimated) cell.classList.add("estimated");
       if (row.sessions === null) cell.classList.add("unknown");
       else if (row.sessions) cell.classList.add("trained");
       else if (row.gap) cell.dataset.gap = row.gap.start;
       column.append(cell);
-      return cell;
-    });
+      cells.push(cell);
+    }
+    scroller.style.setProperty("--week-count", grid.childElementCount);
+    calendar.classList.toggle("all-time", logPeriod === "all");
     calendar.replaceChildren(labels, grid);
-    if (atEnd) scroller.scrollLeft = scroller.scrollWidth;
     logRenderedFor = rows;
     buildWeb();
-    inspectLog(null);
-    updateCalendarNav();
+    traceLifts();
+    if (atEnd) scroller.scrollLeft = 0;
+    layoutCalendar();
+    if (atEnd && logPeriod !== "all") revealDay(cells.length - 1);
   }
 
   function revealDay(index) {
@@ -1023,7 +1147,7 @@
       inspectStrength(points[next].date);
     });
     document.addEventListener("pointerdown", event => {
-      if (!strengthView.hidden && !body.hidden && !event.target.closest(".body-switch, [data-filter]") &&
+      if (!strengthView.hidden && !body.hidden && !event.target.closest(".body-switch, [data-filter], [data-log-periods]") &&
           !strengthChart.contains(event.target) && !bestButton.contains(event.target)) inspectStrength(null);
     }, { passive: true });
   }
@@ -1032,7 +1156,7 @@
       if (!publication || body.hidden || !rows.length) return;
       renderStrength();
     });
-    new ResizeObserver(updateCalendarNav).observe(scroller);
+    new ResizeObserver(layoutCalendar).observe(scroller);
     const webObserver = new ResizeObserver(queueWeb);
     webObserver.observe(gym);
     webObserver.observe($(".log-footer"));
