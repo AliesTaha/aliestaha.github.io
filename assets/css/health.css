@@ -268,7 +268,7 @@
 /* Reserve the same line box while the readings load, including fractional font sizes. */
 .health-card-value:empty::before { content: "\00a0"; }
 .health-card-value small { margin-left: 4px; color: var(--muted); font: 13px/1 var(--book); letter-spacing: 0; }
-.health-card-chart { flex: 1 0 auto; margin-top: 2px; width: 100%; height: clamp(44px, 12svh - 54px, 84px); }
+.health-card-chart { flex: 1 0 auto; margin-top: 2px; width: 100%; height: clamp(39px, 12svh - 59px, 84px); }
 .health-card-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .health-card-detail { margin: 1px 0 0; min-height: 1.22em; color: var(--muted); font: 12px/1.22 var(--book); }
 .health-svg-label { fill: var(--muted); font: 11px var(--book); }
@@ -371,5 +371,5 @@
   .body-heading h2 { font-size: 23px; }
   .body-toolbar { padding-top: 4px; }
   .body-views { margin-top: 5px; }
-  .health-card-chart { height: 40px; }
+  .health-card-chart { height: 35px; }
 }

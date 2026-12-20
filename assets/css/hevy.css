@@ -6,14 +6,8 @@
 .body-intro {
   margin: 4px 0 0;
   color: var(--accent);
-  font: 17px/1.18 var(--book);
-}
-
-.body-aside {
-  max-width: 72ch;
-  color: var(--muted);
-  font: italic 16px/1.18 var(--book);
-  margin: 2px 0 0;
+  font: 16px/1.23 var(--book);
+  text-wrap: pretty;
 }
 
 .training-history { position: relative; }
@@ -194,29 +188,12 @@
 [data-gap-progress] { margin-left: auto; }
 
 @media (max-width: 799px) {
-  /* Let the footnote and the hint share the space between the arrows. */
   .lifting-panel [data-lifting-content] {
-    --note-height: 38px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
   .body-intro { margin-bottom: 5px; }
-  .body-aside, .training-history { grid-area: 3 / 1; }
-  .log-footer, .body-aside { min-height: var(--note-height); }
-  .body-aside {
-    place-self: end center;
-    display: grid;
-    align-items: center;
-    max-width: calc(100% - 66px);
-    margin: 0;
-    z-index: 2;
-    pointer-events: none;
-    font-size: 14px;
-    text-align: center;
-    text-wrap: balance;
-    text-shadow: 0 0 3px var(--paper), 0 0 6px var(--paper);
-  }
-  .body-aside:has(~ .training-history .inspecting) { visibility: hidden; }
+  .log-footer { min-height: 38px; }
   .gap-footnote {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -231,7 +208,7 @@
   .gap-footnote em::before { content: none; }
 }
 @media (max-width: 545px) {
-  .lifting-panel [data-lifting-content] { --note-height: 56px; }
+  .log-footer { min-height: 56px; }
 }
 @media (max-width: 370px) {
   .gap-footnote { font-size: 12px; }
@@ -247,7 +224,6 @@
 
 @media (max-width: 640px) {
   .calendar { --step: 14px; width: max(100%, calc(34px + var(--week-count) * 14px)); }
-  .body-intro { font-size: 16px; }
   .log-totals { font-size: 12px; }
   .log-footer { font-size: 12px; }
 }
@@ -339,17 +315,18 @@
   object-position: center bottom;
   mix-blend-mode: multiply;
   pointer-events: none;
-  filter: saturate(.76);
+  filter: saturate(.22);
 }
 
 .gym-station:is([data-gym-station="pullups"], [data-gym-station="overhead"]) img {
   width: 120%;
   left: -10%;
 }
+/* Center the cable tower and lifter together beneath the arch. */
+[data-gym-station="pushdowns"] img { left: 3%; }
 @media (hover: hover) {
   .gym:not(.examining) .lift:hover .gym-station { transform: translateY(-2px) scale(1.035); }
 }
-.lift.linked img, .lift:focus-visible img { filter: none; }
 .lift.linked .gym-architecture { opacity: .92; }
 
 .lift-index, .lift-step {
@@ -396,7 +373,6 @@
   cursor: zoom-out;
 }
 .examining .lift-label, .examining .lift:not([aria-expanded="true"]) { display: none; }
-.examining .gym-station img { filter: saturate(.88); }
 
 .lift-step {
   padding: 10px;
@@ -506,10 +482,10 @@
   .lifting-panel [data-lifting-content] {
     display: grid;
     grid-template-columns: 1fr auto;
+    column-gap: 16px;
     align-items: end;
   }
-  .body-aside { grid-column: 1; }
-  .log-summary { grid-area: 1 / 2 / 3 / 3; flex-direction: column; align-items: end; }
+  .log-summary { flex-direction: column; align-items: end; }
   .training-history { grid-column: 1 / -1; }
 }
 
