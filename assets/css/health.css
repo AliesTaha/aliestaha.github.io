@@ -132,8 +132,8 @@
 .health-page[data-motion-paused="true"] .health-heart-pulse { animation-play-state: paused; }
 @keyframes health-heartbeat {
   0%, 17%, 39%, 100% { transform: scale(1); }
-  9% { transform: scale(1.16); }
-  26% { transform: scale(1.08); }
+  9% { transform: scale(1.1); }
+  26% { transform: scale(1.05); }
 }
 @media (prefers-reduced-motion: reduce) {
   .health-page[data-heartbeat="true"] .health-heart-pulse { animation: none; }
@@ -171,6 +171,7 @@
 .health-card-value, .health-card h3, .health-card { transition: color 250ms, border-color 250ms; }
 @media (max-width: 699px) {
   .health-body-map { grid-template-columns: minmax(0, 1fr) 42% minmax(0, 1fr); gap: 18px 6px; }
+  .health-heart-pulse { stroke-width: 6; }
   .health-card { padding-top: 7px; }
   .health-card h3 { font-size: 11px; margin-bottom: 0; }
   .health-card-heading { display: block; }

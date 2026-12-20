@@ -23,11 +23,6 @@
         M618 156 Q618 177 624 202 Q625 228 648 241 L663 244 Q683 218 720 213
         Q730 186 759 174 L731 137 Q704 112 684 103 Q663 151 638 156Z"/>
     </clipPath>
-    <radialGradient id="health-heart-ink" cx=".31" cy=".24" r=".76">
-      <stop stop-color="#dd8262"/>
-      <stop offset=".57" stop-color="#bf503a"/>
-      <stop offset="1" stop-color="#8e3425"/>
-    </radialGradient>
   </defs>
   <g class="health-dial" transform="translate(512 690)">
     <circle r="480" stroke="var(--line)" stroke-width="2"/>
@@ -46,14 +41,11 @@
       <circle data-body-anchor="strain" cx="409" cy="467" r="7"/>
       <circle data-body-anchor="workout_minutes" cx="474" cy="1022" r="7"/>
       <circle data-body-anchor="steps" cx="897" cy="1450" r="7"/>
-      <circle data-body-anchor="resting_hr" cx="645" cy="385" r="0" fill="none"/>
+      <circle data-body-anchor="resting_hr" cx="642" cy="385" r="0" fill="none"/>
     </g>
-    <g transform="translate(610 385) rotate(-8)">
-      <g class="health-heart-pulse">
-        <path d="M0 30C-6 25-33 7-33-9C-33-28-11-34 0-17C11-35 33-28 33-10C33 5 12 21 0 30Z" fill="url(#health-heart-ink)" stroke="#873423" stroke-width="3.5" stroke-linejoin="round"/>
-        <path d="M-25-10Q-24-20-15-19" stroke="#ffd4aa" stroke-width="4" stroke-linecap="round"/>
-        <path d="M-11 14Q12 10 29-7M-6 19Q10 15 24 5M-1 23L13 16" stroke="#792e22" stroke-width="2.2" opacity=".65"/>
-      </g>
+    <g transform="translate(610 385)">
+      <path class="health-heart-pulse" d="M0 26 C-8 19 -29 4 -29 -10 C-29 -26 -10 -31 0 -15 C10 -31 29 -26 29 -10 C29 4 8 19 0 26Z"
+        fill="none" stroke="#984532" stroke-width="5" stroke-linejoin="round"/>
     </g>
   </g>
 </svg>
