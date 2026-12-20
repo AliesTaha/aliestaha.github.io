@@ -8,19 +8,20 @@ def render_ink(file, output, *resize)
   header = pam.index("ENDHDR\n")
   abort "Expected RGBA from dwebp for #{file}" unless status.success? && header && pam.include?("DEPTH 4\n")
 
-  # Precompute the original gym-ink sRGB matrix. Drop near-white WebP
-  # noise so the margins around each figure are completely transparent.
+  # Store the drawing in RGB as well as alpha. Image processors on phones
+  # can turn a single dark ink with variable alpha into a solid silhouette.
+  # Use the same paper (#f3eee4) and ink (#2e2117) as the page.
   (header + "ENDHDR\n".size).step(pam.bytesize - 1, 4) do |i|
     r, g, b = pam.getbyte(i), pam.getbyte(i + 1), pam.getbyte(i + 2)
     coverage = (29 * (255 - r) + 68 * (255 - g) + 13 * (255 - b) + 50) / 100
-    pam.setbyte(i, 46)
-    pam.setbyte(i + 1, 33)
-    pam.setbyte(i + 2, 23)
-    pam.setbyte(i + 3, coverage < 5 ? 0 : coverage.clamp(0, 255))
+    coverage = coverage < 5 ? 0 : coverage.clamp(0, 255)
+    pam.setbyte(i, 243 - (197 * coverage + 127) / 255)
+    pam.setbyte(i + 1, 238 - (205 * coverage + 127) / 255)
+    pam.setbyte(i + 2, 228 - (205 * coverage + 127) / 255)
+    pam.setbyte(i + 3, (coverage * 20).clamp(0, 255))
   end
 
-  # Keep a single RGB ink even in clear pixels. Only alpha carries detail.
-  _, status = Open3.capture2("cwebp", "-quiet", "-exact", "-m", "6", "-alpha_q", "71",
+  _, status = Open3.capture2("cwebp", "-quiet", "-exact", "-q", "89", "-m", "6",
                             "-o", output, "--", "-", stdin_data: pam, binmode: true)
   abort "Unable to encode #{output}" unless status.success?
 end

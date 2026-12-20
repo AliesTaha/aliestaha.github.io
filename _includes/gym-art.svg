@@ -7,7 +7,7 @@
       <use href="#gym-window" stroke-width="2"/>
       <path d="M20 96h160m-160 4h160m-160 57h160M100 16v202M60 100v118m80-118v118M43 39l57 57 57-57M76 96a24 24 0 0 1 48 0"/>
     </g>
-    <image id="gym-bay" data-src="{{ '/assets/images/ink/gym-bay.webp' | relative_url }}" width="1000" height="324" y="-58" preserveAspectRatio="xMidYMid slice"/>
-    <image id="gym-bridge" data-src="{{ '/assets/images/ink/bay-bridge.webp' | relative_url }}" width="1000" height="250" y="-12" preserveAspectRatio="xMidYMid slice"/>
+    <image id="gym-bay" data-src="{{ '/assets/images/ink/gym-bay.webp' | relative_url }}?v={{ site.asset_version }}" width="1000" height="324" y="-58" preserveAspectRatio="xMidYMid slice"/>
+    <image id="gym-bridge" data-src="{{ '/assets/images/ink/bay-bridge.webp' | relative_url }}?v={{ site.asset_version }}" width="1000" height="250" y="-12" preserveAspectRatio="xMidYMid slice"/>
   </defs>
 </svg>
