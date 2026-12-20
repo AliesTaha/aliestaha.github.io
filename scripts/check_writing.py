@@ -1,10 +1,11 @@
 """Check the compiled archive with python3 scripts/check_writing.py after Jekyll builds."""
 from pathlib import Path
+import sys
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
-site = Path(__file__).resolve().parents[1] / '_site'
+site = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / '_site'
 class Check(HTMLParser):
     def __init__(self, path):
         super().__init__()
@@ -12,6 +13,9 @@ class Check(HTMLParser):
         self.counts = {}
         self.ids = set()
         self.fragments = []
+        self.catalog = set()
+        self.mind_links = []
+        self.in_reader = False
         self.feed(path.read_text())
         self.close()
 
@@ -24,17 +28,35 @@ class Check(HTMLParser):
         src = attr.get('src') or attr.get('href') or ''
         if tag in ('img', 'video', 'script') and src:
             assert src.startswith('/') and not src.startswith('//'), src
+        if tag == 'main' and attr.get('class') == 'reader':
+            self.in_reader = True
+        if self.in_reader and tag == 'a' and src.startswith(('http:', 'https:')):
+            assert attr.get('target') == '_blank' and 'noopener' in attr.get('rel', '').split(), (self.path, src)
         if src.startswith('/'):
             parts = urlsplit(src)
             dest = site / parts.path.lstrip('/')
             if dest.is_dir():
                 dest /= 'index.html'
             assert dest.is_file(), (self.path, src)
+            if tag == 'a' and 'data-source' in attr:
+                self.catalog.add(dest)
+            if 'data-mind-post' in attr:
+                self.mind_links.append(dest)
             if parts.fragment and parts.path.startswith('/writing/'):
                 self.fragments.append((dest, parts.fragment))
 
+    def handle_endtag(self, tag):
+        if tag == 'main':
+            self.in_reader = False
+
+
 pages = {p: Check(p) for p in site.glob('writing/*/index.html') if 'class="reader"' in p.read_text()}
 assert len(pages) >= 18
+home = Check(site / 'index.html')
+assert 'mind-reader' in home.ids
+assert home.catalog == set(pages), home.catalog ^ set(pages)
+assert len(home.mind_links) >= 30 and set(home.mind_links) <= home.catalog
+assert '/assets/writing/' not in home.path.read_text(), 'Article media should load on demand'
 assert not (site / 'writing/notes/index.html').exists()
 for page in pages.values():
     for dest, fragment in page.fragments:

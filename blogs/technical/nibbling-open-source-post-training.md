@@ -7,7 +7,7 @@ category: technical
 permalink: /writing/nibbling-open-source-post-training/
 source_url: https://www.baseten.co/blog/nibbling-open-source-post-training-of-inkling-2-small/
 source_name: Baseten
-technical_report_url: https://labs.baseten.co/articles/nibbling-open-source-post-training
+technical_report_url: /writing/nibbling-report/
 views: 200K views
 byline: Harry Partridge, Charles O'Neill, Paras Stefanopoulos, Yuhang Yang, Ali Taha
 minutes: 5

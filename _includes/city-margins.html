@@ -1,0 +1,5 @@
+{% for edge in (1..2) %}
+  <div class="city-margin {% if edge == 1 %}west{% else %}east{% endif %}" aria-hidden="true">
+    <div class="city-track"></div>
+  </div>
+{% endfor %}

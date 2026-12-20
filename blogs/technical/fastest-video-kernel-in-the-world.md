@@ -7,7 +7,7 @@ category: technical
 permalink: /writing/fastest-video-kernel-in-the-world/
 source_url: https://x.com/ali_taha/status/2070643039668974060
 source_name: X
-technical_report_url: https://www.baseten.co/blog/real-time-video-generation-inference-on-baseten/
+technical_report_url: /writing/real-time-video-generation-inference-on-baseten/
 views: 3.2M views
 byline: Ali Taha
 minutes: 35

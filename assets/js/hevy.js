@@ -513,14 +513,15 @@
     if (post && post === previewTap && event.detail) event.preventDefault();
     previewTap = null;
   });
-  document.addEventListener("pointerdown", event => {
-    if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
-  }, { passive: true });
+  // WebKit can blur a preview link before dispatching its click. Dismiss
+  // only when a tap or keyboard focus actually lands outside the log.
+  for (const type of ["pointerdown", "focusin"]) {
+    document.addEventListener(type, event => {
+      if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
+    }, { passive: true });
+  }
   preview.addEventListener("pointerleave", event => {
     if (event.pointerType === "mouse" && !calendar.contains(event.relatedTarget)) inspectLog(null);
-  });
-  preview.addEventListener("focusout", event => {
-    if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || selectedDay === null) return;
@@ -790,9 +791,6 @@
   calendar.addEventListener("focusin", inspectTarget);
   calendar.addEventListener("pointerleave", event => {
     if (mouseHover(event) && !preview.contains(event.relatedTarget)) inspectLog(null);
-  });
-  calendar.addEventListener("focusout", event => {
-    if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("keydown", event => {
     if (event.key === "Escape") return inspectLog(null);

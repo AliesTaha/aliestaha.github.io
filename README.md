@@ -30,6 +30,10 @@ Use `category: technical` for technical writing. For an external article, use `l
 
 ### Native technical writing
 
+Mind loads one article at a time into the center column. The timeline and training calendar open the same reader, with shareable links such as `/#mind/turboquant`. The standalone `/writing/turboquant/` page works without JavaScript and supplies the article HTML to the reader. Keep each permalink slug unique.
+
+Mind uses title case. Set `technical_report_url` to a local article path when a separate report exists. Otherwise the report link opens the article itself. Off-site sources open in a new tab.
+
 Use `layout: technical`, `category: technical`, a title, date, description, byline, estimated minutes, and a stable `/writing/.../` permalink. Write new Markdown directly below the front matter. Existing imports use `manuscript: writing/name.html` instead. Edit those files directly, keeping the Liquid raw tags around the HTML so code samples remain literal. No importer runs at build time.
 
 Use `source_url` and `source_name` for attribution. Keep `external_url` for link-only posts. Use `related_url` and `related_title` for a companion edition. Secondary editions live in `editions/` and are linked from their primary articles. Only long-form writing belongs in Mind.

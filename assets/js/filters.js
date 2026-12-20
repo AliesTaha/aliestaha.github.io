@@ -16,6 +16,7 @@
   const reader = soul.querySelector(".soul-reader");
   const entries = new Map(Array.from(reader.querySelectorAll("[data-entry]"), entry => [entry.dataset.entry, entry]));
   const titles = Array.from(soul.querySelectorAll("a[data-soul-post]"));
+  const mind = window.mindReader;
   const siteTitle = document.title;
   let activeEntry = null;
 
@@ -86,7 +87,8 @@
     document.title = entry ? entry.querySelector("h2").textContent + " · " + siteTitle : siteTitle;
   }
 
-  function applySection(section, view, entry = null) {
+  function applySection(section, view, entry = null, article = false) {
+    if (mind?.active && !article) mind.close();
     showEntry(entry);
     shell.dataset.section = section;
     const stop = buttons.findIndex(button => button.dataset.filter === section);
@@ -123,15 +125,53 @@
     const pinned = style.position === "sticky";
     const inset = pinned ? nav.offsetHeight + parseFloat(style.top) : 0;
     const delta = writing.getBoundingClientRect().top - inset;
-    if (delta < 0 || (reading && pinned)) window.scrollBy({ top: delta, behavior: "instant" });
+    if (delta < 0 || (reading && pinned)) window.scrollTo({ top: window.scrollY + delta, behavior: "instant" });
+  }
+
+  // Preserve both the timeline position and the position in the previous
+  // article. Browser Back can return to either, even after a slow fetch.
+  function rememberPosition() {
+    history.replaceState({ ...history.state, savedY: scrollY }, "");
+  }
+
+  function openArticle(slug, fragment) {
+    const hash = "#mind/" + slug + (fragment ? "/" + fragment : "");
+    if (location.hash !== hash) {
+      const origin = mind.active ? history.state?.origin :
+        { slug, y: shell.dataset.section === "mind" ? scrollY : 0 };
+      rememberPosition();
+      history.pushState({ origin }, "", hash);
+    }
+    readLocation();
+  }
+
+  function allPosts() {
+    const origin = history.state?.origin;
+    rememberPosition();
+    history.pushState(null, "", "#mind");
+    applySection("mind", currentView());
+    const links = document.querySelectorAll("#mind-posts a[data-mind-post]");
+    const link = Array.from(links).find(link => mind.slugFor(link) === origin?.slug);
+    (link || links[0])?.focus({ preventScroll: true });
+    window.scrollTo({ top: origin?.y || 0, behavior: "instant" });
   }
 
   // Calendar entries copy the original links. Leave modified clicks and
   // standalone permalinks available for opening the writing in a new tab.
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest("a[data-soul-post], .soul-back");
-    if (!link) return;
+    const link = event.target.closest("a");
+    if (!link || link.target || link.hasAttribute("download")) return;
+    if (mind && link.matches("[data-mind-post], #mind-reader a")) {
+      if (link.hasAttribute("data-all-posts")) {
+        event.preventDefault();
+        return allPosts();
+      }
+      const slug = mind.slugFor(link);
+      if (!slug) return;
+      event.preventDefault();
+      return openArticle(slug, link.hash.slice(1));
+    }
     const entry = entries.get(link.dataset.soulPost);
     if (!entry && !link.matches(".soul-back")) return;
     event.preventDefault();
@@ -139,12 +179,16 @@
   });
 
   document.addEventListener("keydown", event => {
-    if (activeEntry && event.key === "Escape") openEntry(null);
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (activeEntry) openEntry(null);
+    else if (mind?.active) allPosts();
   });
 
   buttons.forEach(button => button.addEventListener("click", () => {
     const section = button.dataset.filter;
     if (section === "soul" && activeEntry) return openEntry(null);
+    if (section === "mind" && mind?.active) return allPosts();
+    if (mind?.active) rememberPosition();
     if (shell.dataset.section === section) return;
     const view = currentView();
     history.pushState(null, "", "#" + (section === "body" && view === "vitals" ? view : section));
@@ -193,13 +237,26 @@
     selectStop(destination);
   });
 
-  function readLocation() {
-    const hash = location.hash.slice(1).toLowerCase();
+  async function readLocation() {
+    const route = location.hash;
+    const hash = route.slice(1).toLowerCase();
+    const [sectionName, slug, fragment] = route.slice(1).split("/");
+    if (sectionName === "mind" && slug && mind?.has(slug)) {
+      const changed = mind.active !== slug;
+      if (changed) applySection("mind", currentView(), null, true);
+      await mind.open(slug);
+      if (location.hash !== route || mind.active !== slug) return;
+      if (!fragment || fragment === "start") revealWriting(true);
+      mind.focus(fragment);
+      if (history.state?.savedY != null) window.scrollTo({ top: history.state.savedY, behavior: "instant" });
+      return;
+    }
     if (hash.startsWith("soul/")) return applySection("soul", currentView(), entries.get(hash.slice(5)));
     const section = hash === "vitals" || hash === "strength" ? "body" :
       buttons.some(button => button.dataset.filter === hash) ? hash : aliases[hash] || "mind";
     applySection(section, hash === "vitals" ? "vitals" : "strength");
     if (aliases[hash]) history.replaceState(null, "", "#" + section);
+    if (history.state?.savedY != null) window.scrollTo({ top: history.state.savedY, behavior: "instant" });
   }
 
   window.addEventListener("hashchange", readLocation);

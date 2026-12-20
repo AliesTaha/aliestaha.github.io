@@ -45,18 +45,18 @@
       <link rel="stylesheet" href="{{ '/assets/css/hevy.css' | relative_url }}?v={{ site.asset_version }}">
       <script src="{{ '/assets/js/hevy.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     {% endif %}
-    {% if page.layout == 'technical' %}
-      <link rel="stylesheet" href="{{ '/assets/css/reader.css' | relative_url }}">
-      <script src="{{ '/assets/js/reader.js' | relative_url }}" defer></script>
+    {% if page.layout == 'technical' or page.health_dashboard %}
+      <link rel="stylesheet" href="{{ '/assets/css/reader.css' | relative_url }}?v={{ site.asset_version }}">
+      <script src="{{ '/assets/js/reader.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     {% endif %}
   </head>
-  <body{% if page.health_dashboard %} class="portfolio"{% endif %}>
+  <body{% if page.health_dashboard %} class="portfolio"{% elsif page.layout == 'technical' %} class="article-page"{% endif %}>
     <div class="site-shell" data-section="{% if page.category == 'personal' %}soul{% else %}mind{% endif %}">
       {% unless page.health_dashboard %}{% include site-header.html %}{% endunless %}
 
       {{ content }}
 
-      {% unless page.health_dashboard %}
+      {% unless page.health_dashboard or page.layout == 'technical' %}
         <div class="city-view" aria-hidden="true"></div>
       {% endunless %}
       <footer class="site-footer">
