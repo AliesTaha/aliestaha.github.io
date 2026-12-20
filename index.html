@@ -78,10 +78,11 @@ permalink: /
                 </div>
                 <div class="post-summary">
                   <h3>
+                    {% assign display_title = post.title | escape | replace: '-', '&#8209;' | replace: 'part ', 'part&nbsp;' %}
                     {% if post.external_url %}
-                      <a href="{{ post.external_url }}" rel="external">{{ post.title }}</a>
+                      <a href="{{ post.external_url }}" rel="external">{{ display_title }}</a>
                     {% else %}
-                      <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+                      <a href="{{ post.url | relative_url }}">{{ display_title }}</a>
                     {% endif %}
                   </h3>
                   {% if post.technical_report_url %}

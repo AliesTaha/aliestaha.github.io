@@ -45,7 +45,7 @@
     </g>
     <g transform="translate(610 385)">
       <path class="health-heart-pulse" d="M0 26 C-8 19 -29 4 -29 -10 C-29 -26 -10 -31 0 -15 C10 -31 29 -26 29 -10 C29 4 8 19 0 26Z"
-        fill="none" stroke="#984532" stroke-width="5" stroke-linejoin="round"/>
+        fill="none" stroke="var(--health-accent)" stroke-width="5" stroke-linejoin="round"/>
     </g>
   </g>
 </svg>

@@ -1,6 +1,6 @@
 # Alegreya webfonts
 
-Self-hosted Latin subsets for the personal journal. Downloaded unchanged from
+Self-hosted Latin subsets for the portfolio and journal. Downloaded unchanged from
 Google Fonts on 2026-10-04. Both faces are weight 400 and WOFF2 with TrueType
 outlines; use `font-style: normal` or `italic` as indicated by the filename.
 

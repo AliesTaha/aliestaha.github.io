@@ -103,6 +103,13 @@
 
   function shadeGaps(svg, period, x, pad, height, width) {
     const dayWidth = (width - pad.left - pad.right) / ((stamp(period.end) - stamp(period.start)) / DAY || 1);
+    const defs = svgElement("defs");
+    const hatch = svgElement("pattern", {
+      id: "gap-hatch", patternUnits: "userSpaceOnUse", width: 6, height: 6
+    });
+    hatch.append(svgElement("path", { d: "M-1 1 1 -1 M0 6 6 0 M5 7 7 5" }));
+    defs.append(hatch);
+    svg.append(defs);
     for (const gap of gaps) {
       if (gap.end < period.start || gap.start > period.end) continue;
       const left = Math.max(pad.left, x(gap.start) - dayWidth / 2);
@@ -400,14 +407,11 @@
       gapContext(index),
       calendarDays[index].gap?.reason
     ].filter(Boolean).join(". "));
-    const star = svgElement("svg", { viewBox: "0 0 20 20", "aria-hidden": "true", focusable: "false" });
-    star.append(svgElement("path", { d: "M10 1 12.7 7 19.3 7.7 14.3 12.2 15.7 18.7 10 15.3 4.3 18.7 5.7 12.2 .7 7.7 7.3 7Z" }));
-    cell.append(star);
     return cell;
   }
 
   // Pin a note to the visible part of the break so it stays still as the
-  // pointer crosses days. A publication stays pinned to its individual star.
+  // pointer crosses days. A publication stays pinned to its date.
   function positionPreview() {
     if (preview.hidden || body.hidden || selectedDay === null) return;
     const box = preview.parentElement.getBoundingClientRect();
@@ -462,15 +466,15 @@
   }
 
   // Touch has no hover. The first tap reveals a larger title link and a
-  // second tap on the same star follows the original link.
+  // second tap on the same circle follows the original link.
   let previewTap = null;
   calendar.addEventListener("pointerdown", event => {
-    const star = event.target.closest("a.published");
-    previewTap = event.pointerType === "touch" && star !== cells[selectedDay] ? star : null;
+    const post = event.target.closest("a.published");
+    previewTap = event.pointerType === "touch" && post !== cells[selectedDay] ? post : null;
   });
   calendar.addEventListener("click", event => {
-    const star = event.target.closest(".published");
-    if (star && star === previewTap && event.detail) event.preventDefault();
+    const post = event.target.closest(".published");
+    if (post && post === previewTap && event.detail) event.preventDefault();
     previewTap = null;
   });
   document.addEventListener("pointerdown", event => {
