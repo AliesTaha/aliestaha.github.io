@@ -300,7 +300,7 @@ h1 {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ready :is(.writing-page, .health-page):not([hidden]) {
+  .ready .writing-page:not([hidden]) {
     transition: opacity 300ms ease-out;
   }
 }

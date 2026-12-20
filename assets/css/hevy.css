@@ -357,9 +357,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .gym-station { transition: transform .35s var(--ease); }
   .gym-architecture { transition: opacity .25s; }
-  .strength-panel, .gym.examining::before, .lift-step { animation: reveal-chart .32s ease-out; }
 }
-@keyframes reveal-chart { from { opacity: 0; } }
 
 @media (max-width: 790px) {
   .lift-index { justify-self: end; min-height: 34px; }

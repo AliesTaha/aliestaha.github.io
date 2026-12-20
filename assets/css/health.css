@@ -90,6 +90,15 @@
 .body-views > section { scroll-margin-top: 110px; }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Fading the entire panel isolates its artwork from the paper. Fade each
+     drawing at the element where it blends with the page instead. */
+  .health-page:not([hidden]) :is(
+    .lifting-panel, .body-toolbar, .gym-station, .lift-label, .lift-step, .strength-panel,
+    .health-body-figure, .health-connections-overlay, .health-card, .health-dates, .health-chart-legend
+  ),
+  .health-page:not([hidden]) .gym.examining::before { animation: reveal-ink 300ms ease-out; }
+  @keyframes reveal-ink { from { opacity: 0; } }
+
   .body-switch::before { transition: transform 320ms cubic-bezier(.22,.75,.22,1); }
   .body-switch button { transition: color 200ms ease; }
 }
