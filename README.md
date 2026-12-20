@@ -41,7 +41,7 @@ bundle exec jekyll serve
 
 The static site is generated in the ignored `_site/` folder. Dependencies stay in the ignored `vendor/` folder.
 
-After replacing artwork in `assets/images/`, run `sh scripts/mobile-assets.sh` with libwebp installed to refresh the smaller WebP files served to phones.
+After replacing artwork in `assets/images/`, run `sh scripts/mobile-assets.sh` with libwebp and Ruby installed. This refreshes the smaller phone assets and renders the Strength illustrations with transparent backgrounds in both sizes.
 
 ## Health
 

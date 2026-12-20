@@ -406,7 +406,7 @@
   opacity: .6;
   mask-image: linear-gradient(to bottom, black 18%, #0006 44%, #0003 59%, transparent 79%);
 }
-.gym-view { opacity: .62; filter: url("#gym-ink"); }
+.gym-view { opacity: .62; }
 .gym-station picture { display: block; }
 
 .gym-station img {
@@ -418,7 +418,6 @@
   object-fit: contain;
   object-position: center bottom;
   pointer-events: none;
-  filter: url("#gym-ink");
 }
 
 .gym-station:is([data-gym-station="pullups"], [data-gym-station="overhead"]) img {
@@ -466,8 +465,7 @@
   position: absolute;
   pointer-events: none;
   inset: 0;
-  background: url("../images/bay-bridge.webp") center / contain no-repeat;
-  mix-blend-mode: multiply;
+  background: url("../images/ink/bay-bridge.webp") center / contain no-repeat;
   opacity: .25;
   mask-image: linear-gradient(to right, transparent, black 25%, transparent 48% 52%, black 75%, transparent);
 }
@@ -511,7 +509,7 @@
   .lift-index { justify-self: end; min-height: 34px; }
 }
 @media (max-width: 640px) {
-  .gym.examining::before { background-image: url("../images/mobile/bay-bridge.webp"); }
+  .gym.examining::before { background-image: url("../images/mobile/ink/bay-bridge.webp"); }
   .gym-room {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     grid-template-rows: 1fr min(32%, 33cqw + 26px) 1fr;
