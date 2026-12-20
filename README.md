@@ -7,7 +7,7 @@ Personal writing, technical articles, and a WHOOP dashboard. Built with Jekyll o
 All articles live in one place:
 
 - `blogs/personal/`: personal writing in the journal style.
-- `blogs/technical/`: technical articles and links to work published elsewhere.
+- `blogs/technical/`: technical metadata and permanent URLs. The full articles are in `_includes/writing/`.
 
 Create a file such as `blogs/personal/on-purpose.md`:
 
@@ -28,7 +28,15 @@ Soul shows the description under each title and renders the full Markdown inline
 
 Use `category: technical` for technical writing. For an external article, use `layout: external` and add `external_url` and `external_source`. The homepage, RSS feed, and sitemap use these files automatically, sorted by date. Add `published: false` to keep a draft off the site.
 
-Mind uses title case. When a post has a separate write-up, set `technical_report_url` to its URL. Otherwise the “technical report” link opens the post itself.
+### Native technical writing
+
+Use `layout: technical`, `category: technical`, a title, date, description, byline, estimated minutes, and a stable `/writing/.../` permalink. Write new Markdown directly below the front matter. Existing imports use `manuscript: writing/name.html` instead. Edit those files directly, keeping the Liquid raw tags around the HTML so code samples remain literal. No importer runs at build time.
+
+Use `source_url` and `source_name` for attribution. Keep `external_url` for link-only posts. Use `related_url` and `related_title` for a companion edition. Secondary editions live in `editions/` and are linked from their primary articles. Only long-form writing belongs in Mind.
+
+Keep media under `assets/writing/`. Link a preview image to the full file with `<a class="enlarge" href="...">`. Use relative site-root paths. All article content works without JavaScript. The script adds figure zoom, heading navigation, reading progress and code copying.
+
+Build with `bundle exec jekyll build`, then run `python3 scripts/check_writing.py`. The check covers generated local links, assets, unique IDs, XML and reader page counts. Verify coauthor credit and republication rights before deploying company editions.
 
 `redirects/` preserves old links. It contains no articles.
 

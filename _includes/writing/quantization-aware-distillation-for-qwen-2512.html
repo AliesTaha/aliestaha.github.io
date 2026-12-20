@@ -1,0 +1,221 @@
+{% raw %}
+
+<figure><a aria-label="Open figure 1 at full resolution" class="enlarge" href="/assets/writing/ef691e5e13012840a4.jpg"><img alt="" decoding="async" height="1102" loading="eager" src="/assets/writing/ef691e5e13012840a4.webp" width="2754"/></a></figure>
+<p>We quantized every linear layer in the Qwen Image Model to 4 bits.
+Every. Single. One.   </p>
+<p>Only one out of the seven people on my team correctly guessed which image was quantized. </p>
+<figure><a aria-label="Open figure 2 at full resolution · Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplet" class="enlarge" href="/assets/writing/2e5fb0c6ead833f227.jpg"><img alt="Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur" decoding="async" height="595" loading="lazy" src="/assets/writing/2e5fb0c6ead833f227.jpg" width="1207"/></a><figcaption>Prompt: Majestic Bengal tiger walking through shallow water in golden hour light, water droplets on fur</figcaption></figure>
+<ul><li>ViDiT-Q (ICLR 2025) called it training bottleneck</li><li>PTQ4DiT (NeurIPS 2024) called it non-trivial</li><li>Q-DiT (CVPR 2025) called it performance degradation</li></ul>
+<p>We called it thursday.
+Here's what worked, what failed, and everything we learned along the way:</p>
+<p>I got the pleasure of working on this project alongside <a href="https://x.com/@part_harry_">@part_harry_</a>, a legendary ML researcher, and as part of the model perf team, with <a href="https://x.com/@defpan">@defpan</a> , <a href="https://x.com/@XiaobaiChen1996">@XiaobaiChen1996</a> , and <a href="https://x.com/@Faraz9877">@Faraz9877</a> </p>
+<h3 id="section-2">Why Quantize</h3>
+<figure><a aria-label="Open figure 3 at full resolution · Qwen Image Optimization" class="enlarge" href="/assets/writing/a1c5be1f7ad4856cf8.jpg"><img alt="Qwen Image Optimization" decoding="async" height="2129" loading="lazy" src="/assets/writing/a1c5be1f7ad4856cf8.webp" width="4096"/></a><figcaption>Qwen Image Optimization</figcaption></figure>
+<p>In theory, NVFP4 kernels have a maximum speedup of 3.5x over BF16, because their effective bit size is 4.5 (4 bit elements, and an 8 bit scale factor every 16 elements, (16*4+8)/16=4.5 bits/element).</p>
+<p>If we analyze the model, we notice that the model spends 65% of its time in matrix multiplication.</p>
+<p>By Amdahl's law, our top theoretical speedup here would be:</p><div class="scroll"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mn>1</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo stretchy="false">)</mo><mo>+</mo><mi>p</mi><mi>s</mi><mo>=</mo><mn>1</mn><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>0.65</mn><mo stretchy="false">)</mo><mo>+</mo><mn>0.653.5</mn><mo>=</mo><mn>1.87</mn><mo>×</mo></mrow><annotation encoding="application/x-tex">S=1(1−p)+ps=1(1−0.65)+0.653.5=1.87×
+</annotation></semantics></math></div>
+<p>This 1.9x may not be entirely realizable for several reasons, perhaps most notably that:</p>
+<ul><li>FP4 adds de-quantization overhead, eroding the bandwidth win. each FP4 GEMM needs to unpack 4-bit weights to BF16/FP16, apply the FP8 block-16 scales, then feed the tensor cores.</li><li>FP4 nvjet/cuBLAS kernels don't have variants tuned for the exact tile sizes of dequant multiplications, and generic kernels are quite outperformed by the auto-tuned BF16 kernel.</li></ul>
+<p>And yet, every additional speedup matters, and so, even if we are able to capture some of that 1.87x speedup, it's a win.</p>
+<p>Our goal is ambitious: quantize every linear layer in each of the 60 transformer blocks.</p>
+<p>In this article, we're going to walk you through:</p>
+<ol><li>The Qwen Image Architecture</li><li>A Brief Intro of how Flow Matching Works</li><li>The short-comings of PTQ </li><li>How QAD Works </li><li>How we applied QAD to Diffusion Models</li></ol>
+<h3 id="section-3">Qwen Image Architecture</h3>
+<p>This is the Qwen Image Architecture, it looks like this:</p>
+<figure><a aria-label="Open figure 4 at full resolution · qwen image model" class="enlarge" href="/assets/writing/9c5714ac7976c7d2d7.jpg"><img alt="qwen image model" decoding="async" height="2124" loading="lazy" src="/assets/writing/9c5714ac7976c7d2d7.webp" width="4096"/></a><figcaption>qwen image model</figcaption></figure>
+<p>The Qwen Image model takes three inputs: a noisy image latent, a timestep, and a text embedding. The time-step tells the model how noisy the input currently is. It gets converted into a sinusoidal embedding, and projected through an MLP to produce a  vector. This vector modulates the behavior of every layer inside the transformer, expressing to each layer how noisy the input is at this time-step. This is why it's called a conditioning vector.</p>
+<p>The noisy latent is split into 2x2 patches and flattened into a sequence of 4096 tokens, each 64 dimensions. The text embedding comes from a frozen Qwen2.5-VL language model, and both image and text prompt get projected to the same 3072-dimensional space, then fed into 60 transformer blocks.</p>
+<p>Each block processes both streams, lets them interact through joint attention, and applies the timestep modulation. After all 60 blocks, only the image stream continues. </p>
+<p>A final projection maps it back to the original 64-dimensional patch space. </p>
+<p>Technically, the output is a velocity prediction: the direction and magnitude the latent should be nudged to become slightly less noisy. This velocity gets multiplied by a step size and subtracted from the current latent to produce a cleaner version. The process repeats 30 times, each time with a slightly lower noise level, until the latent is clean enough to decode into a final image.</p>
+<p>Diving deeper into the transformer block, there are 60 of them, all identical. Each of the 60 transformer blocks contains 14 linear layers. Six belong to the image stream, six to the text stream, and two are the timestep modulation projections. The block splits neatly into four stages.</p>
+<figure><a aria-label="Open figure 5 at full resolution · Inside the MMDiT Block" class="enlarge" href="/assets/writing/e5d4cd6bf8b0b989bc.jpg"><img alt="Inside the MMDiT Block" decoding="async" height="2304" loading="lazy" src="/assets/writing/e5d4cd6bf8b0b989bc.webp" width="4096"/></a><figcaption>Inside the MMDiT Block</figcaption></figure>
+<p>
+The first stage is where the time-step conditioning enters the block. the modulation is applied, and the gate is saved for later.</p>
+<figure><a aria-label="Open figure 6 at full resolution · cross attention" class="enlarge" href="/assets/writing/7eca06c632f19ee045.jpg"><img alt="cross attention" decoding="async" height="2800" loading="lazy" src="/assets/writing/7eca06c632f19ee045.webp" width="4096"/></a><figcaption>cross attention</figcaption></figure>
+<p>The second stage is joint attention. MLPs are applied to the hidden states of the image and text prompt, creating 2 sets of QKV matrices. These are concatenated together, and we run self-attention with 24 heads. The output is then split back, and projected back into the hidden dim. </p>
+<figure><a aria-label="Open figure 7 at full resolution · modulation and residual" class="enlarge" href="/assets/writing/06de0918dbd2c8ba3e.jpg"><img alt="modulation and residual" decoding="async" height="2375" loading="lazy" src="/assets/writing/06de0918dbd2c8ba3e.webp" width="4096"/></a><figcaption>modulation and residual</figcaption></figure>
+<p>Here, we apply the gate from the modulation, and add a residual connection / add the output of attention to the hidden states that were input at the beginning of the transformer block. </p>
+<figure><a aria-label="Open figure 8 at full resolution · feed forward network" class="enlarge" href="/assets/writing/bd77b61d87e032bbbb.jpg"><img alt="feed forward network" decoding="async" height="2199" loading="lazy" src="/assets/writing/bd77b61d87e032bbbb.webp" width="4096"/></a><figcaption>feed forward network</figcaption></figure>
+<p>We use the second set of modulation (look again at part 1, you'll notice modulation produced two sets of modulation matrices). After, we apply the largest linear layer in the transformer block, the MLP output, and that gets its own gate and residual connection, this time adding the input to the MLP/output of transformer to the result of the MLP. </p>
+<h3 id="section-4">Timesteps</h3>
+<p>After all 60 blocks, the final image hidden states pass through one more adaptive LayerNorm (conditioned on the timestep) and a linear projection, and the result of that is the predicted velocity. </p>
+<p>What does this mean? </p>
+<p>The model generates images through 30 denoising steps. Each step has a sigma value that represents how much noise is present, ranging from 1.0 (pure noise) to 0 (clean image).</p>
+<p>A detailed blog with the math behind diffusion models is next on the list, but this will not cover it in detail. Instead, I'll visually present you with what is empirically happening. </p>
+<p>The velocity can be thought of as where the model needs to go in order to get to a clean image. If the model were perfect, it is possible for it to just take one step. However, the model is taking a prediction, its best guess, at solving the ODE, and so, multiple small steps are needed. Particularly, more steps need to be taken at the beginning, when the image is entirely noise, than at the end, when the model is quite certain about what's happening.  </p>
+<p>Over 30 steps (usual standard), these small nudges accumulate into a complete transformation from random noise to a coherent image latent, which the VAE then decodes into pixels. If you don't believe me, here's the full process.</p>
+<p>it's genuinely beautiful. the following is not an approximation, these are the exact time-steps, and the latents decoded into images, for 30 timesteps.</p>
+<pre>Portrait of Emma Watson as Hermione Granger sitting next
+to a window reading a book, focused expression, golden hour,
+professional illustration, art by Kenne Gregoire, trending
+on artstation</pre>
+<p>with the above prompt </p>
+<figure><a aria-label="Open figure 9 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/811776759746c5e487.jpg"><img alt="Emma Watson" decoding="async" height="2490" loading="lazy" src="/assets/writing/811776759746c5e487.webp" width="3986"/></a><figcaption>Emma Watson</figcaption></figure>
+<h3 id="section-5">PTQ: Post-Training Quantization</h3>
+<p>We begin with the simplest possible approach: apply NVIDIA's FP4 quantization to every linear layer, no calibration, no tricks. The result is immediately visible. </p>
+<figure><a aria-label="Open figure 10 at full resolution · naive fp4 vs full precision" class="enlarge" href="/assets/writing/698bf0dddd4a81817a.jpg"><img alt="naive fp4 vs full precision" decoding="async" height="2019" loading="lazy" src="/assets/writing/698bf0dddd4a81817a.webp" width="4096"/></a><figcaption>naive fp4 vs full precision</figcaption></figure>
+<p>To understand where the degradation comes from, we quantized different groups of layers independently and generated images with each configuration. The model has four types of linear layers: modulation projections, attention projections, MLP up-projections, and MLP down-projections. We quantized each group in isolation to see which one hurts the most. </p>
+<figure><a aria-label="Open figure 11 at full resolution · four types of linear layers" class="enlarge" href="/assets/writing/09d1be9be92ac61370.jpg"><img alt="four types of linear layers" decoding="async" height="1598" loading="lazy" src="/assets/writing/09d1be9be92ac61370.webp" width="4096"/></a><figcaption>four types of linear layers</figcaption></figure>
+<p>The modulation layers are the most sensitive. This makes intuitive sense. These layers translate the timestep embedding into shift, scale, and gate values that control every other layer in the block. The down projection is also difficult because it's extremely large.</p>
+<p>One common PTQ technique is percentile-based clipping (or sigma based clipping). Instead of setting the quantization range to the global max of the weight tensor, you clip to a percentile (say the 99.9th) and saturate the outliers. The idea is that a few extreme values waste the representable range for everyone else. This was a dead-end. </p>
+<p>The next question is whether to use symmetric or asymmetric quantization. Symmetric centers the quantization grid at zero, which works well when weight distributions are balanced. Asymmetric adds a bias term, shifting the grid to cover lopsided distributions more efficiently. We saw a mild improvement, but still not acceptable. </p>
+<figure><a aria-label="Open figure 12 at full resolution · sym vs asym distributions" class="enlarge" href="/assets/writing/15c0bce09ff832b24c.jpg"><img alt="sym vs asym distributions" decoding="async" height="2048" loading="lazy" src="/assets/writing/15c0bce09ff832b24c.webp" width="4096"/></a><figcaption>sym vs asym distributions</figcaption></figure>
+<p>We decide to map out the layer distributions before and after quantization, at the hunch that the activations themselves, before quantization, are somehow skewed. This was not true. Zooming out to the full model, we can overlay the quantized weight distributions against the original full-precision distributions for every layer. </p>
+<figure><a aria-label="Open figure 13 at full resolution · layer distribution" class="enlarge" href="/assets/writing/b2df1a77f280c37089.jpg"><img alt="layer distribution" decoding="async" height="2110" loading="lazy" src="/assets/writing/b2df1a77f280c37089.webp" width="4096"/></a><figcaption>layer distribution</figcaption></figure>
+<p>After testing every combination, we arrived at the best PTQ configuration: symmetric quantization with max-based scaling, applied through NVIDIA's ModelOpt toolkit. We tried SvdQuant and SmoothQuant, and while they produced slightly better distributions, the performance hit from their specialized kernels negated the quality gain. Simple is often better.</p>
+<p>To be clear, not quantizing the sensitive layers results in good enough quality. Below is an ablation run of the PTQ of every important combination. </p>
+<p>Ablation run </p>
+<p>Ablation run </p>
+<p>We decide we still want to improve the quality, and want to quantize every single layer. This motivates our beginning of QAD training. </p>
+<p>We begin our training with symmetric quantization, with max-based scaling, applied through NVIDIA's ModelOpt. Here's our baseline:</p>
+<figure><a aria-label="Open figure 14 at full resolution · PTQ Baseline" class="enlarge" href="/assets/writing/b4247cc6d4247d9021.jpg"><img alt="PTQ Baseline" decoding="async" height="1958" loading="lazy" src="/assets/writing/b4247cc6d4247d9021.webp" width="4096"/></a><figcaption>PTQ Baseline</figcaption></figure>
+<h2 id="section-6">QAD</h2>
+<p>We turn our attention to QAD (Quantization Aware Distillation). To understand this, we borrow an excerpt from <a href="https://x.com/@philipkiely">@philipkiely</a>'s Inference Engineering, and turn our attention towards the process of distillation itself:</p>
+<figure><a aria-label="Open figure 15 at full resolution · https://www.baseten.com/inference-engineering/" class="enlarge" href="/assets/writing/e5077ee0bb94e52003.jpg"><img alt="https://www.baseten.com/inference-engineering/" decoding="async" height="2364" loading="lazy" src="/assets/writing/e5077ee0bb94e52003.webp" width="3432"/></a><figcaption><a href="https://www.baseten.com/inference-engineering/">https://www.baseten.com/inference-engineering/</a></figcaption></figure>
+<p>Quantization itself was covered in a previous blog post in this series. Unfamiliar readers are encouraged to read that first. The short version: you take a weight matrix, find the maximum value, divide the range into discrete levels, and round every weight to the nearest level. The goal is a smaller, faster model that still runs well.</p>
+<p>Can we combine the two ideas?</p>
+<figure><a aria-label="Open figure 16 at full resolution · https://arxiv.org/pdf/2601.20088" class="enlarge" href="/assets/writing/a817b7c1a06acfc716.jpg"><img alt="https://arxiv.org/pdf/2601.20088" decoding="async" height="2364" loading="lazy" src="/assets/writing/a817b7c1a06acfc716.webp" width="3432"/></a><figcaption><a href="https://arxiv.org/pdf/2601.20088">https://arxiv.org/pdf/2601.20088</a></figcaption></figure>
+<p>The standard recipe from the QAD paper is straightforward. Load the full-precision teacher model. Load the FP4 student model. Feed both the same input. The teacher produces a prediction. The student produces its own. Compute KL divergence between the two outputs. Back-propagate through the student. Update its weights. </p>
+<p>Simple enough. </p>
+<figure><a aria-label="Open figure 17 at full resolution · KL setup" class="enlarge" href="/assets/writing/782d3ba4e1ec0e38bc.jpg"><img alt="KL setup" decoding="async" height="1859" loading="lazy" src="/assets/writing/782d3ba4e1ec0e38bc.webp" width="4096"/></a><figcaption>KL setup</figcaption></figure>
+<pre data-language="python">  teacher = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
+  student = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
+  mto.restore(student, "qwen-fp4.pt")
+
+  teacher.eval()
+  student.train()
+  optimizer = Adam(student.parameters(), lr=1e-5)
+
+  for noisy_latent, timestep, text_embed in dataloader:
+      with torch.no_grad():
+          teacher_velocity = teacher(noisy_latent, timestep, text_embed)
+
+      student_velocity = student(noisy_latent, timestep, text_embed)
+
+      loss = F.kl_div(student_velocity, teacher_velocity)
+      loss.backward()
+      optimizer.step()
+      optimizer.zero_grad()</pre>
+<p>We spin it up, write the training script, get the weights, run a short training run, and check the results. There is one problem. This is not a language model. The outputs are not logits. They are continuous latent vectors, just matrices of floating point numbers. The loss function in the QAD paper is KL divergence, which measures how different one probability distribution is from another. </p>
+<p>KL divergence requires probability distributions as input: non-negative values that sum to one. Our model's output does not sum to one, and, the  values can be negative. They do not sum to one. There is no softmax anywhere in the pipeline. KL divergence is undefined for image models.</p>
+<p> We can't use it. </p>
+<figure><a aria-label="Open figure 18 at full resolution · Logits
+&amp; Latents" class="enlarge" href="/assets/writing/0a00fc90e54936eb38.jpg"><img alt="Logits
+&amp; Latents" decoding="async" height="2059" loading="lazy" src="/assets/writing/0a00fc90e54936eb38.webp" width="4096"/></a><figcaption>Logits
+&amp; Latents</figcaption></figure>
+<p>And so despite this warning:</p>
+<figure><a aria-label="Open figure 19 at full resolution · NVIDIA warns that anything other than KL will *not* work" class="enlarge" href="/assets/writing/c41644a0f1b98ced9d.jpg"><img alt="NVIDIA warns that anything other than KL will *not* work" decoding="async" height="1076" loading="lazy" src="/assets/writing/c41644a0f1b98ced9d.webp" width="3172"/></a><figcaption>NVIDIA warns that anything other than KL will *not* work</figcaption></figure>
+<p>we decided to pursue MSE</p>
+<pre>      loss = F.mse_loss(student_velocity, teacher_velocity)</pre>
+<p>Problem 1: Training speed. </p>
+<p>The standard QAD setup runs both models on every training step. Two forward passes through a 20-billion-parameter, 60-layer transformer per step. This is slow. </p>
+<p>It's even slower. To get one training sample, you need a noisy latent at some specific time-step. You can't just randomly add noise to an image and call it a step-15 input. The  model's denoising is sequential. The latent at step 15 depends on what the model predicted at steps 0 through 14. So for a single training pair at timestep t, you have to run a t-1 loop. If you want your run to be balanced, that means on average, your expected time-step value is 16.5 (15.5 expected value, + 1 more run to get the student and teacher's output). That is a lot of iterations to do, even if you do them per batch. 16.5  forward passes through a 20-billion parameter model for a single training sample.</p>
+<pre data-language="python">  teacher = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
+  student = load_model("Qwen/Qwen-Image-2512", dtype=bf16)
+  mto.restore(student, "qwen-fp4.pt")
+
+  teacher.eval()
+  student.train()
+  optimizer = Adam(student.parameters(), lr=1e-5)
+
+  for text_embed in dataloader:
+      noise = torch.randn(1, 4096, 64)
+      latent = noise
+
+      for t in range(30):
+          with torch.no_grad():
+              teacher_vel = teacher(latent, timesteps[t], text_embed)
+              teacher_output = latent + dt[t] * teacher_vel
+
+          student_vel = student(latent, timesteps[t], text_embed)
+          loss = F.mse_loss(student_dist, teacher_dist, reduction="batchmean")
+          loss.backward()
+
+          latent = teacher_output
+
+      optimizer.step()
+      optimizer.zero_grad()</pre>
+<figure><a aria-label="Open figure 20 at full resolution · MSE loss" class="enlarge" href="/assets/writing/a2a30d632c7ffe8380.jpg"><img alt="MSE loss" decoding="async" height="1859" loading="lazy" src="/assets/writing/a2a30d632c7ffe8380.webp" width="4096"/></a><figcaption>MSE loss</figcaption></figure>
+<p>Note the second problem with pure batching...you cannot run samples at different time steps within a batch... you see, the entire transformer forward is wrapped by a loop, you can't stop for select samples nor sample them. We found that this stopped the training runs from converging. </p>
+<p>Problem 2: Optimizer limitations. Holding both models in memory alongside the Adam optimizer state (which stores two extra copies of every parameter) exceeded our GPU memory budget (40 GB for each of teacher and student weights, 40GB for the derivatives, 40GB for the first moment, and 40GB for the second moment, puts us 20GB over the B200 memory limit) </p>
+<p>We were forced to fall back to SGD, which converges far more slowly and less reliably for this kind of fine-tuning.</p>
+<h3 id="section-7">Balanced Training</h3>
+<p>The solution for both problems was simple. We ran the teacher once, offline, on all 40,000 training prompts. For each prompt, we walked the full 30-step trajectory and saved every intermediate result: the input latent at each step, the time-step, and the output latent after the Euler step. </p>
+<p>40,000 prompts * 30 steps = 1,200,000 pre-recorded (input, timestep, target) triples, stored across 7 shards on disk.</p>
+<p>Each batch contains exactly 150 latents: 5 images times 30 timesteps. The 5 images give us diversity within the batch. Different prompts, different content, different difficulty. SAME TIME-STEP. So they can be batched in one forward pass. How is it just one and not t-1? Because we already have all 30 possible latents saved from the teacher on disk. This stabilizes gradient estimates.</p>
+<p>We then do gradient accumulations; each timestep does its own forward pass and backward pass, but no optimizer step yet. The 30 timesteps give us coverage of the full trajectory. And only when 15, 5-sample batches, have run through the model, and only then, do we divide accumulated loss by 30 and take a single optimizer step. That way, each optimizer step is well balanced, and in the right trajectory (the step needs to be accurate at every noise level, not just the easy middle steps, or harder early steps)</p>
+<p>This gave us very good results, but still, it was missing the final push. The quality was not great. We tried multiple configurations (228 other runs to be precise). </p>
+<p>Different loss functions, different optimizers, different data), but eventually, we returned back to the same, simple script- </p>
+<p>with just one additional adjustment. </p>
+<h3 id="section-8">The QAD Paper was Right</h3>
+<p>You cannot use an MSE function...
+you have to use 61 MSE functions.</p>
+<figure><a aria-label="Open figure 21 at full resolution · MSE on Intermediates" class="enlarge" href="/assets/writing/62ebbc991a8bec427e.jpg"><img alt="MSE on Intermediates" decoding="async" height="1794" loading="lazy" src="/assets/writing/62ebbc991a8bec427e.webp" width="4096"/></a><figcaption>MSE on Intermediates</figcaption></figure>
+<p>This extraction did not come cheap... one had to run the model and extract 60 states, and what's more, the states were extracted at a larger dimensionality (since they hadn't been reduced by the final down projection, so each of them was larger than the final latent output). </p>
+<p>However, it was this that finally did the trick, and gave us the following results compared to our baseline:</p>
+<figure><a aria-label="Open figure 22 at full resolution · Emma Watson" class="enlarge" href="/assets/writing/e32f1d7b1a0d09221a.jpg"><img alt="Emma Watson" decoding="async" height="2019" loading="lazy" src="/assets/writing/e32f1d7b1a0d09221a.webp" width="4096"/></a><figcaption>Emma Watson</figcaption></figure>
+<p>And now we ask you...which one is FP4?</p>
+<figure><a aria-label="Open figure 23 at full resolution · AB Test for reader" class="enlarge" href="/assets/writing/0050720832f6480223.jpg"><img alt="AB Test for reader" decoding="async" height="2019" loading="lazy" src="/assets/writing/0050720832f6480223.webp" width="4096"/></a><figcaption>AB Test for reader</figcaption></figure>
+<h3 id="section-9">What we learned</h3>
+<p>If you've made it this far, we assume you must be a researcher, so here are some other things we've tried that did not work, and why we think they did not work. Here are also some of our findings:</p>
+<p>1. Freezing Half the Layers Beats Training All (STE Accumulation) : Freeze MLP → 22.34 dB vs train everything → 19.12 dB. Halving the STE chain gives more accurate gradients.</p>
+<p>2. FP4 Cliff Effect Kills Learnable Amax : FP4's 16 values per sign means tiny amax shifts cause hundreds of weights to jump 33% simultaneously. The optimizer literally learned to freeze itself (0.019% mean drift).</p>
+<p>3. Asymmetric Quantization Has Frozen Bias Drift : _bias_value is a frozen buffer that doesn't track weight drift during QAD training. Sym (22.34 dB) crushes Asym (20.47 dB) by 1.87 dB.</p>
+<p>4. Latent MSE Dominates Velocity MSE : Velocity loss divides by dt which varies 3.8x across timesteps, amplifying errors at noisy steps. Latent MSE: 22.34 dB vs Velocity: 18.27 dB.</p>
+<p>5. img_mlp_down is the Most Impactful Single Layer : Across all ablations, keeping image MLP downprojection in BF16 consistently gives the largest quality boost. FC04 (+img_mlp_down only) won asym QAD 6/6 metrics.</p>
+<h2 id="section-10">What did not work</h2>
+<h3 id="section-11">Freezing Layers</h3>
+<p>Freeze MLP + Attention (train modulation only): 22.23 dB
+Freeze Image MLP only: 21.68 dB
+Freeze Attention QKV + output: 20.74 dB
+Freeze Text MLP only: 19.86 dB
+Freeze QKV only (keep output trainable): 20.09 dB
+Train everything (no freeze): 21.20 dB with config2, 19.12 dB with config1</p>
+<p>That last line is the most interesting. "Train everything" with the right optimizer (AdamW, cosine schedule, warmup) still gets 21.20 dB. The problem is that with a naive optimizer (Adam, constant LR), training everything gives 17.82 dB, worse than PTQ. We spent 22 hours learning that.</p>
+<p>We also tried no-batch versions of each freeze strategy (processing one sample at a time instead of 150). Every no-batch version was worse.</p>
+<p>We tried a half-LR variant of FzMLP too: 9.375e-5 instead of 1.875e-4. It scored 19.06 dB. LR too low, not enough movement in 266 steps.</p>
+<h3 id="section-12">Learning Rate</h3>
+<ul><li>A 4.52 dB swing from optimizer choice alone.</li><li>Config 1 (worst): Adam, constant LR 1.875e-4, no weight decay, no warmup. Was destructive.</li><li>Config 2: AdamW, LR 1.875e-4, weight decay 1e-2, cosine schedule, 5% warmup, Huber loss (delta=0.1).  Was great. Result: 21.20 dB symmetric</li><li>Config 2 + FzMLP: same as above but 10% warmup and frozen MLP.  Result: 22.34 dB</li><li>Config 3 (asymmetric-specific): AdamW, LR 7e-6, 20% warmup, MSE loss. Result: 18.88 dB unfrozen, 18.99 dB with FzMLP </li></ul>
+<h3 id="section-13">Training the Scales in PTQ</h3>
+<p>The quantization scale factor (amax) controls the dynamic range of FP4. We thought: if we train the weights, why not also train the scale?</p>
+<p>Attempt 1: qad-amax. Two optimizer groups: weights at LR 1.875e-4, amax at LR 1e-2. Diverged immediately. Loss went from 0.000019 to 0.000023 and never came back. The problem: when amax moves, every weight in that block gets requantized to a different FP4 value. With only 16 values per sign, a tiny amax shift causes hundreds of weights to simultaneously jump by 33%.</p>
+<p>Attempt 2: Two-phase. Phase 1: train weights only (75% of steps). Phase 2: train both weights and amax (25% of steps, amax LR 1e-4, clamped to +/-50% of original). Did not converge</p>
+<p>None of the combinations here worked. </p>
+<h3 id="section-14">Velocity Loss vs Latent Loss</h3>
+<p>The model's actual output is a velocity prediction: how to nudge the latent at each denoising step. We compute the next latent as: latent_next = latent + dt * velocity. So there are two things to match against the teacher:</p>
+<p>Option A (latent MSE): compute the student's next latent, compare to teacher's next latent. This is what we used.</p>
+<p>Option B (velocity MSE): compare velocities directly.</p>
+<p>They should be mathematically equivalent (one is just a linear transform of the other). They're not. </p>
+<p>Velocity MSE (computed from latents): 18.27 dB
+Velocity MSE (pre-saved teacher velocities): 18.71 dB
+Latent MSE: 22.34 dB</p>
+<p>4 dB gap from the same information, just different loss formulation.</p>
+<h3 id="section-15">Asymmetric Training</h3>
+<p>We ran roughly 40 asymmetric experiments. The best ever was 20.47 dB, which symmetric beat by 1.87 dB. Here's why:</p>
+<p>Asymmetric FP4 adds a bias offset to center the quantization grid on each weight row's mean. The bias is computed once during PTQ calibration and stored as a frozen buffer. During QAD training, the weights move but the bias doesn't. So the grid slowly drifts off-center. After 266 training steps through 60 blocks, the cumulative centering error is significant.</p>
+<p>We tried:
+Config3 (lower LR 7e-6 to reduce drift): 18.88 dB
+Config3 + FzMLP: 18.99 dB
+We also ran an 8-variant asymmetric hyper-parameter sweep:
+FzMLP + Huber: 19.56
+FzMLP + Huber + half LR: 20.47 (best asym ever)
+FzMLP + Huber + half LR + no-batch: 19.04
+FzMLP + Huber + long warmup: 18.46
+FzMLP + Huber + EMA bias: 18.19
+FzMLP + MSE + half LR: 19.64
+FzAttn + Huber: 18.80
+Unfrozen + Huber: 19.12
+The half-LR version won asymmetric because smaller steps mean less bias drift. But even at its best, asymmetric is 1.87 dB behind symmetric.</p>
+<h3 id="section-16">QAD on PTQ Ablation</h3>
+<p>Each transformer block has 4 types of sensitive layers: image modulation, text modulation, image MLP downprojection, and text MLP downprojection. We encoded which ones to keep in BF16 as a 4-bit mask — 16 possible combinations. We ran every single one:</p>
+<p>16 symmetric PTQ checkpoints (118.7 GPU-hours)
+16 asymmetric PTQ checkpoints (118.1 GPU-hours)
+16 symmetric QAD training runs (130.4 GPU-hours)
+16 asymmetric QAD training runs (161.3 GPU-hours)
+
+The most interesting finding: rankings invert between PTQ and QAD.
+In PTQ, the configs that keep the most layers in BF16 rank best.
+In QAD, those same configs rank poorly.</p>
+{% endraw %}

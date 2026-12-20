@@ -1,0 +1,26 @@
+---
+layout: default
+---
+<main class="reader" id="start">
+  <div class="paper-edge" aria-hidden="true"></div>
+  <article>
+    <header class="folio">
+      <div class="running"><a href="/#mind">← Mind</a><span>{{ page.date | date: "%B %-d, %Y" }} · {{ page.minutes }} min read</span></div>
+      <h1>{{ page.title | escape }}</h1>
+      <div class="authors">{{ page.byline | escape }}</div>
+      <div class="sources">
+        {% if page.source_url %}<a href="{{ page.source_url | escape }}">Original on {{ page.source_name }} ↗</a>{% endif %}
+        {% if page.related_url %}<a href="{{ page.related_url }}">{{ page.related_title | escape }}</a>{% endif %}
+      </div>
+      {% if page.part %}
+      <nav class="series" aria-label="Blackwell series">Blackwell
+        {% for n in (1..4) %}<a {% if page.part == n %}aria-current="page"{% endif %} href="/writing/matrix-multiplication-on-blackwell-part-{{ n }}/">Part {{ n }}</a>{% endfor %}
+      </nav>
+      {% endif %}
+    </header>
+    <details class="chapters" hidden><summary>Contents</summary><ol></ol></details>
+    <div class="prose">{% if page.manuscript %}{% include {{ page.manuscript }} %}{% else %}{{ content }}{% endif %}</div>
+  </article>
+  <nav class="running end"><a href="/#mind">← Mind</a><a href="#start">Top ↑</a></nav>
+  <dialog aria-label="Enlarged figure"><form method="dialog"><a target="_blank" rel="noopener">Full resolution ↗</a><button>Close ×</button></form><img alt=""></dialog>
+</main>

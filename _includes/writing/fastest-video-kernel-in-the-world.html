@@ -1,0 +1,699 @@
+{% raw %}
+
+<figure><a aria-label="Open figure 1 at full resolution" class="enlarge" href="/assets/writing/186672b25c5af9d22d.jpg"><img alt="" decoding="async" height="563" loading="eager" src="/assets/writing/186672b25c5af9d22d.jpg" width="1408"/></a></figure>
+<p>in this worklog, I explain how we retrofitted sparsity into a model at inference time, yielding the world's fastest video generation kernel. we iteratively optimize a frontier oss model by 54x the baseline, bringing market cost down from 5¢/sec to 0.16¢/sec of generated video. </p>
+<h2 id="section-2">Table of Contents</h2>
+<ul><li>What is Video Sparse Attention (VSA)</li><li>Optimizing the VSA kernel</li><li>Kernel Fusions</li><li>Time-Step Distillation</li><li>Quantization</li><li>Results</li></ul>
+<p>Some context before we start: I worked on this with <a href="https://x.com/@YikaiZhu98">@YikaiZhu98</a>, <a href="https://x.com/@Faraz9877">@Faraz9877</a>, <a href="https://x.com/@brendanwduke">@brendanwduke</a>, as part of my internship project with the model perf team <a href="https://x.com/@baseten">@baseten</a>. Because of it, I went from having ZERO knowledge of video models to writing an optimized video runtime that outperforms current inference engines like SGLang.</p>
+<p>Disclaimer: this blog will be detailed and likely not make sense for those with zero GPU experience, but I promise to try my best to make it as interesting as possible.</p>
+<h2 id="section-3">Motivation 1 (The Attention Bottleneck)</h2>
+<p>As of the date of this post, Wan2.2 is the best open source video model. It is built upon the mainstream diffusion transformer paradigm, a 14 Billion parameter MoE model. </p>
+<p>Let us begin with a trace.</p>
+<figure><a aria-label="Open figure 2 at full resolution · WAN Attention trace" class="enlarge" href="/assets/writing/9b97a3d9486d8e91e8.jpg"><img alt="WAN Attention trace" decoding="async" height="1724" loading="lazy" src="/assets/writing/9b97a3d9486d8e91e8.webp" width="4096"/></a><figcaption>WAN Attention trace</figcaption></figure>
+<p>Self-Attention is the bottleneck. Time spent in this operation alone accounts for over 60% of the run-time.</p>
+<p>Suppose we wanted to generate a single image of dimensions 480x832. The model compresses this image into a latent of size width/8 x height/8, such that the latent representation is 60x104. Then, this latent is further subdivided into tokens of 2x2 latent values, resulting in a representation of 30x52 of such ‘tokens’, as below:</p>
+<figure><a aria-label="Open figure 3 at full resolution · patchifying an image into 2x2 tokens" class="enlarge" href="/assets/writing/538717edc4099b5a98.jpg"><img alt="patchifying an image into 2x2 tokens" decoding="async" height="1335" loading="lazy" src="/assets/writing/538717edc4099b5a98.webp" width="4096"/></a><figcaption>patchifying an image into 2x2 tokens</figcaption></figure>
+<p>With video models, suppose we wanted to represent a 5 second video. At 16 frames/second, we need to generate 81 such frames. The time dimension, like the width and height, also lives in a  compressed latent representation, but this time by a factor of 4. This means we need to generate a 3D grid of frames, of dimensions 30x52x21 tokens, as below:</p>
+<figure><a aria-label="Open figure 4 at full resolution · representation of our latents across the three dimensions of height, width, time" class="enlarge" href="/assets/writing/c44b05bfc31f0e522a.jpg"><img alt="representation of our latents across the three dimensions of height, width, time" decoding="async" height="3704" loading="lazy" src="/assets/writing/c44b05bfc31f0e522a.webp" width="4096"/></a><figcaption>representation of our latents across the three dimensions of height, width, time</figcaption></figure>
+<p>These tokens are all then serialized… all thirty two thousand, seven hundred and sixty of them. This is the input on which attention is applied. Take in this matrix and pass it through three sets of weights: query, key, and value matrices. This results in three separate projections. Take the query projection and multiply it with the key projection to get similarity scores in a matrix, called P. Apply softmax row-by-row, so that each turns into a row of percentages that sum up to one. Then use each row to comb through the value vectors in the V projection, to find a weighted sum vector, which will be used in the output. In our model, the sequence length of the Q and KV projections are both equal, and for the sake of simplicity, we omit the rescale step prior to the softmax:</p>
+<figure><a aria-label="Open figure 5 at full resolution · Full attention, visualized" class="enlarge" href="/assets/writing/6171a569f430e37df9.jpg"><img alt="Full attention, visualized" decoding="async" height="3196" loading="lazy" src="/assets/writing/6171a569f430e37df9.webp" width="4096"/></a><figcaption>Full attention, visualized</figcaption></figure>
+<p>This P-matrix is huge; the compute demand to make each token attend to every token is too much. With FA4, it takes ~17ms to complete a single pass through a single block. We de-noise over 40 steps (x2 with CFG) and through 40 blocks, so we pass through this kernel 3200 times, for a total of 55 seconds spent in attention alone. In this worklog, we will fix this. </p>
+<h2 id="section-4">Motivation 2 ($$$ justification)</h2>
+<p>From the <a href="https://arxiv.org/pdf/2503.20314">WAN</a> paper, open-source video models currently face three main challenges:</p>
+<ol><li>Suboptimal Performance: As with LLMs, a notable quality gap remains between the frontier open and closed source models.</li><li>Limited Capabilities: Demands of video creation exceeding text-to-video tasks (T2V) and needing multifaceted foundation models, such as image-to-video (I2V).</li><li>Inefficiency: the throughput of these models is impractical for teams with limited computational resources</li></ol>
+<p>We leave the open research problem of (1) and (2) to the Wan team, who have done immense work to bridge this gap. (3) Why do these models need to be made more efficient?</p>
+<ol><li>Throughput buyers (where we were):  High-volume video factories, UGC-ads, catalog video, dubbing at scale, etc.</li><li>Interactive-loop developers (now unlocked): at 2.5 seconds e2e, a human stays in a loop of try, see, adjust, repeat. Our runtime can now power consumer and prosumer creative apps.</li><li>Real-time / streaming buyers (future work): customer service, sales enablement, kiosks, education, telehealth, companionship (nope, not that). </li></ol>
+<h2 id="section-5">(Video) Sparse Attention</h2>
+<p>Let us take the compressed latents of the video generated from the prompt “perfectly reasonable workplace disagreement”, as below, and let us patchify this video into tokens. If we were to use full attention, each token attends to every other token. If we were to use sparse attention, each token would attend only to a select few. For instance, the token representing the crown might only want to attend to tokens representing the crown in the frames at t-1 and t+1, and the tokens directly around it at x,y at +1 and -1 (within direct spatial and temporal locality).</p>
+<figure><a aria-label="Open figure 6 at full resolution · Example clip ('300', encoded in latent space) used to illustrate token locality" class="enlarge" href="/assets/writing/69fbf42015e7983a00.jpg"><img alt="Example clip ('300', encoded in latent space) used to illustrate token locality" decoding="async" height="1642" loading="lazy" src="/assets/writing/69fbf42015e7983a00.webp" width="4096"/></a><figcaption>Example clip ('300', encoded in latent space) used to illustrate token locality</figcaption></figure>
+<p>If true, doing full attention would be a tremendous waste, since we’d be doing computations over zeros.</p>
+<p>Recent works have shown that the attention score matrix A in a DiT is naturally sparse. We confirm this by looking inside layer 0 of Wan2.2 in one forward pass. Most heads (&gt;50%) have clear sparse pattern. We construct a mask M that masks low magnitude entries of A (i.e. they preserve only critical tokens), and the result is a pattern that shows tremendous affinity for sparsity.</p>
+<figure><a aria-label="Open figure 7 at full resolution · Masking low-magnitude entries reveals the attention matrix is naturally sparse." class="enlarge" href="/assets/writing/1b1a7d8626c5018828.jpg"><img alt="Masking low-magnitude entries reveals the attention matrix is naturally sparse." decoding="async" height="644" loading="lazy" src="/assets/writing/1b1a7d8626c5018828.webp" width="2601"/></a><figcaption>Masking low-magnitude entries reveals the attention matrix is naturally sparse.</figcaption></figure>
+<p>Video sparse attention groups our patched tokens into cuboids of 4x4x4 (larger granularity such as 8x4x4 cause quality degradation, and smaller than 64 are too small to reap the benefits of sparsity). Every 64 tokens within the same locality are then mean-pooled: their values are averaged so the 64 vectors collapse into one.</p>
+<figure><a aria-label="Open figure 8 at full resolution · Tokens are grouped into 4×4×4 cuboids and mean-pooled for coarse attention." class="enlarge" href="/assets/writing/fe42a1244d785e2289.jpg"><img alt="Tokens are grouped into 4×4×4 cuboids and mean-pooled for coarse attention." decoding="async" height="1554" loading="lazy" src="/assets/writing/fe42a1244d785e2289.webp" width="4096"/></a><figcaption>Tokens are grouped into 4×4×4 cuboids and mean-pooled for coarse attention.</figcaption></figure>
+<p>We then perform the same attention operation on these compressed vectors. This stage is called coarse attention, and it produces scores that tell us the affinity of each averaged query vector group with each averaged key vector group. We then take the highest n number of grouped vectors, and perform the full attention on those groups of vectors. Throughout this post, sparsity refers to the fraction of tiles we skip, so higher sparsity means attending to fewer tiles. If we wanted 0% sparsity, we would create a list of all n (skip nothing); if we wanted 50% sparsity, we would take 1/2n, and so on. Later, our kernel runs at 87.5% sparsity, selecting just 78 of the 624 cubes.</p>
+<p>In the example below, our sparsity is 33%.</p>
+<figure><a aria-label="Open figure 9 at full resolution · Coarse attention scores grouped tokens; Top-K groups get full fine attention." class="enlarge" href="/assets/writing/a99f67c6cabe6448c8.jpg"><img alt="Coarse attention scores grouped tokens; Top-K groups get full fine attention." decoding="async" height="1968" loading="lazy" src="/assets/writing/a99f67c6cabe6448c8.webp" width="3330"/></a><figcaption>Coarse attention scores grouped tokens; Top-K groups get full fine attention.</figcaption></figure>
+<p>Once the results from both stages are complete, they are combined together. The contribution from the fine attention is taken in full, while the contribution from coarse attention is gated (only partial contribution, preferably exclusive to the attention done on groups not selected within the topK array).</p>
+<figure><a aria-label="Open figure 10 at full resolution · Fine output (full) plus gated coarse output yields the final attention result." class="enlarge" href="/assets/writing/4cee32671452c3fcac.jpg"><img alt="Fine output (full) plus gated coarse output yields the final attention result." decoding="async" height="1083" loading="lazy" src="/assets/writing/4cee32671452c3fcac.jpg" width="1453"/></a><figcaption>Fine output (full) plus gated coarse output yields the final attention result.</figcaption></figure>
+<p>As we will see in the kernel section, running sparse attention allows to 3x the speed of our attention kernel, from 17ms FA4 kernel, to 5ms for the VSA kernel.</p>
+<h2 id="section-6">Training</h2>
+<p>VSA requires a coarse gate to decide the level of contribution from the coarse attention stage, which is not something present in the model and requires training. We experimented with many training runs using GANs and CLIP loss.</p>
+<figure><a aria-label="Open figure 11 at full resolution · VSA gates trained via latent MSE + CLIP-embedding MSE against a frozen teacher." class="enlarge" href="/assets/writing/40946f1e0699c93f38.jpg"><img alt="VSA gates trained via latent MSE + CLIP-embedding MSE against a frozen teacher." decoding="async" height="2840" loading="lazy" src="/assets/writing/40946f1e0699c93f38.webp" width="3904"/></a><figcaption>VSA gates trained via latent MSE + CLIP-embedding MSE against a frozen teacher.</figcaption></figure>
+<p>Ultimately, we found that the simplest recipe was one where we instantiated the coarse gates in the student model as zero, and a frozen teacher model, fed both the same latent and prompt, computed the mean square error loss from the final latent that they both produced, and back-propagate through the student model.</p>
+<p>However, this was not sufficient as a loss signal. We had to decode this latent through the VAE, use a CLIP model to take this video as an input, and we used an MSE on the embedding of that CLIP model.</p>
+<p>In our case, both pre and post CLIP MSE had equal contributions to the loss signal.</p>
+<p>We also unfroze the student attention weights, in addition to the coarse gates, and started training from a time-step-distilled checkpoint (explained below).</p>
+<h2 id="section-7">VSA Kernel Optimization</h2>
+<p>This section is a work-log within a work-log. We iteratively optimize the implementation of the VSA kernel, written in CUDA, with the goal of beating the open-source VSA Triton kernel.  We assume standard GPU knowledge of CTAs, Warps, Threads, Tensor Cores, and so on.</p><div class="scroll">
+<table><tr><th scope="col">#</th><th scope="col">Kernel</th><th scope="col">Latency (µs)</th><th scope="col">Speedup vs Triton</th></tr><tr><td>0</td><td>Triton (baseline)</td><td>7,444</td><td>1.00×</td></tr><tr><td>1</td><td>Cuda translated</td><td>9,169</td><td>0.81×</td></tr><tr><td>2</td><td>Producer Consumer</td><td>11,553</td><td>0.64×</td></tr><tr><td>3</td><td>Fixed-reference softmax</td><td>10,788</td><td>0.69×</td></tr><tr><td>4</td><td>Un-merged PV warp</td><td>8,641</td><td>0.86×</td></tr><tr><td>5</td><td>3 softmax groups</td><td>7,779</td><td>0.96×</td></tr><tr><td>6</td><td>K,V decoupled</td><td>6,564</td><td>1.13×</td></tr><tr><td>7</td><td>Staging SMEM</td><td>6,374</td><td>1.17×</td></tr><tr><td>8</td><td>Fmaf</td><td>5,841</td><td>1.27×</td></tr><tr><td>9</td><td>SMEM prefetch</td><td>5,294</td><td>1.41×</td></tr><tr><td>10</td><td>vsa_35 (persistent)</td><td>4,719</td><td>1.58×</td></tr></table></div>
+<p>In theory, the video's sparse attention kernel is the same as the flash attention kernel, with little adjustment. We explain only the minimum required to understand this kernel and the baseline we’ll optimize on top of.</p>
+<h3 id="section-8">Flash Attention </h3>
+<p>Flash attention does not need to materialize the entire P matrix at once. It instead computes only one output tile per CTA, which computes one P tile at a time while streaming K/V tiles:</p>
+<figure><a aria-label="Open figure 12 at full resolution · Stage 1: Q × Kᵀ produces the P tile; Stage 2: row-wise softmax across P; Stage 3: P × V → O. Sh" class="enlarge" href="/assets/writing/af8e847d468f552e3e.jpg"><img alt="Stage 1: Q × Kᵀ produces the P tile; Stage 2: row-wise softmax across P; Stage 3: P × V → O. Shows FA only ever materializes one tile at a time." decoding="async" height="3195" loading="lazy" src="/assets/writing/af8e847d468f552e3e.webp" width="4096"/></a><figcaption>Stage 1: Q × Kᵀ produces the P tile; Stage 2: row-wise softmax across P; Stage 3: P × V → O. Shows FA only ever materializes one tile at a time.</figcaption></figure>
+<p>The complexity that arises here is that softmax is a nonlinear function defined as follows:</p>
+<p>Given only a single tile of P, Flash attention maintains a running max, denominator, and an output accumulator per CTA, and re-scales by current max, and divides by the running denominator at the very end when storing the output to GMEM.</p>
+<p>We refer interested users to the FA4 paper for more details.</p>
+<h3 id="section-9">Flash Attention (Algorithm)</h3>
+<pre data-language="python"># get current block's identity
+  q_blk = tl.program_id(0)
+  h=tl.program_id(1)
+
+  # get correct offsets
+  q_blocks = N_CTX_Q // BLOCK_M
+  kv_idx = h * q_blocks + q_blk
+  kv_offset = kv_idx * TOPK
+  kv_ptr = q2k_index + kv_offset
+  q_offset=q_blk*BLOCK_M
+
+  # initialize q and flash attention helpers
+  q= desc_q.load([b, q_offset, h, 0])
+  q=q.reshape([BLOCK_M, HEAD_DIM])
+  prev_max = tl.full([BLOCK_M], -float('inf'))
+  prev_denom_sum = tl.full([BLOCK_M], 1)l.zeros([BLOCK_M])
+  acc= tl.zeros([BLOCK_M, HEAD_DIM])
+
+  for i in range(0, num_k):
+    #load the current K and V
+      kv_idx=tl.load(kv_ptr+i)
+      kv_block_size=kv_idx*BLOCK_N
+      k=desc_k.load([b,kv_block_size,h,0])
+      v=desc_v.load([b,kv_block_size,h,0])
+      k=k.reshape([BLOCK_N, HEAD_DIM]).T
+      v=v.reshape([BLOCK_N, HEAD_DIM])
+
+      #get the probabilities matrix
+      qk=tl.dot(q, k)*sm_scale
+      c_max = tl.max(qk, 1)
+      turn_max= tl.maximum(prev_max, c_max)
+      p= tl.math.exp((qk-turn_max[:, None]))
+      denom_sum=tl.sum(p, 1)
+
+      #rescale
+      alpha=tl.math.exp(prev_max-turn_max)
+      acc = acc * alpha[:, None]
+      prev_denom_sum=prev_denom_sum * alpha+denom_sum
+
+      acc=tl.dot(p, v, acc)
+      prev_max = turn_max
+
+  #write final tile out
+  out = acc / prev_denom_sum[:, None]
+  out=out.reshape([1, BLOCK_M, 1, HEAD_DIM])
+  desc_o.store([b, q_offset, h, 0], out)</pre>
+<p>This process is done per Query x Key x Value tile multiplication for all (K) Key and Value tiles that Query attends to.</p>
+<figure><a aria-label="Open figure 13 at full resolution · iterations 0→3, showing K/V tiles progressively filling and the O accumulator building up, alon" class="enlarge" href="/assets/writing/539768e3b2c19463b1.jpg"><img alt="iterations 0→3, showing K/V tiles progressively filling and the O accumulator building up, alongside the full QKᵀ→softmax→PV chain." decoding="async" height="2490" loading="lazy" src="/assets/writing/539768e3b2c19463b1.webp" width="4096"/></a><figcaption>iterations 0→3, showing K/V tiles progressively filling and the O accumulator building up, alongside the full QKᵀ→softmax→PV chain.</figcaption></figure>
+<p>Above figure is per head.</p>
+<h3 id="section-10">Retro-fitting Sparsity in Flash Attention</h3>
+<p>We thank Hao-Ai Lab for this significant contribution!</p>
+<pre data-language="python">for i in range(0, num_k)</pre>
+<p>now becomes</p>
+<pre data-language="python">for i in range(0, top_k)</pre>
+<p>where top_k is the number of k,v tiles we want to attend to, and the list q2k_index is a list of those indices. With this Triton kernel, we start at an end-to-end kernel latency of 7,444 µs.</p>
+<h3 id="section-11">Roofline Analysis</h3>
+<p>We begin by figuring out the best number we could hit.</p>
+<p>Blackwell GPUs have Tensor Cores that compute MMAs (matrix multiply accumulates). The Tensor Core takes two matrices as an input, with dimensions MxNxK. Regardless of whether the MxN input to the Tensor Core is 128x128, 64x128, or 64x64, it takes 64 cycles to do its computation. Feeding it tiles of dimensions 128x128 would be best, since it means getting the most amount of FLOPs/cycle.</p>
+<p>Unfortunately, we are limited by the size that we have trained our VSA on (recall our 4x4x4 cubes). Given that MxN=64x64 is the least efficient, is there a way to double our arithmetic intensity?</p>
+<p>We want to pair two cubes because an m64n64k16 MMA retires 2^16 MACs in around 46 cycles (35% of peak), while m64n128k16 retires double that in 64 cycles (50% of peak). We get 2x the Flops at 1.4x the cost, a 1.4x win overall. This observation enables us to freely do MxN=64x128. As compared to the triton kernel, where we did one key and value tile per iteration, we will now do two K/V tiles per iteration. The computations done by each CTA within the kernel follow the FA-like algorithm.</p>
+<p>We launch one CTA to compute the full output tile for each query tile, and so the amount of computations that a CTA has to do is how many multiplications that query tile has to do with the number of key and value tiles. Since the VSA kernel employs an 87.5% sparse computation, we are selecting 78 key and value tiles. This means that we are performing these multiplications 78 times per kernel, for a total of 163.6 MFLOPs.</p>
+<figure><a aria-label="Open figure 14 at full resolution · the full per-CTA compute pipeline at 64×128 granularity (Q·Kᵀ → scale → softmax → ·V → acc)." class="enlarge" href="/assets/writing/8c2fba9ff9885918c3.jpg"><img alt="the full per-CTA compute pipeline at 64×128 granularity (Q·Kᵀ → scale → softmax → ·V → acc)." decoding="async" height="564" loading="lazy" src="/assets/writing/8c2fba9ff9885918c3.webp" width="4096"/></a><figcaption>the full per-CTA compute pipeline at 64×128 granularity (Q·Kᵀ → scale → softmax → ·V → acc).</figcaption></figure>
+<p>Not all of this is useful work, given padding. For our grid dimension of 21x30x52 and cube sizes of 4x4x4, that 21 and 30 don't divide by four. And so, if we don't perform operations on the padded tokens and only perform useful flops, we end up with an average of 52.5 tokens per cube instead of the 64 tokens per cube. This means that if done efficiently, we need only do 134 MFLOPS per tile. With 24,960 tiles (624 Q tiles per head x 40 heads), that is 3.35TFLOPs of computation per kernel launch.</p>
+<p>At peak bf16 1.2 PFLOP/second (at half throughput given MxN = 64x128 in the tensor cores), 3.4 TFLOPs/1.2PFLOPS =  2.86ms. In theory, if the data was instantly available all the time, the GPU physically cannot execute our workload in under 2.86 ms.</p>
+<p>In terms of data delivery, each of the 24,960 Q tiles need 78 K and V tiles. (24,960x78x2 tiles) x (64x128 elements / tile) x (2 bytes / element) is around 64 GB. Streamed from L2 at 19TB/s is 0.064/19=3.35ms.</p>
+<p>This means that even if we overlap our data load and compute perfectly, the best kernel we could hope to write cannot, under these assumptions, take less than 3.35 ms.</p>
+<h3 id="section-12">Kernel 1 (Sparse Flash Attention)</h3>
+<p>Our shapes for QKV are (1, 39936, 40, 128) in B,S,H,D format. TopK is 78 (87.5% sparsity / 624 cubes total). The final video we’re trying to produce is 832x480, 81 Frames over 5 seconds. The Triton baseline kernel performs at ~ 7,503 µs.</p>
+<p>Triton is amazing for prototyping and fast iteration. But it is difficult to achieve high performance with it. It’s not written at the necessary granularity.</p>
+<p>So we optimize this kernel in pure CUDA.</p>
+<p>The first kernel we write should translate the Triton kernel, making use of the Tensor Cores on the Blackwell GPU to launch the Matrix-Multiply-Accumulate (MMA), the Tensor Memory Accelerator (TMA) units to load the tiles into shared memory, and Tensor Memory (TMEM) to store the result of the tensor cores.</p>
+<p>We will launch one CTA per query tile, same as above, and each CTA will have 4 warps.</p>
+<pre data-language="cpp">#define BLOCK_M  64
+#define BLOCK_N  64     // one KV cube
+#define WARP 32
+#define NPAIR 128
+#define THREADS  (4*WARP)
+
+#define Q_BYTES   (BLOCK_M * HEAD_DIM * 2)          // 16 KB, 2 panels of 8 KB
+#define KV_BYTES  (NPAIR * HEAD_DIM * 2)            // 32 KB, 2 panels of 16 KB
+
+size_t shmem = Q_BYTES + 2 * KV_BYTES + 32; #
+dim3 grid(S_q / BLOCK_M, B * H, 1);
+dim3 block(THREADS, 1, 1);
+vsa3t_kernel&lt;&lt;&lt;grid, block), shmem&gt;&gt;&gt;(
+        map_q, map_k, map_v, (bf16*)o, M,
+        q2k_index, vbs, B, H, S_q, S_kv, topk, sm_scale);
+}</pre>
+<p>We begin by loading the Q, K, and V tiles into shared memory:</p>
+<pre>if (tid == 0) {
+    mbar_arrive_expect_tx(mbar_tma, Q_BYTES + 2 * KV_BYTES);
+    int qtok = b * S_q + q_blk * BLOCK_M;
+    tma_load(&amp;map_q, Qs,                  mbar_tma, qtok, 0, h);
+    tma_load(&amp;map_q, (char*)Qs + Q_PANEL, mbar_tma, qtok, 1, h);
+    #pragma unroll
+    for (int c = 0; c &lt; 2; ++c) {
+        int tok = b * S_kv + (c ? kv1 : kv0) * BLOCK_N;
+        tma_load(&amp;map_k, (char*)Ks + c * (KV_PANEL / 2),            mbar_tma, tok, 0, h);
+        tma_load(&amp;map_k, (char*)Ks + KV_PANEL + c * (KV_PANEL / 2), mbar_tma, tok, 1, h);
+        tma_load(&amp;map_v, (char*)Vs + c * (KV_PANEL / 2),            mbar_tma, tok, 0, h);
+        tma_load(&amp;map_v, (char*)Vs + KV_PANEL + c * (KV_PANEL / 2), mbar_tma, tok, 1, h);
+    }
+}</pre>
+<p>We launch an m64n128k16 tensor core instructions as follows:</p>
+<pre data-language="cpp">// ---- QK: S = Q @ K^T (8 chained m64n128k16) ----
+if (warp == 0 &amp;&amp; elect_one()) {
+    uint32_t qs = smem_u32(Qs), ks = smem_u32(Ks);
+    #pragma unroll
+    for (int kt = 0; kt &lt; 8; ++kt) {
+        uint32_t qoff = (kt &lt; 4) ? kt * 32 : Q_PANEL  + (kt - 4) * 32;
+        uint32_t koff = (kt &lt; 4) ? kt * 32 : KV_PANEL + (kt - 4) * 32;
+        mma(tm_s, sdesc(qs + qoff, 0, 64), sdesc(ks + koff, 0, 64),
+            IDESC_QK, kt &gt; 0);
+    }
+    mma_commit(mbar_mma);
+}
+mbar_wait(mbar_mma, ph_mma);
+ph_mma ^= 1;</pre>
+<p>The tensor cores write their result out to tensor memory. Tensor memory was created in Blackwell GPUs to lift register pressure. It can store 256KiB of data (4 bytes per cell, 128 lanes of cells, 512 columns in each). In our case, we dedicate the first 128 lanes by 128 columns to store the result of the QK.</p>
+<p>The result of this is a 64x128. Tensor memory indexes at a full M dimension of 128, leaving wasted space. In NVIDIA’s manual, for non warp-specialized MMA instructions, the indexing scheme is:</p>
+<figure><a aria-label="Open figure 15 at full resolution · Each row in the indexing scheme represents the rows that warp has access to. Example: Warp 0 ge" class="enlarge" href="/assets/writing/d101eb1d71f502d5cd.jpg"><img alt='Each row in the indexing scheme represents the rows that warp has access to. Example: Warp 0 gets its rows in lanes 0-15 or 16-31, but not both. Warp 3 gets access to tensor memory at row 96-111 or 112-127, not both. QK result mapped to TMEM; "every other half of TMEM columns is idle," first/last 16 threads split the halves.' decoding="async" height="712" loading="lazy" src="/assets/writing/d101eb1d71f502d5cd.webp" width="2048"/></a><figcaption>Each row in the indexing scheme represents the rows that warp has access to. Example: Warp 0 gets its rows in lanes 0-15 or 16-31, but not both. Warp 3 gets access to tensor memory at row 96-111 or 112-127, not both. QK result mapped to TMEM; "every other half of TMEM columns is idle," first/last 16 threads split the halves.</figcaption></figure>
+<p>We store the QK result from tensor memory into the thread’s registers. The top 16 threads per warp get the left half, and the lower 16 threads per warp get the right half. Each thread stores, in effect, 64 elements.</p>
+<pre data-language="cpp">float s[64];
+uint32_t a0 = lanebase | tm_s;
+tmem_ld16_h64(a0 +  0, s +  0);
+tmem_ld16_h64(a0 + 16, s + 16);
+tmem_ld16_h64(a0 + 32, s + 32);
+tmem_ld16_h64(a0 + 48, s + 48);
+tmem_wait_ld();</pre>
+<p>Next, we apply the softmax and get the rescale factor. What used to be</p>
+<pre data-language="python">qk=tl.dot(q, k)*sm_scale
+c_max = tl.max(qk, 1)
+turn_max= tl.maximum(prev_max, c_max)
+p= tl.math.exp((qk-turn_max[:, None]))
+denom_sum=tl.sum(p, 1)
+alpha=tl.math.exp(prev_max-turn_max)
+acc = acc * alpha[:, None]
+prev_denom_sum=prev_denom_sum * alpha+denom_sum</pre>
+<p>in triton, is now the following in CUDA, where each thread controls a subset of the values in its registers:</p>
+<pre data-language="cpp">  float mx = -INFINITY;
+  #pragma unroll
+  for (int j = 0; j &lt; 64; ++j) {
+      s[j] *= qk_scale;                  // scale includes log2(e)
+      mx = fmaxf(mx, s[j]);
+  }
+  mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 16));
+  float m_new = fmaxf(m_run, mx);
+  float alpha = ex2(m_run - m_new);
+
+  float sum = 0.0f;
+  uint32_t pk[32];
+  #pragma unroll
+  for (int j = 0; j &lt; 32; ++j) {
+      float p0 = ex2(s[2 * j]     - m_new);
+      float p1 = ex2(s[2 * j + 1] - m_new);
+      sum += p0 + p1;
+      uint32_t u0 = (uint32_t)__bfloat16_as_ushort((bf16)p0);
+      uint32_t u1 = (uint32_t)__bfloat16_as_ushort((bf16)p1);
+      pk[j] = u0 | (u1 &lt;&lt; 16);
+  }
+  sum += __shfl_xor_sync(0xffffffffu, sum, 16);
+  l_run = l_run * alpha + sum;
+  m_run = m_new;
+
+  // ---- P (packed bf16) into S's tmem columns ----
+uint32_t ap = lanebase | tm_s;
+tmem_st16_h32(ap +  0, pk +  0);
+tmem_st16_h32(ap + 16, pk + 16);
+tmem_wait_st();
+__syncthreads();</pre>
+<p>essentially, this</p>
+<figure><a aria-label="Open figure 16 at full resolution · Lifecycle of QK, extracting it from TMEM to apply softmax, and placing it back" class="enlarge" href="/assets/writing/38b7ffac45fd96f0bd.jpg"><img alt="Lifecycle of QK, extracting it from TMEM to apply softmax, and placing it back" decoding="async" height="1972" loading="lazy" src="/assets/writing/38b7ffac45fd96f0bd.webp" width="2048"/></a><figcaption>Lifecycle of QK, extracting it from TMEM to apply softmax, and placing it back</figcaption></figure>
+<p>we then have to rescale whatever partial sum is in the output tile with alpha, so we must load it into registers from tensor memory, then push it back into tensor memory after re-scaling:</p>
+<pre data-language="cpp">if (it &gt; 0) {
+    float ov[64];
+    uint32_t ao = lanebase | tm_o;
+    tmem_ld16_h64(ao +  0, ov +  0);
+    tmem_ld16_h64(ao + 16, ov + 16);
+    tmem_ld16_h64(ao + 32, ov + 32);
+    tmem_ld16_h64(ao + 48, ov + 48);
+    tmem_wait_ld();
+    #pragma unroll
+    for (int j = 0; j &lt; 64; ++j) ov[j] *= alpha;
+    tmem_st16_h64(ao +  0, ov +  0);
+    tmem_st16_h64(ao + 16, ov + 16);
+    tmem_st16_h64(ao + 32, ov + 32);
+    tmem_st16_h64(ao + 48, ov + 48);
+}</pre>
+<p>Finally, we do acc= tl . dot(p, v, acc)</p>
+<pre data-language="cpp">// ---- PV: O += P @ V (A from tmem) ----
+if (warp == 0 &amp;&amp; elect_one()) {
+    uint32_t vs = smem_u32(Vs);
+    #pragma unroll
+    for (int kt = 0; kt &lt; 8; ++kt) {
+        mma_ts(tm_o, tm_s + kt * 8,
+               sdesc(vs + kt * 2048, 1024, 64), IDESC_PV,
+               !(it == 0 &amp;&amp; kt == 0));
+    }
+    mma_commit(mbar_mma);
+}
+mbar_wait(mbar_mma, ph_mma); ph_mma ^= 1;</pre>
+<p>Then we fetch the next pairs of tiles, for the next K, V</p>
+<pre data-language="cpp">// ---- TMA next pair (K/V smem now free) ----
+if (it + 1 &lt; npairs) {
+    kv0 = kv_list[2 * it + 2];
+    kv1 = kv_list[2 * it + 3];
+    if (tid == 0) {
+        mbar_arrive_expect_tx(mbar_tma, 2 * KV_BYTES);
+        #pragma unroll
+        for (int c = 0; c &lt; 2; ++c) {
+            int tok = b * S_kv + (c ? kv1 : kv0) * BLOCK_N;
+            tma_load(&amp;map_k, (char*)Ks + c * (KV_PANEL / 2),            mbar_tma, tok, 0, h);
+            tma_load(&amp;map_k, (char*)Ks + KV_PANEL + c * (KV_PANEL / 2), mbar_tma, tok, 1, h);
+            tma_load(&amp;map_v, (char*)Vs + c * (KV_PANEL / 2),            mbar_tma, tok, 0, h);
+            tma_load(&amp;map_v, (char*)Vs + KV_PANEL + c * (KV_PANEL / 2), mbar_tma, tok, 1, h);
+        }
+    }
+}</pre>
+<p>We end up slower than Triton, at 9,169µs. Algorithmically, we are doing MMAs and softmax serially, and the tile fetches are also serial:</p>
+<figure><a aria-label="Open figure 17 at full resolution · No overlap of tmem writes/reads" class="enlarge" href="/assets/writing/55f315c8926f78d713.jpg"><img alt="No overlap of tmem writes/reads" decoding="async" height="614" loading="lazy" src="/assets/writing/55f315c8926f78d713.webp" width="2048"/></a><figcaption>No overlap of tmem writes/reads</figcaption></figure>
+<p>Fixing this is the entire name of the game for the rest of this work-log. </p>
+<h3 id="section-13">Kernel 2 (Producer Consumer Paradigm)</h3>
+<p>The producer consumer problem is one of the oldest in computer science. There are two resource units. One fetches data, one acts on said data. In SOTA attention kernels, TMA fetches the data, tensor cores consume Q, K, and V for QK and PV, and MUFU/SFU units handle the exp2-heavy softmax.</p>
+<p>In a poorly designed system, the fetching and consumption are serialized, as in the above kernel. In a better designed system, these happen in parallel, such that 100% of the hardware (in theory) remains in use.</p>
+<figure><a aria-label="Open figure 18 at full resolution · Producer Consumer Paradigm" class="enlarge" href="/assets/writing/4caf2f7d1fcc43730e.jpg"><img alt="Producer Consumer Paradigm" decoding="async" height="1245" loading="lazy" src="/assets/writing/4caf2f7d1fcc43730e.webp" width="2048"/></a><figcaption>Producer Consumer Paradigm</figcaption></figure>
+<p>The first realization is that we are under-utilizing the system, both in terms of our shared memory, and in terms of tensor memory. Blackwell SMEM can store up to 256 KB total, so we decide to store 3 tiles of K and 3 tiles of V along with the Q tile.</p>
+<p>The increase in shared memory enables the first optimization: overlapping the fetch of consequent tiles.</p>
+<p>We further realize that the system is idle during the write out/in of tensor memory (our tensor cores are not in use). This is because we are not using all of our TMEM, so we change that. By doing so, we’re able to overlap the tensor matmul of the next QK tile with the write out and softmax of the previous P tile, and so, in principle, at any given moment, while the tensor cores are engaged, the SFU units should also be engaged. And vice-versa.</p>
+<p>We begin by defining enough shared memory to store all 3 Q,K tiles, and declaring barriers that they do not overlap. We then launch one entire warp for pure production of said tiles:</p>
+<pre data-language="cpp">if (grp == 2) {
+        // ───────────────────────── producer warp (K,Vs)─────────────────────────
+        if (elect_one()) {
+            int thread_phase[3]={0,0, 0}; // free barrier (mbar_st) phase, inited to 0
+            int curr_index=0;
+            for (int it = 0; it &lt; npairs; ++it) {   // every pair, not it=grp;+=2
+                int kv0 = kv_list[2 * it];
+                int kv1 = (2 * it + 1 &lt; TOPK) ? kv_list[2 * it + 1] : kv0;
+                wait_on_barrier(...)
+                if (it == 0) {  // Q rides stage 0's tx barrier
+                    load_q(...)
+                }
+                // load the K,V data into the smem
+                char* Kst = smem + Q_BYTES + curr_index * STAGE_BYTES;
+                char* Vst = Kst + KV_BYTES;
+                #pragma unroll
+                for (int c = 0; c &lt; 2; ++c) {
+                    int tok = b * S_kv + (c ? kv1 : kv0) * BLOCK_N;
+                    tma_load_k(...)
+                    tma_load_v(...)
+                }
+
+                curr_index = (curr_index+1)%NSTAGE;
+                // repeat for next pair, until blocked when phases are done
+            }
+        }
+    }</pre>
+<p>Each of these tiles are to be used by another warp, which will be constantly on the lookout for tiles coming into shared memory, and immediately consuming those tiles.</p>
+<pre data-language="cpp">if (grp == 0) {
+        // ───────────────────────── mma warp (qk launches)─────────────────────────
+        if (wsub == 0 &amp;&amp; elect_one()) {
+            int thread_phase_tma[3]={0,0, 0}; // block on initial tma barrier
+            int thread_phase_tmem[3]={1,1,1}; // S-free barrier phase
+            int curr_index=0;
+            for (int it = 0; it &lt; npairs; ++it) {
+                // ensure k tiles are loaded in smem
+                mbar_wait(&amp;mbar_tma);
+                mbar_wait(&amp;mbar_tmem);
+                // launch the qk tiles
+               uint32_t tm_address=tm_s[curr_index];
+               mma(tm_address, q, k...);
+               curr_index=(curr_index+1)%NSTAGE;
+            }
+        }
+    }
+</pre>
+<figure><a aria-label="Open figure 19 at full resolution · complete overlap of tensor core and softmax units" class="enlarge" href="/assets/writing/ed1a887d5aac034422.jpg"><img alt="complete overlap of tensor core and softmax units" decoding="async" height="1139" loading="lazy" src="/assets/writing/ed1a887d5aac034422.webp" width="2048"/></a><figcaption>complete overlap of tensor core and softmax units</figcaption></figure>
+<p>Now we have warps constantly producing tiles into SMEM, and warps constantly consuming them. In a sense, even our consumer warp is a producer warp, producing P tiles into TMEM. Yet another warp must consume these. This is the PV warp, and it will be a warp group (4 warps):</p>
+<pre data-language="cpp">if (grp == 1) {
+        // ───────────────────────── softmax + pv warp group ─────────────────────────
+        float m_run = -INFINITY, l_run = 1.0f;
+        int thread_phase_tma[3]={0,0,0}; // barrier phase block on tma
+        int thread_phase_qk[3]={0,0,0}; // barrier phase block on qk
+        int curr_index=0;
+        for (int it = 0; it &lt; npairs; ++it) {
+            mbar_wait(&amp;mbar_tma);
+            mbar_wait(&amp;mbar_qk);
+
+            // step one: read s from tensor memory
+            float s[64];
+            tmem_ld(...);
+            tmem_wait_ld();
+
+            // a) get new max
+            s[j]=scaled_p(...)
+            mx=get_max(...)
+            float m_new = fmaxf(m_run, mx);
+            float alpha = ex2(m_run - m_new);
+
+            // b) get new denom
+            float sum = 0.0f;
+            uint32_t pk[32];
+            #pragma unroll
+            for (int j = 0; j &lt; 32; ++j) {
+                pk[j] = updated_sum(...)
+            }
+            tmem_st32_h32(...pk);
+            float l_new = l_run * alpha + sum;
+            m_run = m_new;
+            l_run = l_new;
+
+            // c) load and adjust O and store it properly if need be
+            if (it &gt; 0) {
+                float ov[64];
+                tmem_ld(tm_o...)
+                tmem_wait_ld();
+                for (int j = 0; j &lt; 64; ++j) ov[j] *= alpha;
+                tmem_st(tm_o...);
+            }
+            tmem_wait_st();
+            sync(...);
+
+            // step two: launch the pv in the same tmem tile
+            if (wsub == 0 &amp;&amp; elect_one()) {
+                uint32_t vs = smem_u32(smem + Q_BYTES + curr_index * STAGE_BYTES + KV_BYTES);
+                mmm_ts(tm_o, v, ...)
+                // step three: signal that the tmem tile and smem stage are free again
+                mma_commit(&amp;mbar_st[curr_index]);    // smem free -&gt; producer
+                mma_commit(&amp;mbar_tmem[curr_index]);  // S free    -&gt; mma
+            }
+            curr_index=(curr_index+1)%NSTAGE;
+        }
+    }</pre>
+<p>Once this warp is done and has accumulated the output, it clears the tiles, both for our SMEM, and our TMEM, and the other two warps can continue producing. This happens all in parallel.</p>
+<p>We benchmark and are now 20% less efficient, at 11,553µs.</p>
+<h3 id="section-14">Kernel 3 (Fixed Max)</h3>
+<p>By writing a kernel that used all of tensor memory, only one CTA from our grid can be scheduled on each SM, since it uses all of its resources, whereas before, the GPU was scheduling two CTAs per SM. With two CTAs per SM, we had some natural parallelism where the GPU would let one CTA run when another CTA was entirely idle. Here, since only one CTA runs per SM, every moment that that CTA has an idle tensor core or softmax unit, we pay that price. Our parallelism is not as good as the natural parallelism the GPU is capable of.</p>
+<p>Our softmax + PV warp group is doing too much work, so we cut it down.</p>
+<figure><a aria-label="Open figure 20 at full resolution · the FlashAttention-2 forward-pass pseudocode" class="enlarge" href="/assets/writing/97bac2ae12bba8d497.jpg"><img alt="the FlashAttention-2 forward-pass pseudocode" decoding="async" height="1789" loading="lazy" src="/assets/writing/97bac2ae12bba8d497.webp" width="4096"/></a><figcaption>the FlashAttention-2 forward-pass pseudocode</figcaption></figure>
+<p>In the Flash Attention algorithm, there is a mathematical need to rescale, but if the maximum is the same within each tile, there would be no need to fetch the output tile from tensor memory, rescale, load it back, and continue the computation. In fact, there would be no need to re-scale at all, saving us precious reads and writes in our hot-path.</p>
+<p>The output is identical to the rescaled version, as freezing the max at the first tile does not make this an approximation. Softmax only cares about the differences between scores, not their absolute size: subtracting any constant from every score gives you the exact same probabilities</p>
+<p>The running-max bookkeeping in normal flash attention is only there to keep the exponentials from growing too large to represent. So as long as no later tile has a score that towers over our first-tile max by a huge margin, for BFloat 16 that range is ~80, the result is exactly the same as full online softmax. Empirically, in real diffusion workloads, the scores across selected tiles simply never spread that far.</p>
+<p>Previously in the code we had done</p>
+<pre data-language="cpp">mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, 16));
+float m_new = fmaxf(m_run, mx);
+float alpha = ex2(m_run - m_new);
+
+// b) get new denom
+float sum = 0.0f;
+uint32_t pk[32];
+#pragma unroll
+for (int j = 0; j &lt; 32; ++j) {
+    pk[j] = updated_sum(...)
+}
+tmem_st32_h32(...pk);
+float l_new = l_run * alpha + sum;
+m_run = m_new;
+l_run = l_new;
+
+// c) adjust O and store it properly if need be
+if (it &gt; 0) {
+    float ov[64];
+    tmem_ld(tm_o...)
+    tmem_wait_ld();
+    for (int j = 0; j &lt; 64; ++j) ov[j] *= alpha;
+    tmem_st(tm_o...);
+}
+tmem_wait_st();
+sync(...);</pre>
+<p>now this turns into</p>
+<pre data-language="cpp"> if (it == 0) m_run = mx;   // fixed-ref: freeze the reference max at iteration 0
+// b) get new denom
+ float sum = 0.0f;
+ uint32_t pk[32];
+ #pragma unroll
+ for (int j = 0; j &lt; 32; ++j) {
+     float p0 = ex2(s[2 * j]     - m_run);
+     float p1 = ex2(s[2 * j + 1] - m_run);
+     sum += p0 + p1;
+     uint32_t u0 = (uint32_t)__bfloat16_as_ushort((bf16)p0);
+     uint32_t u1 = (uint32_t)__bfloat16_as_ushort((bf16)p1);
+     pk[j] = u0 | (u1 &lt;&lt; 16);
+ }
+ tmem_st32_h32(lanebase | tm_address, pk);
+ sum += __shfl_xor_sync(0xffffffffu, sum, 16);
+ l_run += sum;   </pre>
+<p>getting the max of the run only at the first tile, and assuming that there will be no further massive outliers, allows us to skip the alpha rescaling entirely.</p>
+<p>We’re now at 10,788µs e2e.</p>
+<h3 id="section-15">Kernel 4 (Adding PxV Warp)</h3>
+<p>There is still a main problem: one warp group is doing too much work. The same work group is still loading all of the data from tensor memory, getting the max, applying a softmax, storing it back into tensor memory, and then issuing the matrix multiplication for the PxV.</p>
+<p>With the correct setup of a barrier for communication, we could break up the softmax part of the warp from the PxV multiplication.</p>
+<p>This introduces more parallelism. Another warp now waits constantly on the barrier. As soon as the softmax is finished, it will immediately issue the multiplication of the P and V tiles. The softmax workgroup will only take in the data in tensor memory, apply softmax, and load it back to tensor memory.</p>
+<figure><a aria-label='Open figure 21 at full resolution · One Warp Group" (4 consumer warps) does softmax through 3 barriers; a separate "Another Warp" i' class="enlarge" href="/assets/writing/2e5567066518c63d43.jpg"><img alt='One Warp Group" (4 consumer warps) does softmax through 3 barriers; a separate "Another Warp" issues P×V into the O tiles, so softmax and PV run concurrently.' decoding="async" height="764" loading="lazy" src="/assets/writing/2e5567066518c63d43.jpg" width="1410"/></a><figcaption>One Warp Group" (4 consumer warps) does softmax through 3 barriers; a separate "Another Warp" issues P×V into the O tiles, so softmax and PV run concurrently.</figcaption></figure>
+<pre data-language="cpp">// ───────── dedicated PV-issuer warp (warp 2): overlaps QK(it+1)/softmax(it) with PV(it-1) ─────────
+if (wsub == 2 &amp;&amp; elect_one()) {
+    int thread_phase_p[3]={0,0,0};   // wait on P(it) ready from the softmax group
+    int curr_index=0;
+    for (int it = 0; it &lt; npairs; ++it) {
+        mbar_wait(&amp;mbar_p[curr_index], thread_phase_p[curr_index]);
+        thread_phase_p[curr_index]^=1;
+        mma_ts(tm_o, V...)
+        mma_commit(&amp;mbar_st[curr_index]);    // smem free
+        mma_commit(&amp;mbar_tmem[curr_index]);  // S free
+        curr_index=(curr_index+1)%NSTAGE;
+    }
+    mma_commit(mbar_done);   // fires once every PV has landed in O
+}</pre>
+<p>This beats the first CUDA port design, for the first time. But it still does not beat Triton, at 8641µs.</p>
+<h3 id="section-16">Kernel 5 (Adding more softmax warpgroups)</h3>
+<p>We profile our hot path and realize the entire system is bottlenecked by the softmax workgroup.</p>
+<p>The softmax workgroup goes into each P tile, reads all of the data from tensor memory, applies softmax, and writes it out. We have three P tiles in tensor memory, and it processes them in order, one after another.</p>
+<figure><a aria-label="Open figure 22 at full resolution · Iteration 0→1→2 showing a single softmax group filling 1, then 2, then 3 P tiles serially, each" class="enlarge" href="/assets/writing/196e3ac3bf22119788.jpg"><img alt="Iteration 0→1→2 showing a single softmax group filling 1, then 2, then 3 P tiles serially, each behind its own barrier." decoding="async" height="776" loading="lazy" src="/assets/writing/196e3ac3bf22119788.jpg" width="1404"/></a><figcaption>Iteration 0→1→2 showing a single softmax group filling 1, then 2, then 3 P tiles serially, each behind its own barrier.</figcaption></figure>
+<p>However, if we were to actually profile the utilization of our MUFU-Units, we'd realize that they're extremely underutilized, which means with more workers, we could apply more of the softmax units to work.</p>
+<p>We're purely bottlenecked by the fact that we don't have enough workers, so we add more.</p>
+<p>Two more warp-groups to be exact:</p>
+<pre data-language="cpp">// ───────── softmax, 3 groups and 3 tiles ----------
+const int gid = grp; // can be group 0, 1, or 2. 0 is leader
+float m_run = 0.0f, l_run = 0.0f;
+float s[64];
+
+for (int it = gid; it &lt; npairs; it += 3) {
+    int kv0 = kv_list[2 * it];
+    int kv1 = (2 * it + 1 &lt; TOPK) ? kv_list[2 * it + 1] : kv0;
+    mbar_wait(&amp;mbar_qk[gid],...);
+
+    // step one: read s
+    tmem_ld(s...);
+
+    // a) get new max
+    int bs_self = vbs[half ? kv1 : kv0];
+    if (it == 0) {
+      // only leader group, first iter: compute + publish max in smem
+        float mx = -INFINITY;
+        #pragma unroll
+        for (int j = 0; j &lt; 64; ++j) {
+            s[j] = s[j] * qk_scale; //load and apply softmax
+            mx = fmaxf(mx, s[j]); //get max
+        }
+        m_sh[row] = get_max();
+        mbarrier_arrive(...)
+    } else {
+            // two other warp groups are here
+        #pragma unroll
+        for (int j = 0; j &lt; 64; ++j){
+            s[j] = s[j] * qk_scale; //load and apply softmax
+        }
+    }
+
+        // follower groups must wait for the leader to publish max in smem
+    if (it == gid &amp;&amp; it != 0) {
+        mbar_wait(mbar_ref, 0);
+        m_run = m_sh[row]; //get max from leader
+    }
+
+    float sum = 0.0f;
+    // uint32_t pk[32]; must reuse the s registers to prevent spilling
+    #pragma unroll
+    for (int j = 0; j &lt; 32; ++j) {
+        float p0 = ex2(s[2 * j]     - m_run);
+        float p1 = ex2(s[2 * j + 1] - m_run);
+        sum += p0 + p1;
+        ...
+    }
+    tmem_st32_h32(tm_address,s,...);
+    l_run += sum;
+}
+</pre>
+<p>We are finally on-par, within some noise, of triton, and have translated what its compiler does, more or less, under the hood, clocking in at 7,779µs. But in order to fully beat it, we need to do more work.</p>
+<h3 id="section-17">Kernel 6 (Decoupling K,V Production)</h3>
+<p>Both K and V tiles currently share the same barrier in shared memory.</p>
+<p>What follows is not so much an optimization than correcting a wrong design choice. Given that the Ks and Vs are consumed at different stages in the pipeline, it makes no sense to keep the space where the K tile was consumed in the QK stage, to keep that slot idle in shared memory until the V tile gets consumed at the very end.</p>
+<p>We decouple our warp that produces the K tile from the warp that produces the V tile.</p>
+<pre data-language="cpp">int thread_phase_k[3]={1,1,1}; // free barrier: init 1 so the first fill of each slot passes
+int thread_phase_v[3]={1,1,1}; // free barrier: init 1 so the first fill of each slot passes
+// Q loaded once, up front, on its own barrier
+tma_load(q...);
+// while loop and two separate indexers into k and v
+int k_idx=0, v_idx=0;
+while (k_idx &lt; npairs || v_idx &lt; npairs) {
+    char* Kst=0, *Vst=0;
+    if (k_idx &lt; npairs) {
+        int k_0=kv_list[2*k_idx];
+        int k_1=(2*k_idx+1&lt;TOPK) ? kv_list[2*k_idx+1] : k_0;
+        //get tile index
+        int k_tile_idx= k_idx % NSTAGE;
+        //wait on k barrier
+        mbar_wait(&amp;mbar_k[k_tile_idx], thread_phase_k[k_tile_idx]);
+        thread_phase_k[k_tile_idx]^=1;
+        //load k tile
+        tma_load(k_idx,k...);
+        k_idx++;
+    }
+    if (v_idx &lt; npairs) {
+        int v_0=kv_list[2*v_idx];
+        int v_1=(2*v_idx+1&lt;TOPK) ? kv_list[2*v_idx+1] : v_0;
+        //get v index
+        int v_tile_idx= v_idx % NSTAGE;
+        //wait on v barrier
+        mbar_wait(&amp;mbar_v[v_tile_idx], thread_phase_v[v_tile_idx]);
+        thread_phase_v[v_tile_idx]^=1;
+        //load v tile
+        tma_load(v_idx,v...);
+        v_idx++;
+    }
+}</pre>
+<figure><a aria-label="Open figure 23 at full resolution · K and V tiles are consumed at two separate ends of the pipeline" class="enlarge" href="/assets/writing/fe6d2916f8152d89cc.jpg"><img alt="K and V tiles are consumed at two separate ends of the pipeline" decoding="async" height="1012" loading="lazy" src="/assets/writing/fe6d2916f8152d89cc.jpg" width="1410"/></a><figcaption>K and V tiles are consumed at two separate ends of the pipeline</figcaption></figure>
+<p>We land, for the first time, under 7ms, at 6,564µs!</p>
+<h3 id="section-18">Kernel 7, 8, 9 (Polishing the hot path)</h3>
+<p>Our kernel has multiple lines of code doing global loads:</p>
+<pre data-language="cpp">const int* kv_list = q2k_index + (long)(h * q_tiles + q_blk) * TOPK;
+...
+int k_0 = kv_list[2 * k_idx];
+int k_1=(2*k_idx+1&lt;TOPK) ? kv_list[2*k_idx+1] : k_0;</pre>
+<p>If the KV list is stored already in smem, we would be able to replace a global memory read for a shared memory read. At one read per iteration per warp, and that there are 78 iterations of these…</p>
+<pre data-language="cpp">if (tid &lt; TOPK) {
+    int kv = kv_list[tid];
+    bs_sh[tid] = vbs[kv];
+}  // stage list+sizes once</pre>
+<p>Above replacement lands us at 6,374µs.</p>
+<p>Our code also takes each score and multiplies it with the scale factor, then does the summation operation.</p>
+<pre data-language="cpp">#pragma unroll
+for (int j = 0; j &lt; 64; ++j){
+    s[j] = s[j] * qk_scale; //load and apply softmax
+}
+...
+float sum = 0.0f;
+#pragma unroll
+for (int j = 0; j &lt; 32; ++j) {
+    float p0 = ex2(s[2 * j]     - m_run);
+    float p1 = ex2(s[2 * j + 1] - m_run);
+    sum += p0 + p1;
+    ...</pre>
+<p>This is sub-optimal, because we are launching multiplication and addition as two separate instructions. Alternatively, if we use the fused operation fmaf:</p>
+<pre data-language="cpp">float p0 = ex2(fmaf(s[2*j], qk_scale, -mref));
+float p1 = ex2(fmaf(s[2*j+1], qk_scale, -mref));</pre>
+<p>We shave off so many cycles that we're 10% faster, at 5841µs. Finally, we now pipeline even the reads from shared memory.</p>
+<p>Building on kernel 6, we now eliminate even the latency of reading from SMEM by prefetching the next indices:</p>
+<pre data-language="cpp">int thread_phase_k[3]={1,1,1}; // free barrier: init 1 so the first fill of each slot passes
+int thread_phase_v[3]={1,1,1}; // free barrier: init 1 so the first fill of each slot passes
+// Q loaded once, up front, on its own barrier
+tma_load(q...);
+// while loop and two separate indexers into k and v
+int k_idx=0, v_idx=0;
+int k_0=kv_list[2*k_idx];
+int k_1=kv_list[2*k_idx+1];
+int next_k_0, next_k_1;
+
+while (k_idx &lt; npairs || v_idx &lt; npairs) {
+    char* Kst=0, *Vst=0;
+    if (k_idx &lt; npairs) {
+        int next_k_0=kv_list[(2+1)*k_idx];
+        int next_k_1=kv_list[(2+1)*k_idx+1];
+        //get tile index using k_0 and k_1
+        ...
+        //wait on k barrier
+        ...
+        //load k tile
+        ...
+        k_0, k_1 = next_k_0, next_k_1
+    }
+    ...
+}</pre>
+<p>We’re now at 5294µs.</p>
+<h3 id="section-19">Kernel 10 (Persistent Kernels)</h3>
+<p>This is the largest refactor, and the largest paradigm shift. For simplicity, let us assume the GPU has 2 SMs, and 4 query tiles.</p>
+<p>Originally, we would have launched:</p>
+<pre data-language="cpp">dim3 grid(S_q / BLOCK_M, B * H, 1);</pre>
+<p>That is: one CTA per query tile, each performing the QKV operations for one tile, before dying. Then the GPU launches the next wave of CTAs, to do the next wave of tiles.</p>
+<p>But each CTA has to pay the price of filling its shared memory with all 6 tiles, and then draining them at the very end. During the filling and draining stage, the tensor cores are not fully utilized, since the pipe is not flush. To visualize:</p>
+<p>The first stage of inefficiency:</p>
+<figure><a aria-label="Open figure 24 at full resolution · at Timestep 0 almost every tensor core is idle, and it takes until Timestep 2-3 for tiles to re" class="enlarge" href="/assets/writing/e1e972054932769189.jpg"><img alt="at Timestep 0 almost every tensor core is idle, and it takes until Timestep 2-3 for tiles to reach and steadily feed all of them" decoding="async" height="836" loading="lazy" src="/assets/writing/e1e972054932769189.jpg" width="1406"/></a><figcaption>at Timestep 0 almost every tensor core is idle, and it takes until Timestep 2-3 for tiles to reach and steadily feed all of them</figcaption></figure>
+<p>The second stage of inefficiency is the same, but in reverse (as the last tiles exit at Timesteps n-3 → n, the tensor cores go idle). A B200 has 148 SMs, and our input has 624 query tiles per head, and 40 heads; in reality, we have 24,960 tiles total, and with 148 SMs, that’s 169 waves of launches.</p>
+<p>Per tile, each CTA cold-starts the rings. The producer must land ~3 pairs (3 K + 3 V = 6 TMA loads) before the tensor core is fed steadily. There’s a total of 78 loads all in all to be made. That’s 7.7% of the time where the tensor cores aren’t fed in a stable fashion. This is the pipeline fill stage. The last 3 pairs' PV finish with no next-tile QK to overlap, which is another 3 pairs. This is the pipeline drain stage. Fill and drain together means we spend only 85% of our time with a flush pipeline, and 15% idle.</p>
+<p>The solution is a persistent kernel.  In a persistent kernel, you launch just as many CTAs as you have SMs. Each CTA stays on the GPU for the duration of the algorithm, and dies only when the problem is completed.</p>
+<figure><a aria-label="Open figure 25 at full resolution · Persistent kernel: launch exactly as many CTAs as SMs" class="enlarge" href="/assets/writing/a772acec9284984d79.jpg"><img alt="Persistent kernel: launch exactly as many CTAs as SMs" decoding="async" height="778" loading="lazy" src="/assets/writing/a772acec9284984d79.jpg" width="1408"/></a><figcaption>Persistent kernel: launch exactly as many CTAs as SMs</figcaption></figure>
+<p>In our case, we launch exactly as many CTAs as we have SMs.</p>
+<pre data-language="cpp">dim3 grid(148, 1, 1);</pre>
+<p>Where before each CTA calculated its tiling index as</p>
+<pre data-language="cpp">const int q_blk = blockIdx.x;
+const int hz    = blockIdx.y;
+const int b     = hz / H;
+const int h     = hz % H;</pre>
+<p>We now do a persistent loop around each CTA:</p>
+<pre data-language="cpp">for (int tile = blockIdx.x; tile &lt; ntiles_total; tile += gridDim.x) {
+    const int q_blk = tile % q_tiles;
+    const int hz = tile / q_tiles;
+    const int b = hz / H;
+    const int h = hz % H;
+    const int* kv_list = q2k_index + (long)(h * q_tiles + q_blk) * TOPK;</pre>
+<p>And just like that, we are able to not drain.</p>
+<p>With the persistent loop, the SM immediately pulls the Next Q Tiles (purple/blue Mario) into the pipe as the current tile's work finishes</p>
+<p>The measured tensor core-utilization before this change was 62%. After was 71%. This is around 13% relative…not bad for our 15% guess at the beginning. We end at 4719µs. Huge compared to the 7,444µs we started with, a ~1.6x improvement.</p>
+<h2 id="section-20">Remaining Optimizations</h2>
+<p>These are all summarized here, deep-dives have their own separate blogs.</p>
+<h3 id="section-21">Kernel Fusions</h3>
+<ul><li>Adaptive LayerNorm modulation (AdaLN)</li><li>RMS Norm</li><li>Gated residual add</li></ul>
+<p>Normalization is a technique used during training to keep the gradients from vanishing, and during inference, to realign the distribution so that no one layer has too great an effect. It’s a series of scaling, shifting, division…</p>
+<p>In eager PyTorch, each of these launches its own CUDA kernel, each one re-streaming the full intermediate tensor through HBM, and each one paying a kernel launch tax.</p>
+<p>Instead, we fuse these kernels into one triton kernel. It takes in the data once, does all the computations it needs, and then outputs the final result back to global memory. Take RMS norm as an example:</p>
+<pre data-language="python">rms=torch.sqrt(x.pow(2).mean+eps)
+x_norm=learned_weight*(x/rms)</pre>
+<p>1. RMSNorm (Q/K normalization)</p>
+<p>In eager mode that one line fans out into ~6 separate CUDA kernels:</p>
+<ul><li>Move X to the GPU, square it, move X’ back</li><li>Move X’ to the GPU, find its average, move X’’ back</li><li>Move X’’ to the GPU, add the epsilon, move X’’’ back</li><li>…</li></ul>
+<p>There are 640 such kernels per run (q/k normalization in self and cross attention, x40 layers x4 steps). We replace all of this with one triton kernel:</p>
+<pre data-language="python">@triton.jit
+def rms_norm_fused(X, Y, W, stride, N, eps, BLOCK: tl.constexpr):
+    row = tl.program_id(0)
+    X += row * stride
+    Y += row * stride
+    #step 1: rms=torch.sqrt(x.pow(2).mean+eps)
+    ssq = tl.zeros((), tl.float32)
+    for off in range(0, N, BLOCK):
+        c = off + tl.arange(0, BLOCK)
+        x = tl.load(X + c, mask=c &lt; N).to(tl.float32)
+        ssq += tl.sum(x * x)
+    rms = tl.sqrt(ssq / N + eps)
+    #step 2: x_norm=learned_weight*(x/rms)
+    for off in range(0, N, BLOCK):
+        c = off + tl.arange(0, BLOCK);
+        m = c &lt; N;
+        x = tl.load(X + c, mask=m);
+        w = tl.load(W + c, mask=m);
+        final=x/rms * w;
+        tl.store(Y + c, final.to(x.dtype), mask=m)</pre>
+<figure><a aria-label="Open figure 26 at full resolution · Eager PyTorch vs Triton trace" class="enlarge" href="/assets/writing/24034fa1e8745a003b.jpg"><img alt="Eager PyTorch vs Triton trace" decoding="async" height="746" loading="lazy" src="/assets/writing/24034fa1e8745a003b.webp" width="2048"/></a><figcaption>Eager PyTorch vs Triton trace</figcaption></figure>
+<p>In a similar fashion, we apply the same technique to the fused LayerNorm + AdaLN modulation, and the Fused multiply-add (modulation gate * output + residual).</p>
+<h3 id="section-22">Time Step Distillation</h3>
+<p>Timestep distillation reduces the number of denoising steps a diffusion model needs at inference time, compressing 40 steps down to 4 while preserving output quality. For video models, we apply Distribution Matching Distillation (DMD2) as our core training algorithm.</p>
+<p>Rather than matching individual denoising steps, DMD2 trains a student model to match the distribution of outputs from a teacher model. The objective minimizes the KL divergence between the two</p><div class="scroll"><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mtext>KL</mtext></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mtext>fake</mtext></msub><mi mathvariant="normal">∥</mi><msub><mi>p</mi><mtext>real</mtext></msub><mo stretchy="false">)</mo><mo>=</mo><msub><mi mathvariant="double-struck">E</mi><mrow><mi>x</mi><mo>∼</mo><msub><mi>p</mi><mtext>fake</mtext></msub></mrow></msub><mrow><mo fence="true">[</mo><mi>log</mi><mo>⁡</mo><mfrac><mrow><msub><mi>p</mi><mtext>fake</mtext></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><mrow><msub><mi>p</mi><mtext>real</mtext></msub><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo></mrow></mfrac><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">D_{\text{KL}}(p_{\text{fake}} \| p_{\text{real}}) = \mathbb{E}_{x \sim p_{\text{fake}}} \left[ \log \frac{p_{\text{fake}}(x)}{p_{\text{real}}(x)} \right]</annotation></semantics></math></div>
+<p>where p_real is the teacher's output distribution and p_fake is the fake model’s. Training involves three components updated in alternation: the student generator, a fake score model that prevents mode collapse, and a GAN discriminator that sharpens fine-grained details. A two-timescale update rule (TTUR) keeps the fake score model updated 5× more frequently than the generator, ensuring stable gradient estimates throughout training.</p>
+<p>For video generation, X represents a full clip rather than a single frame, and the sequence length grows by an order of magnitude compared to image generation. To keep attention over the full temporal-spatial context tractable, we use sequence parallelism, distributing the long context across multiple devices during training.</p>
+<h3 id="section-23">Quantization</h3>
+<p>Going from BF16 to FP4 is the last big lever in the stack. On a B200, 4-bit floating point roughly doubles the tensor-core throughput of FP8 and quadruples that of BF16 (it shrinks every weight to a quarter of its size). Once we optimize attention, the DiT becomes dominated by linear-layer FLOPs, so moving those GEMMs to NVFP4 is where the speedup comes from.</p>
+<p>We move:</p>
+<ul><li>all attention projections</li><li>FFN projections</li><li>VSA coarse gate</li></ul>
+<p>to NVFP4 (440 quantized GEMMs per expert).</p>
+<p>Everything else, including the attention matmuls (Q.K, P.V) in VSA, stays in BF16.</p>
+<h2 id="section-24">Results</h2>
+<p>We started at 133 seconds and ended with, for end-to-end warm generation at 480p (embedding + 4-step DiT + VAE decode), 1 B200, trained VSA gates, a whopping 2.5s (we generate video nearly twice as fast as it plays back), with unchanged output quality. </p>
+<p>Ultimately, our goal was to make our runtime the foundation for the next wave of interactive, consumer, prosumer, and, eventually, real-time creative tools.</p>
+<p>We're releasing a live public endpoint in the coming weeks, open to anyone, anywhere, at ZERO cost, keep an eye out for the drop at <a href="http://baseten.co/video">baseten.co/video</a> (or message me directly if you want a dedicated endpoint!)</p>
+{% endraw %}

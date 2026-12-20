@@ -1,0 +1,231 @@
+{% raw %}
+<div>
+<p>How does <a href="https://research.google/blog/turboquant-redefining-ai-efficiency-with-extreme-compression/">TurboQuant</a> actually work? Is it worth the hype? Is it any different from modern quantization techniques like Nvidia's FP4?</p>
+<figure><a aria-label="Open figure 1 at full resolution · polar" class="enlarge" href="/assets/writing/4b1376105c024d3a11.jpeg"><img alt="polar" decoding="async" height="727" loading="eager" src="/assets/writing/4b1376105c024d3a11.webp" width="1600"/></a></figure><div>
+<p>Conditioning of PolarQuantTo understand TurboQuant, one must first understand PolarQuant:</p>
+<figure>
+<blockquote>
+<p>a novel quantization method employing random preconditioning and polar transformation. Our method transforms the KV embeddings into polar coordinates using a recursive algorithm and then quantizes resulting angles. The long-context evaluation demonstrates that PolarQuant compresses the KV cache by over 4.2x</p></blockquote></figure>
+<p>That's a lot to take in. Let's break it down. From the very beginning:</p></div><div>
+<h2 id="kv-cache-the-problem">KV Cache: The problem</h2></div>
+<figure><a aria-label="Open figure 2 at full resolution · Attention is all you need" class="enlarge" href="/assets/writing/d1776403fc85734b07.png"><img alt="Attention is all you need" decoding="async" height="1008" loading="lazy" src="/assets/writing/d1776403fc85734b07.webp" width="1600"/></a></figure>
+<p>Every transformer-based LLM computes attention the same way. For each token, the model produces three vectors: a query (what am I looking for?), a key (what do I contain?), and a value (what information do I carry). Attention scores are computed as softmax(Q·K^T/√d)·V : the query dot-products every key to figure out which tokens matter, then takes a weighted sum of the values.</p>
+<figure><a aria-label="Open figure 3 at full resolution · Attention KV cache" class="enlarge" href="/assets/writing/4b6adc72f36127992a.png"><img alt="Attention KV cache" decoding="async" height="1008" loading="lazy" src="/assets/writing/4b6adc72f36127992a.webp" width="1600"/></a></figure>
+<p>The trick that makes autoregressive generation fast is KV caching. Once a token's key and value vectors are computed, they never change for a given sequence. So you store them and reuse them for every future token in that request. The problem: this cache grows linearly with sequence length. Every new token adds one key vector and one value vector per layer per head. For Llama-3.1-8B with 32 layers, 8 KV heads, head dimension 128, and 128K context: that's 128,000 × 32 × 8 × 128 × 2 (K and V) × 2 bytes (FP16) = 16 GB of KV cache alone. For a single user session. Add a bunch more concurrent sessions on the same GPU and the KV cache becomes the memory bottleneck.</p>
+<figure><a aria-label="Open figure 4 at full resolution · kv cache and memory requirement" class="enlarge" href="/assets/writing/1fa5904aa49e04fa1c.png"><img alt="kv cache and memory requirement" decoding="async" height="979" loading="lazy" src="/assets/writing/1fa5904aa49e04fa1c.webp" width="1600"/></a></figure><div>
+<h2 id="quantization-existing-solutions">Quantization: Existing solutions</h2></div>
+<p>Currently, the most aggressive quantization solution is NVFP4 two layer quantization. This was covered in previous posts, but, to give a brief overview, here's how it works:</p>
+<figure><a aria-label="Open figure 5 at full resolution · NVFP4 two layer quantization" class="enlarge" href="/assets/writing/caeef5155066e932ce.png"><img alt="NVFP4 two layer quantization" decoding="async" height="1008" loading="lazy" src="/assets/writing/caeef5155066e932ce.webp" width="1600"/></a></figure>
+<p>You scan through the entire matrix. You find the global maximum value in the matrix. You then find the maximum value for each block of 16 elements. This gives you a local and global granularity. You divide the number down by the local maximum, and you divide the scales by the global maximum. You then cast the numbers into the closest 4-bit bucket. You do this for both matrices (weights and activations). You multiply the two, making use of specialized cores, which internally will take your scaling factors, reconstruct them, and multiply the result of your matrix multiplication with the inverse of the scaling factors to yank them back into full-precision.</p><div>
+<h2 id="the-bucketing-problem">The bucketing problem</h2></div><div>
+<p>Every quantization method is, at its core, a mapping. You take a continuous number and assign it to the nearest bucket. With 4 bits you have 16 buckets. With 2 bits you have 4. The problem isn't the mapping itself: it's that you need to know where to place the buckets, and that requires measuring your data first.</p>
+<p>For each block of values, you compute a scale factor (max value) and a zero-point (offset), store them in full 16-bit precision alongside your quantized values, and use them to reconstruct later. These normalization constants are pure overhead. One outlier corrupts the entire block's precision.</p></div>
+<figure><a aria-label="Open figure 6 at full resolution · The Bucketing Problem" class="enlarge" href="/assets/writing/aebcec604dddf584ca.png"><img alt="The Bucketing Problem" decoding="async" height="1008" loading="lazy" src="/assets/writing/aebcec604dddf584ca.webp" width="1600"/></a></figure><div>
+<p>How can we fix bucket problem?</p>
+<p>What if we knew the distribution of our data ahead of time? What if we could guarantee that all values cluster in a predictable, tight range?</p>
+<p>But...there exists <em>no way</em> through which we can somehow magically manipulate our data into a tightly clustered distribution to ensure that we can map it effectively. so we pay the price of 2-layered quantization. we accept this mediocrity at face value.</p></div><div>
+<h2 id="polarquant">PolarQuant</h2></div><div>
+<p>The authors at Google Research argue that they *could*, in fact, manipulate the data into a tightly clustered distribution. But how?They state 2 properties of multivariate normal random variables:</p>
+<ul><li>
+<p>Multiply any fixed vector by a random matrix with bell curve entries. The output is a multivariate Gaussian centered at zero, with variance equal to the squared length of the original vector.</p></li></ul><strong>Placeholder: <!-- -->ContentMathRecord (block)</strong>{
+  "node": {
+    "type": "block",
+    "item": "KW09_E1FQeKRKWWDR6HksA"
+  },
+  "record": {
+    "__typename": "ContentMathRecord",
+    "id": "KW09_E1FQeKRKWWDR6HksA",
+    "formula": "S⋅x∼N(0,∥x∥2⋅Im)"
+  }
+}
+<ul><li>
+<p>If every coordinate of a vector is drawn from a standard bell curve, the length of that vector follows a generalized gamma distribution. In high dimensions, this length concentrates tightly around √d.</p></li></ul><strong>Placeholder: <!-- -->ContentMathRecord (block)</strong>{
+  "node": {
+    "type": "block",
+    "item": "e6ptNeu_SoKtEYZS3cxr4Q"
+  },
+  "record": {
+    "__typename": "ContentMathRecord",
+    "id": "e6ptNeu_SoKtEYZS3cxr4Q",
+    "formula": "fR(r)=22d/2⋅Γ(d/2)rd−1exp⁡(−r2/2)"
+  }
+}
+<p>We will do something more elegant than a proof. We will code.</p><div>python<div></div>
+<pre>def fact1_gaussian_norms():
+    torch.manual_seed(0)
+    dims = [16, 64, 128, 512]
+    n_samples = 10000
+    fig, axes = plt.subplots(1, len(dims), figsize=(5 * len(dims), 5))
+    for ax, d in zip(axes, dims):
+        x = torch.randn(n_samples, d)
+        norms = torch.norm(x, dim=1).numpy()</pre></div></div>
+<figure><a aria-label="Open figure 7 at full resolution · fact1" class="enlarge" href="/assets/writing/2e143d9bfe1bef291d.png"><img alt="fact1" decoding="async" height="1008" loading="lazy" src="/assets/writing/2e143d9bfe1bef291d.webp" width="1600"/></a></figure><div>
+<p>Distribution proof of fact 1</p><div><div></div>
+<pre>    tokenizer = AutoTokenizer.from_pretrained("gpt2")
+    model = GPT2LMHeadModel.from_pretrained("gpt2")
+    model.eval()
+    text = "Baseten has the best performance engineers"
+    input_ids = tokenizer.encode(text, return_tensors="pt")
+
+    with torch.no_grad():
+        outputs = model(input_ids, use_cache=True)
+        K = outputs.past_key_values[5][0][0]
+
+    x = K[0, 5]
+    d = x.shape[0]
+    norm_x = torch.norm(x).item()
+
+    n_trials = 10_000
+    torch.manual_seed(0)
+
+    S_all = torch.randn(n_trials, d, d)  # 10K different random matrices
+    y_all = torch.bmm(S_all, x.unsqueeze(0).unsqueeze(-1).expand(n_trials, d, 1))
+    y_all = y_all.squeeze(-1) </pre></div>
+<p>Proving the second fact, that for any vector x, if S is a random matrix with i.i.d. normal entries, the vector matrix product has a multivariate normal distribution, is just as simple. We pick one token, in this case head 0, layer 5, token 5. It has 64 dimensions. In this case, this token happens to have a norm of 9.85.</p>
+<p>We then draw 10k random matrices. We multiply each of these randomized matrices with the vector x. We then analyze the distributions of each dimension.</p></div>
+<figure><a aria-label="Open figure 8 at full resolution · fact2" class="enlarge" href="/assets/writing/777044961bc8d9c892.png"><img alt="fact2" decoding="async" height="1008" loading="lazy" src="/assets/writing/777044961bc8d9c892.webp" width="1600"/></a></figure><div>
+<p>This proves to us that, after random preconditioning, vectors behave like Gaussians. Every feature of the vector, sampled across all the products, follow the distribution of a normal random variable.</p>
+<p>Satisfied with the above and having seen it work, we can begin to develop some intuition for it.</p>
+<p>So we've established two things. First, multiplying any vector by a random matrix produces Gaussian output. Second, the length of a Gaussian vector concentrates tightly around √d. But what does pre-conditioning actually do?</p>
+<p>Well, it just combines the above two facts. It generates a random matrix S, and multiplies it by our vector to generate an output that is, in theory, a multivariate Gaussian centered at 0. This means that every coordinate of our new resultant vector acts as though it had been sampled from a standard bell curve.</p>
+<p>By the first fact, the length of our vector (or any vector sampled from a standard bell curve for that matter) follows a generalized gamma distribution, which, in high dimensions, guarantees that this length concentrates tightly around √d.</p>
+<p>If we apply this to our stored KV cache, our stored K matrix and V matrix, each coordinate in the KV embedding will behave *as though* it were drawn from the same bell curve. Each a random variable drawn from the normal distribution.</p></div>
+<figure><a aria-label="Open figure 9 at full resolution · Rotation clustering vectors" class="enlarge" href="/assets/writing/39f4dd79799537af63.jpeg"><img alt="Rotation clustering vectors" decoding="async" height="727" loading="lazy" src="/assets/writing/39f4dd79799537af63.webp" width="1600"/></a></figure><div>
+<h2 id="why-does-this-matter">Why does this matter</h2></div><div>
+<p>Now we get into the crux of the algorithm.</p>
+<figure>
+<blockquote>
+<p>At a high level, our approach begins by grouping pairs of coordinates of a d-dimensional vector x and transforming each pair into 2D polar coordinates. This produces d/2 radius and angle pairs. Next, we gather d/2 of radii and apply the polar transform to them. This procedure is recursively repeated log(d) times and the final output consists of a single final radius and a collection of 1,2,4,...,d/2-dimensional angle vectors.</p></blockquote></figure>
+<p>So we convert from cartesian and polar. This is easy...when we have two coordinates...</p>
+<p>But how do we convert d_embed coordinates? Simple really. Just pair them into groups of 2 coordinates, and each (x1,x2) pair becomes a (r, Θ) pair. You then have a list of d_embed/2 radii and d_embed/2 Θ's. Store the Θ's away. Take all the radii. They become our new coordinate pairs (r1, r2). Each pair becomes converted into (R, Θ). You then have a list of d_embed/4 radii and d_embed/4 Θ's Store the Θ's away. Take all the radii. They become our new coordinate pairs... I think this is why they made for loops. You get the idea. We keep going till the very last pair, the very last R and Θ.</p></div>
+<figure><a aria-label="Open figure 10 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/4e1d4ea29a02f25ada.jpeg"><img alt="Polar quantization bubbling up" decoding="async" height="635" loading="lazy" src="/assets/writing/4e1d4ea29a02f25ada.webp" width="1600"/></a></figure><div>
+<p>Now, if I haven't lost you, let's think back to what our x1 and x2 (or any pair) of our values will be. After pre-conditioning, they both have the same variance, the same mean, and are drawn from the same N(0, σ²) for some σ, distribution.</p>
+<p>What operation are we doing? </p><div><span class="katex-display"><math display="block"><semantics><mrow><mi>a</mi><mi>r</mi><mi>c</mi><mi>t</mi><mi>a</mi><mi>n</mi><mo>(</mo><mi>x</mi><mn>2</mn><mi>/</mi><mi>x</mi><mn>1</mn><mo>)</mo></mrow><annotation encoding="application/x-tex">arctan(x2/x1) </annotation></semantics></math></span></div>
+<p>What is x2/x1? </p>
+<p>Well, when you divide two numbers sampled from the same distribution, the ratio is statistically going to tend to 1. and arctan(1) = π/4 = 45°.</p>
+<p>The lemma derived for this in the paper is:</p><strong>Placeholder: <!-- -->ContentMathRecord (block)</strong>{
+  "node": {
+    "type": "block",
+    "item": "ISLCjjXqRoK2t4su_iJurA"
+  },
+  "record": {
+    "__typename": "ContentMathRecord",
+    "id": "ISLCjjXqRoK2t4su_iJurA",
+    "formula": "fΘ(θ)=Γ(d)2d−2⋅Γ(d/2)2⋅sin⁡d−1(2θ),E[Θ]=π/4andVar(Θ)=O(1/d)"
+  }
+}
+<p>That's the first level. But they can still vary. Angles can vary from anywhere between 0 to 2π (either coordinate x2 or x1 could have been negative), but we both agree that these angles are *centered* around π/4.</p>
+<p>Now we get to level 2. Level 1 gave us radius, angle pairs. We take all the radii, and we bring them to the next level.</p>
+<p>Now things get interesting. We do arctan(r₂/r₁). Each radius is √(x₁² + x₂²) of two different pairs from the previous level. This means that the possibility that either radius is negative is 0. We are guaranteed to have values exclusively between 0 and π/2. So we do our math, and for each radii pair, we produce a new radius and angle. At level 1, raw coordinates could be negative, so angles spanned the full [0, 2π). Now, radii are always positive, so the angle we produce is locked into [0, π/2]. The angle literally cannot stray as far as the previous level. Also, the angles produced here are even more tightly centered around π/4 than the previous level. Why so?</p>
+<p>As we keep recursing, each radius becomes the norm of a longer sub-vector. At level 2, each radius summarizes 2 coordinates (r₁ = √(x₁² + x₂²), and r₂ = √(x₃² + x₄²)). If r₃ = √(r₁² + r₂²), that's √(x₁² + x₂² + x₃² + x₄²). Why does this matter?</p>
+<p>Fact 1 told us: the longer the sub-vector, the more tightly its norm concentrates around its expected value. We can graphically see this:</p></div>
+<figure><a aria-label="Open figure 11 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/7a2b4a977ac199b697.jpeg"><img alt="Distributions visualized in Desmos" decoding="async" height="804" loading="lazy" src="/assets/writing/7a2b4a977ac199b697.webp" width="1600"/></a></figure><div>
+<p>At level 3, each radius summarizes 4. At level 4, each radius summarizes 8. And Fact 1 told us: the longer the sub-vector, the more tightly its norm concentrates around its expected value. A 2D norm can still vary a lot. An 8D norm barely varies at all. So when you divide two 8D norms, the ratio is extremely close to 1, and arctan is extremely close to 45°.</p>
+<p>Level 3 pairs radii that are norms of 4D sub-vectors (d=4 curve, narrower, angles tighter). Level 4 pairs radii of 8D sub-vectors (d=8, even tighter).</p>
+<p>Level 7 is a 128D vector, you're pairing norms of 64D sub-vectors. Basically constant at 45 degrees. Can be quantized with one bit / basically needs one bucket as they all map to same value.</p>
+<p>This is what Lemma 2 captures. The distribution at level ℓ is:</p>
+<p>The joint distribution of a Gaussian vector's polar angles factors into independent per-level distributions where level 1 is uniform, and levels 2+ follow sin^(2^(ℓ-1)-1) which peaks harder at π/4 with each level.</p>
+<p>And here's the scary math that says this:</p><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><mrow><mi>R</mi><mo>,</mo><msub><mi>Ψ</mi><mi>d</mi></msub></mrow></msub><mo>(</mo><mi>r</mi><mo>,</mo><msub><mi>ψ</mi><mi>d</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>)</mo><mo>=</mo><msub><mi>f</mi><mi>R</mi></msub><mo>(</mo><mi>r</mi><mo>)</mo><mo>⋅</mo><munderover><mo>∏</mo><mrow><mi>ℓ</mi><mo>=</mo><mn>1</mn></mrow><mrow><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>2</mn></msub><mi>d</mi></mrow></munderover><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup></msub><mtext> ⁣</mtext><mrow><mo>(</mo><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup><mo>)</mo></mrow></mrow><annotation encoding="application/x-tex">f_{R, \Psi_d}(r, \psi_d(x)) = f_R(r) \cdot \prod_{\ell=1}^{\log_2 d} f_{\psi^{(\ell)}}\!\left(\psi^{(\ell)}\right)</annotation></semantics></math></span></div><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mn>1</mn><mo>)</mo></mrow></msup></msub><mo>:</mo><mo>[</mo><mn>0</mn><mo>,</mo><mn>2</mn><mi>π</mi><msup><mo>)</mo><mrow><mi>d</mi><mi>/</mi><mn>2</mn></mrow></msup><mo>→</mo><mo>(</mo><mn>2</mn><mi>π</mi><msup><mo>)</mo><mrow><mo>−</mo><mi>d</mi><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">f_{\psi^{(1)}}: [0, 2\pi)^{d/2} \to (2\pi)^{-d/2}</annotation></semantics></math></span></div><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup></msub><mo>(</mo><mi>ψ</mi><mo>)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>d</mi><mi>/</mi><msup><mn>2</mn><mi>ℓ</mi></msup></mrow></munderover><mfrac><mrow><mi>Γ</mi><mo>(</mo><msup><mn>2</mn><mi>ℓ</mi></msup><mo>−</mo><mn>1</mn><mo>)</mo></mrow><mrow><msup><mn>2</mn><mrow><msup><mn>2</mn><mrow><mi>ℓ</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>2</mn></mrow></msup><mo>⋅</mo><mi>Γ</mi><mo>(</mo><msup><mn>2</mn><mi>ℓ</mi></msup><mo>−</mo><mn>2</mn><msup><mo>)</mo><mn>2</mn></msup></mrow></mfrac><msup><mrow><mi>sin</mi><mo>⁡</mo></mrow><mrow><mo>(</mo><msup><mn>2</mn><mrow><mi>ℓ</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn><mo>)</mo></mrow></msup><mo>(</mo><mn>2</mn><msub><mi>ψ</mi><mi>i</mi></msub><mo>)</mo></mrow><annotation encoding="application/x-tex">f_{\psi^{(\ell)}}(\psi) = \prod_{i=1}^{d/2^\ell} \frac{\Gamma(2^{\ell}-1)}{2^{2^{\ell-1}-2} \cdot \Gamma(2^\ell - 2)^2} \sin^{(2^{\ell-1}-1)}(2\psi_i)</annotation></semantics></math></span></div></div><div>
+<h2 id="the-algorithm">The algorithm</h2></div>
+<p>First, we construct the rotation matrix. This part's simple enough. A random matrix, with Gram-Schmidt applied on top, is stored and reused across the board.</p>
+<figure><a aria-label="Open figure 12 at full resolution · Algorithm Part 1" class="enlarge" href="/assets/writing/331a8d103dbbf51e26.jpeg"><img alt="Algorithm Part 1" decoding="async" height="605" loading="lazy" src="/assets/writing/331a8d103dbbf51e26.webp" width="1600"/></a></figure><div>
+<p>Use the rotation matrix to precondition, and then apply the polar transformation as shown in the figure above.</p><div>python<div></div>
+<pre>    r = y.clone()
+    angles = []
+
+    for level in range(n_levels):
+
+        a = r[0::2]  # even indices: r^(ℓ-1)_{2j-1}
+        b = r[1::2]  # odd indices:  r^(ℓ-1)_{2j}
+
+        # ψ_j^(ℓ) = atan2(r_{2j}, r_{2j-1})
+        level_angles = torch.atan2(b, a)
+
+        if level == 0:
+            # l 1: raw coordinates can be negative [0, 2π)
+            level_angles = level_angles % (2 * np.pi)
+        # l 2+: radii are always positive
+
+        # r_j^(ℓ) = ||r_{2j-1:2j}||_2
+        new_r = torch.sqrt(a**2 + b**2)
+
+        angles.append(level_angles)
+        r = new_r  # carry radii to next level
+
+    return angles, r  # output r^(log2 d), ψ^(1)...ψ^(log2 d)</pre></div>
+<p>Then, we build our codebooks. What are these? Recall from lemma 2, our angles at each level follow a known distribution. This right here is the whole trick. All the math we did, was to get to a point where we can say:</p>
+<figure>
+<blockquote>
+<p>I know the exact distribution my data (angles) will follow at each level. This means I know exactly where my optimal quantization buckets fall <em>ahead of time. </em>This means I can pay the price of <em>online</em> quantization once, offline, before any inference takes place. I will store my bucket values (centroids) in look-up tables, which I will keep on SMEM. When it is time to quantize, I'll simply look up the closest bucket.</p></blockquote></figure><div>python<div></div>
+<pre>codebooks = [
+        build_codebook(n_bits=4, lo=0, hi=2*np.pi, level=0),  # level 1: 16 entries
+        build_codebook(n_bits=2, lo=0, hi=np.pi/2, level=1),  # level 2: 4 entries
+        build_codebook(n_bits=2, lo=0, hi=np.pi/2, level=2),  # level 3: 4 entries
+        build_codebook(n_bits=2, lo=0, hi=np.pi/2, level=3),  # level 4: 4 entries
+    ]</pre></div><div>python<div></div>
+<pre>def build_codebook:
+    exponent = (1 &lt;&lt; level) - 1  # 2^(l-1) - 1
+    sin2theta = torch.sin(2 * theta)
+    angles_pdf = torch.pow(sin2theta.clamp(min=0), exponent)</pre></div>
+<p>We now have say 10k numbers, each one says how likely an angle will exist here. At π/4 it'll be high, else low (according to our lemma).</p>
+<p>We then turn the PDF (probability density function) into a discrete probability distribution (by normalizing with the sum), and then turn that into a CDF (what percentage of angles falls here or before here)</p><div>python<div></div>
+<pre> weights = weights / weights.sum()
+ cdf = torch.cumsum(weights, dim=0)
+ for i in range(n_codes):  # n_codes = 4 for 2 bits
+     target = (i + 0.5) / n_codes  # 0.125, 0.375, 0.625, 0.875
+     idx = torch.searchsorted(cdf, target)
+     centroids[i] = grid[idx]</pre></div>
+<p>n_codes is the number of quantization buckets we have (2 raised to the quantization factor), and for all levels except the first it will be 4. This gives each bin roughly equal probability mass, assumes that all angles are uniformly distributed (we know this isn't true, and that they're clustered around π/4, but bear with me).</p>
+<p>We run Lloyd's algorithm.</p><div>python<div></div>
+<pre>for iteration in range(n_iters):
+    boundaries = torch.zeros(n_codes + 1)
+    boundaries[0] = lo
+    boundaries[-1] = hi
+    for i in range(1, n_codes):
+        boundaries[i] = 0.5 * (centroids[i-1] + centroids[i])
+
+    old_centroids = centroids.clone()
+    for c in range(n_codes):
+        mask = (grid &gt;= boundaries[c]) &amp; (grid &lt; boundaries[c+1])
+        w = weights[mask]
+        if w.sum() &gt; 1e-15:
+            centroids[c] = (w * grid[mask]).sum() / w.sum()
+
+    if (centroids - old_centroids).abs().max() &lt; 1e-7:
+        break</pre></div>
+<p>We draw boundaries at midpoints between adjacent centroids (with the absolute low being 0, and the absolute high being 2π for level 0, or π/2 for subsequent levels, as discussed earlier).</p>
+<p>We then recompute each centroid as the probability-weighted average of all points in its bin (so centroids get pulled toward the peak, not the geometric center), repeat until nothing moves. Out come 4 perfectly centered centroids. </p>
+<p>Here's a visual:</p></div>
+<figure><a aria-label="Open figure 13 at full resolution · My artwork" class="enlarge" href="/assets/writing/441686442bb43aa747.jpeg"><img alt="My artwork" decoding="async" height="485" loading="lazy" src="/assets/writing/441686442bb43aa747.webp" width="1600"/></a></figure>
+<p>Just kidding. I would never. Here you go:</p>
+<figure><a aria-label="Open figure 14 at full resolution · Claude's translation of my artwork" class="enlarge" href="/assets/writing/1dab7023a1342da498.jpeg"><img alt="Claude's translation of my artwork" decoding="async" height="630" loading="lazy" src="/assets/writing/1dab7023a1342da498.webp" width="1600"/></a></figure><div>
+<p>We KNOW all our angles (at this level) are going to be quantized to one of these 4 centroids. We're certain of this. So, we precompute cos and sin of each centroid. And that, is the codebook. A 4-entry lookup table.</p><div>python<div></div>
+<pre>cos_table = torch.cos(centroids)
+sin_table = torch.sin(centroids)</pre></div>
+<p>and then we can actually quantize by mapping to closest centroid.</p></div>
+<figure><a aria-label="Open figure 15 at full resolution · Algorithm Part 3" class="enlarge" href="/assets/writing/5bfe24a0d401b5edc7.jpeg"><img alt="Algorithm Part 3" decoding="async" height="628" loading="lazy" src="/assets/writing/5bfe24a0d401b5edc7.webp" width="1600"/></a></figure>
+<p>If we take a closer look at our distribution of angles we genuinely see the number of angles spike at π/4.</p>
+<figure><a aria-label="Open figure 16 at full resolution · Distribution Visualized" class="enlarge" href="/assets/writing/691ab97e0b2a29ce4f.jpeg"><img alt="Distribution Visualized" decoding="async" height="593" loading="lazy" src="/assets/writing/691ab97e0b2a29ce4f.webp" width="1600"/></a></figure>
+<p>This is why PolarQuant can design codebooks without seeing any data. After preconditioning, the angles only depend on the distribution of S·x, which is Gaussian regardless of what the original embeddings looked like. The relative error and dot product preservation is also perfect.</p>
+<figure><a aria-label="Open figure 17 at full resolution · Accuracy Visualized" class="enlarge" href="/assets/writing/39ce314ba7a9479464.jpeg"><img alt="Accuracy Visualized" decoding="async" height="1028" loading="lazy" src="/assets/writing/39ce314ba7a9479464.webp" width="1600"/></a></figure><div>
+<p>If we look closely, after encoding, each 128-dimensional token is stored as: 64 angle indices at 4 bits each (level 1, where angles span the full circle), 32 indices at 2 bits (level 2), 16 at 2 bits (level 3), 8 at 2 bits (level 4), and 8 leftover radii in full 16-bit precision. That's 256 + 64 + 32 + 16 + 128 = 496 bits per token. The original FP16 vector was 128 × 16 = 2,048 bits.</p>
+<p>Compression: 4.13×</p></div>
+<figure><a aria-label="Open figure 18 at full resolution · Quantization Visualized" class="enlarge" href="/assets/writing/b9164acfd2975f479c.jpeg"><img alt="Quantization Visualized" decoding="async" height="977" loading="lazy" src="/assets/writing/b9164acfd2975f479c.webp" width="1600"/></a></figure><div>
+<h2 id="the-code">The code</h2></div><div>
+<p>This covers the theory. But how do we actually use this quantization scheme in practice, and how does it fare against cuBLAS matmul? The kernels (all created by agents using <a href="https://x.com/@karpathy">@karpathy </a>auto-tuning framework), yielded interesting results:</p>
+<ul><li>
+<p>The most optimized kernel could get ~75% the performance of cuBLAS at 65k and 512k sequence length.</p></li><li>
+<p>Any sequence length under 8K was bound by time it took to launch kernel, no difference here.</p></li><li>
+<p>CuBLAS is consistently ~50% better on everything else.</p></li></ul></div>
+<figure><a aria-label="Open figure 19 at full resolution · Kernel Perf" class="enlarge" href="/assets/writing/b297ebc700ac06384c.png"><img alt="Kernel Perf" decoding="async" height="636" loading="lazy" src="/assets/writing/b297ebc700ac06384c.webp" width="1600"/></a></figure>
+<figure><a aria-label="Open figure 20 at full resolution · Kernel Benchmark" class="enlarge" href="/assets/writing/375546ed39eb4f7e1e.png"><img alt="Kernel Benchmark" decoding="async" height="781" loading="lazy" src="/assets/writing/375546ed39eb4f7e1e.webp" width="1600"/></a></figure><div>
+<p>I think I could have squeezed more performance if I prompted harder, but I ran out of tokens and got a bit bored. </p>
+<p>The code for the kernels is available here: <a href="https://github.com/AliesTaha/polar_quant">https://github.com/AliesTaha/polar_quant</a></p></div><div>
+<h2 id="tldr">TLDR:</h2></div><div>
+<p>Is PolarQuant different from NVFP4? Yes. Three ways.</p>
+<ul><li>
+<p>NVFP4 stores per-block scale factors. PolarQuant does not. No overhead.</p></li><li>
+<p>NVFP4 uses uniformly spaced buckets. That's all it can do. Here, we account for a known distribution</p></li><li>
+<p>NVFP4 needs calibration data for PTQ to run offline quantization (you pay in quality degradation) or a runtime max-scan / online quantization (you pay in performance). PolarQuant precomputes everything analytically. A free lunch...almost.</p></li></ul>
+<p>A more optimized kernel is needed to make this competitive. 75% the speed of cuBLAS just won't cut it. Coming soon? We'll try to cook something here at Baseten.</p></div></div>
+{% endraw %}

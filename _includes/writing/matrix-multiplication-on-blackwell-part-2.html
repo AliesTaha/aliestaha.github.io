@@ -1,0 +1,377 @@
+{% raw %}
+
+
+<blockquote><strong>🛠️ </strong>Code to all kernels mentioned in this series is<strong> </strong><a href="https://github.com/modular/modular/tree/main/max/kernels/test/gpu/linalg/matmul_blackwell_iterative"><em>available on GitHub</em></a><em>.</em></blockquote>
+<p>In this post we are going to continue our journey and improve our performance by more than 50x our initial kernel benchmark. Along the way we are going to explain more GPU programming concepts and leverage novel Blackwell features. Note that this is not the end of the blog series, and we will continue to improve upon the methods presented here in subsequent blog posts.</p>
+<figure><div><a aria-label="Open figure 1 at full resolution" class="enlarge" href="/assets/writing/052025e9a756af60a5.png"><img alt="Roadmap of performance improvements for part 2" decoding="async" height="960" loading="eager" src="/assets/writing/052025e9a756af60a5.webp" width="1800"/></a></div><figcaption>Roadmap of performance improvements for part 2</figcaption></figure>
+<p>To keep things simple, we will be looking at a specific shape of matmul where the <code>A</code> matrix is <code>MxK</code>, the <code>B</code> matrix is <code>KxN </code>(transposed), and the resultant <code>C</code> matrix is <code>MxN</code> with <code>M=N=K=4096</code>. We’ll assume the same shape throughout this blog series; in the last post we’ll show how our techniques generalize to any shape.</p>
+<p>Recall our 4 line matmul from before, and let’s zoom in on the core computation:</p>
+<pre data-language="Mojo">acc += a[row, k].cast[DType.float32]() * b[col, k].cast[DType.float32]()</pre>
+<p>Each Fused Multiply Add (FMA) operation requires two <a href="https://docs.modular.com/glossary/gpu/memory">global</a> loads and one memory write. The issue with global memory is that, while abundant, it's considerably slower than other kinds of memory. Therefore the craft of optimizing matmul is how to avoid or hide the memory loads and stores by leveraging the <a href="https://en.wikipedia.org/wiki/Memory_hierarchy">memory hierarchy</a> available on the GPU. The following figure visually explains the latencies of different operations we will be using over the course of this series.</p>
+<figure><div><a aria-label="Open figure 2 at full resolution" class="enlarge" href="/assets/writing/b3222eba29c0313aec.gif"><img alt="🔥 How can you get your kernel to be as far to the right of this graph as possible? [Source: Intro to GPUs ]" decoding="async" height="1080" loading="lazy" src="/assets/writing/b3222eba29c0313aec.gif" width="1920"/></a></div><figcaption>🔥 How can you get your kernel to be as far to the right of this graph as possible? [Source: <a href="https://www.vrushankdes.ai/diffusion-policy-inference-optimization/part-i---intro-to-gpus">Intro to GPUs</a>]</figcaption></figure>
+<p>Taking a step back, we can visualize the memory access for our 4-line matmul by assigning a different color to each thread, then illustrate how each thread reads data from the input matrices.</p>
+<figure><div><a aria-label="Open figure 3 at full resolution" class="enlarge" href="/assets/writing/f49d4ab66fe10884d5.png"><img alt="Memory access by thread for the 4-line matmul" decoding="async" height="754" loading="lazy" src="/assets/writing/f49d4ab66fe10884d5.webp" width="2318"/></a></div><figcaption>Memory access by thread for the 4-line matmul</figcaption></figure>
+<ul><li>Thread 0 computes C[0, 0], reads row 0 in A and column 0 in B</li><li>Thread 1 computes C[0, 1], reads row 0 in A and column 1 in B</li><li>Thread 2 computes C[1, 0], reads row 1 in A and column 0 in B</li><li>Thread 3 computes C[1, 1], reads row 1 in A and column 1 in B</li></ul>
+<p>Considering just four threads, note that each thread loads one complete row and one complete column to calculate a single output value. If we count the number of memory loads for all fours threads, the load for each row and column is repeated twice. These observations point us towards the first improvements that we can make: reducing slow global memory access.</p><div id="shared">‍</div>
+<h2 id="section-2">Shared memory</h2>
+<p>A common technique to reduce redundant loads is called <a href="https://en.wikipedia.org/wiki/Loop_nest_optimization">loop tiling</a>. The idea of tiling is simple. One loads small tile of the matrix into a much faster memory cache, so the processor can perform all the necessary calculations on that block of data without constantly having to go back to the slow main memory. Once it's finished with one tile, it loads the next one.</p>
+<p>We'll use shared memory as a cache, and since each Blackwell SM gives us 228KB of shared memory, it means that we <em>could</em> share data between multiple threads and perform tiling across a block. Here’s what we’ll do:</p>
+<figure><div><a aria-label="Open figure 4 at full resolution" class="enlarge" href="/assets/writing/72114838cb6414479c.png"><img alt="Loop tiling for matrix multiplication" decoding="async" height="1270" loading="lazy" src="/assets/writing/72114838cb6414479c.webp" width="2700"/></a></div><figcaption>Loop tiling for matrix multiplication</figcaption></figure>
+<p>We will partition our matrix into tiles, <code>BMxBK</code> tiles for matrix <code>A</code>, and <code>BNxBK</code> tiles for matrix <code>B</code>, where <code>BMxBNxBK=64x64x64</code> . We will discuss the possible numbers and the restrictions later, but for now, these can be treated as tiles for our <code>4096x4096 </code>square matrices. The only constraint that we should be aware of right now is that the tile doesn’t exceed the size of shared memory.</p>
+<p>For the first iteration within a <code>K/BK</code> loop, we load a tile of size <code>BMxBK</code> from matrix <code>A</code> and <code>BNxBK</code> from matrix <code>B</code>. We know this can fit into our shared memory, since that’s two <code>64x64</code> tiles, or <code>8192</code> 2-byte elements. This results in a memory requirement of about 16KB for each block, which is far less than the 228KB of available shared memory. We then perform the matrix-multiply-accumulate (MMA) operation on this tile, and store the result as an intermediate value:</p>
+<figure><div><a aria-label="Open figure 5 at full resolution" class="enlarge" href="/assets/writing/5f68815854665df838.png"><img alt="Matrix-multiply-accumulate using loop tiling" decoding="async" height="876" loading="lazy" src="/assets/writing/5f68815854665df838.webp" width="3082"/></a></div><figcaption>Matrix-multiply-accumulate using loop tiling</figcaption></figure>
+<p>In the second iteration, we load the next two chunks into shared memory, and we <strong>add </strong>the result of this MMA to the result from the previous iteration.This keeps going on for K/BK iterations (in our case 256 iterations) until we reach the result of the final tile. Once the K/BK loop in done, we will have the final output tile. The final result for that tile can then be written <strong>only once to</strong> global memory.</p>
+<figure><div><a aria-label="Open figure 6 at full resolution" class="enlarge" href="/assets/writing/6bbda29a92ed8cd4f5.png"><img alt="Writing the final result into global memory" decoding="async" height="1250" loading="lazy" src="/assets/writing/6bbda29a92ed8cd4f5.webp" width="2322"/></a></div><figcaption>Writing the final result into global memory</figcaption></figure>
+<p>With this idea sketched out, we can now move on to our second, improved matmul kernel implementation.</p><div><span id="tma"></span></div>
+<h2 id="section-3">Kernel 2: TMA and tensor cores</h2>
+<p>In this section we will develop our next kernel. Kernel 2 is more advanced that the initial kernel and will use both tiling and tensor cores for optimization. Follow along with <a href="https://github.com/modular/modular/blob/main/max/kernels/test/gpu/linalg/matmul_blackwell_iterative/2_tensor_core.mojo">the code here</a>. As a rough idea, here is what the kernel will do:</p>
+<pre data-language="Mojo">kernel_setup()
+
+for i in range(K // BK):
+  load_tiles_ab()               # leader thread loads A and B tiles
+  issue_mma_axb()               # leader thread issues MMA(A x B)
+
+transfer_c_tile_to_registers()    # move final C tile from tmem to registers
+write_c_tile_to_global_memory()   # store C tile from registers to gmem</pre>
+<p>We will store our <code>B</code> matrix in its transposed form to ensure coalesced layout when accessing. This can be done via a <a href="https://docs.modular.com/mojo/kernels/layout/layout/">Layout</a> transform:</p>
+<pre data-language="Mojo">alias a_layout = Layout.row_major(M, K)
+alias b_layout = Layout.row_major(N, K) # Transposed
+...</pre>
+<p>The kernel does require some host setup changes, and we will explain the needed changes on the host incrementally.</p>
+<h3 id="section-4">1 - Loading tiles into shared memory</h3>
+<p>The NVIDIA Hopper architecture introduced the Tensor Memory Accelerator (TMA), a specialized hardware unit that transfers data between the GPU’s global memory (GMEM) and shared memory (SMEM) asynchronously.</p>
+<p>To use the TMA, we need to first create a <a href="https://docs.modular.com/mojo/kernels/layout/tma_async/create_tma_tile">tensor tile</a> on the host and pass it to the kernel. The tensor map is a 128B data chunk encoding the input tensor's shape, the stride, and the global memory address. (The tensor map can also encode a <em>swizzling pattern</em>, an optimization we’ll discuss a little later.) You can easily create a TMA tile in Mojo using the provided <a href="https://docs.modular.com/mojo/kernels/layout/tma_async/">APIs</a>:</p>
+<pre data-language="Mojo"># Rank 2 matrix
+# A/B tiles in shared memory have shapes BMxBK and BNxBK, respectively
+a_tma_op = create_tma_tile[
+  a_type, 2, Index(BM, BK)
+](ctx, a_global_mem_address)
+
+b_tma_op = create_tma_tile[
+  b_type, 2, Index(BN, BK),
+](ctx, b_global_mem_address)</pre>
+<p>Below is how we use the TMA object within the kernel:</p>
+<pre data-language="Mojo">alias num_iters = K // BK
+
+for i in range(num_iters):
+  # One a single thread launches the TMA async copy.
+  if elect_one_thread:
+    tma_mbar[0].expect_bytes(expected_bytes)
+
+    a_tma_op.async_copy(
+      a_smem_tile,  # shared memory tile containing the address
+      tma_mbar[0],  # barrier to guard the copy is finished
+      (i * BK, block_idx.y * BM),  # tile's coordinate in the input.
+    )
+
+    b_tma_op.async_copy(
+      b_smem_tile,
+      tma_mbar[0],
+      (i * BK, block_idx.x * BN),
+    )
+  # All threads wait for the copy to finish.
+  tma_mbar[0].wait(tma_phase)
+  tma_phase ^= 1</pre>
+<p>At a high level, one thread (<code>elect_one_thread</code>) launches the asynchronous copies and use a memory barrier (<code>tma_mbar</code>) to guard that the copies are completed. Let’s go through this one at a time.</p>
+<p><code>a_tma_op.async_copy</code> takes three arguments:</p>
+<ul><li><code>a_smem_tile:</code> a <code>LayoutTensor</code> providing the tile’s shared memory address</li><li><code>tma_mbar:</code> a memory barrier to track how much data has been transferred</li><li><code>(i * BK, block_idx.y * BM):</code> is the current tile’s coordinates in global memory, depending on the iteration and block coordinate (see <a href="/writing/matrix-multiplication-on-blackwell-part-1/">part 1</a>)</li></ul><h4 id="section-5">The need for a TMA barrier</h4>
+<p>Because the TMA operation is async, we need to implement some way to ensure the MMA cannot proceed until the tiles are fully resident in shared memory. This is why we use a memory barrier (<code>mbar</code>), such that the threads will wait/block on this barrier until the tiles are copied to shared memory.</p>
+<p>This is done by initializing each thread with its own barrier phase (<code>tma_phase=0</code>). The memory barriers have <em>their</em> internal phase value initialized also to <code>0</code>. When the phase of a thread matches the phase of the barrier, the thread can not unlock the barrier, and it can not pass. Only when the two phases differ can the thread proceed.</p>
+<pre data-language="Mojo">tma_mbar[0].wait(tma_phase)</pre>
+<p>The above code causes the threads to block and if we trace the execution it would look like:</p>
+<figure><div><a aria-label="Open figure 7 at full resolution" class="enlarge" href="/assets/writing/cc4856a31bd9a813c5.png"><img alt="Illustration of thread blocking with TMA barrier" decoding="async" height="476" loading="lazy" src="/assets/writing/cc4856a31bd9a813c5.webp" width="1958"/></a></div><figcaption>Illustration of thread blocking with TMA barrier</figcaption></figure>
+<p>Prior to the TMA transfer, the barrier is initialized with how many bytes to expect from the TMA with <code>tma_mbar[0].expect_bytes(expected_bytes)</code>. The expected bytes is the total number of bytes in both transferred tiles.</p>
+<pre data-language="Mojo">alias a_expected_bytes = a_size * sizeof[a_type]()
+alias b_expected_bytes = b_size * sizeof[b_type]()
+alias expected_bytes = a_expected_bytes + b_expected_bytes</pre>
+<p>The TMA continuously updates the barrier with the number of bytes it has transferred, and once the number of bytes transferred reaches that of the total bytes, the phase of the barrier flips and the threads can proceed.</p>
+<figure><div><a aria-label="Open figure 8 at full resolution" class="enlarge" href="/assets/writing/4428b602f7b6cec816.png"><img alt="TMA barrier phase flipping" decoding="async" height="992" loading="lazy" src="/assets/writing/4428b602f7b6cec816.webp" width="2396"/></a></div><figcaption>TMA barrier phase flipping</figcaption></figure>
+<p>We then manually toggle the <code>tma_phase</code> of each thread via <code>tma_phase ^= 1</code> to ensure that the threads block on the next iteration until the TMA transfers <em>that </em>iteration's tile into shared memory.</p>
+<figure><div><a aria-label="Open figure 9 at full resolution" class="enlarge" href="/assets/writing/560900036a2f7b72ef.png"><img alt="Manually toggling TMA barrier phase" decoding="async" height="714" loading="lazy" src="/assets/writing/560900036a2f7b72ef.webp" width="2192"/></a></div><figcaption>Manually toggling TMA barrier phase</figcaption></figure>
+<p>Mojo does provide abstractions that hide some more TMA details and optimization tricks for you. For example, if we ask you what the <code>a_tma_op</code> layout is, what would your answer be?</p>
+<blockquote>💭 We said the tile is <code>BM x BK</code>, so if <code>BM</code> is <code>64</code> and <code>BK</code> is <code>64</code>, then the <code>((shape), (stride))</code>  tuple is <code>((64, 64):(64, 1))</code>, given that it is <code>Row-Major/K-Major</code>.</blockquote>
+<p>And you would, of course, be correct! Then if the question is so how many fetches will the TMA unit need to load our <code>64x64</code> tile?</p>
+<blockquote>💭 Well, since it’s declared with a <code>64x64</code> layout, obviously one.</blockquote>
+<p>And you would, of course, be wrong. It actually takes 8 fetches to load the tile. While we specify a logical tile size of <code>64x64</code>, the TMA hardware partitions our <code>64x64</code>  tile into eight <code>64x8</code>  sub-tiles, and loads them one at a time. To explain why we have to do it this way, we need to introduce "core matrix."</p><h4 id="section-6">Core matrices</h4>
+<p>There is a hidden nuance with TMA, Tensor Cores, and NVIDIA GPUs at large: the core matrix.</p>
+<p>The concept is simple. tensor cores don’t understand <em>elements</em>, they understand <em>matrices</em>. They can only view the matrix as a group of <code>8x16B</code> tiles—that’s core matrices of <code>8x8</code> elements as far as we’re concerned.</p>
+<figure><div><a aria-label="Open figure 10 at full resolution" class="enlarge" href="/assets/writing/a8f6805ce8846a8b01.png"><img alt="Tensor core matrices" decoding="async" height="1394" loading="lazy" src="/assets/writing/a8f6805ce8846a8b01.webp" width="1730"/></a></div><figcaption>Tensor core matrices</figcaption></figure>
+<p><code>tcgen05.mma</code> <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/#asynchronous-warpgroup-level-matrix-shared-memory-layout">supports</a> 8 canonical layouts of core matrices in shared memory (inherited from WGMMA) based on the layout (row-major or column-major) and swizzling mode. Our current kernel uses K-major for both <code>A</code> and <code>B</code>, corresponding to a layout where each column of core matrices (<code>8x1</code>) needs to be contiguous in shared memory. This is why the descriptor layout shows <code>(64, 8)</code>—the TMA copies one column of 8 core matrices at a time, and this operation will be repeated 8 times to fill the 64-element width of the tile.</p>
+<figure><div><a aria-label="Open figure 11 at full resolution" class="enlarge" href="/assets/writing/1a5337d7eb56292ec6.png"><img alt="Copying 8 columns of core matrices 8 times" decoding="async" height="948" loading="lazy" src="/assets/writing/1a5337d7eb56292ec6.png" width="1366"/></a></div><figcaption>Copying 8 columns of core matrices 8 times</figcaption></figure>
+<p>Of course, our Mojo library’s <code>async_copy</code> abstracts this complexity away from you, such that a programmer only has to issue a copy, and can expect the tile to show up in shared memory.</p><div id="mma"></div>
+<h3 id="section-7">2 - Issuing the MMA instructions</h3>
+<p>To recap a bit, the 5th generation tensor cores introduced in Blackwell come with a new set of instructions (<code>tcgen05 </code>instructions) and 3 fundamental improvements for the MMA operation:</p>
+<ol><li>Increasing the largest <code>tcgen05.mma</code> shape to <code>128×256×16</code> for a single SM, compared to the previous <code>64x256x16</code> on Hopper. This means we almost double the throughput.</li><li>Introduced 2SM <code>tcgen05.mma</code> with up to <code>256x256x16</code> (we will explain the 2SM operation in a subsequent blog post in this series).</li><li>Decreased register pressure by introducing a new kind of memory called Tensor Memory. This allows the <code>tcgen05.mma</code> instruction to store its result in Tensor Memory instead of register memory. But what is tensor memory?</li></ol><div><span id="tensor-memory"></span></div><h4 id="section-8">What is Tensor Memory?</h4>
+<p>There is another improvement in Blackwell which we mentioned briefly in the first part of this blog series, and that is Tensor Memory (TMEM).</p>
+<figure><div><a aria-label="Open figure 12 at full resolution" class="enlarge" href="/assets/writing/c1b4df9b709f1f5a41.png"><img alt="Tensor memory (TMEM)" decoding="async" height="1040" loading="lazy" src="/assets/writing/c1b4df9b709f1f5a41.webp" width="1894"/></a></div><figcaption>Tensor memory (TMEM)</figcaption></figure>
+<p>TMEM is a 256K on-chip memory space specialized to store the input or output for <code>tcgen05</code> MMA instructions. There are 128 lanes of 512 columns, for a total of 65,536 elements. Each element is 4 bytes, for a total of 256KB. Allocation is done by columns, and the granularity of allocation is 32 columns, meaning the smallest you can allocate is 32 columns (16k bytes) at a time.</p>
+<p>Prior NVIDIA generations would have had to use general purpose registers to store matmul results which has a few issues:</p>
+<ol><li>Register space is scarce, with only 64k registers per SM. Thus there was a contention between the Tensor Cores and the general purpose ALUs.</li><li>Registers are thread-private while MMAs were wrap-level operations in pre Blackwell GPUs. Thus the warps launching an MMA operation needed to wait for its completion and continue tasks that depended on the MMA result e.g. epilogue.</li></ol>
+<p>TMEM addresses these issues, separating the concerns between the the registers used by the ALU from the ones required by the Tensor Cores.</p>
+<p>This is how we make use of <code>tcgen05.mma</code> and tensor memory in our code:</p>
+<pre data-language="Mojo">for i in range(num_iters):
+  load_tiles_ab()  #section 1
+  if elect_one_thread:
+    @parameter
+    for j in range(num_k_mmas):
+      alias idx = IntTuple(0, MMA_K * j)
+      alias a_offset = a_smem_layout(idx) * sizeof[a_type]()
+      alias b_offset = b_smem_layout(idx) * sizeof[b_type]()
+
+      # Use c_scale=0 for the first mma to initialize results and use
+      # c_scale=1 subsequently to accumulate resutls.
+      var c_scale_value: UInt32 = 0 if (i == 0 and j == 0) else 1
+      mma(
+        adesc + a_offset,
+        bdesc + b_offset,
+        tmem_addr,
+        idesc,
+        c_scale=c_scale_value,
+      )
+
+    mma_arrive(mma_mbar)
+
+  mma_mbar[0].wait(mma_phase)
+  mma_phase ^= 1</pre>
+<p>The <code>tcgen05.mma</code> instruction is executed asynchronously and is similar to the to TMA operations—being launched by a single thread and guarded by a memory barrier. The difference is here we use <code>mma_arrive</code> which wraps <code>tcgen05.commit </code>to signal the memory barrier and link it with the MMA instructions on-the-fly.</p>
+<p>Note that we issue <code>num_k_mmas</code> MMA instructions (instead of just feeding both <code>A</code> and <code>B</code> tiles, once, to the tensor cores, and multiplying them together). The reason we do that is because the  <code>BM×BN×BK</code> tiling is not sufficient because the actual hardware instruction has size restrictions. The <code>tcgen05.mma</code> instruction requires the K dimension to be 32B (i.e. 16 elements for BF16/FP16). Therefore the MMA takes 4 iterations for <code>BK = 64</code>.</p>
+<figure><div><a aria-label="Open figure 13 at full resolution" class="enlarge" href="/assets/writing/8c44b8ca30eb764277.png"><img alt="MMA requires 4 iterations for BK=64" decoding="async" height="788" loading="lazy" src="/assets/writing/8c44b8ca30eb764277.webp" width="2822"/></a></div><figcaption>MMA requires 4 iterations for BK=64 </figcaption></figure>
+<p>And, yes, this means we are doing a nested tile strategy. The MMA function invokes the <code>tcgen05.mma</code> instruction, which accumulates result in the tensor memory at address <code>tmem_addr</code>. To allocate the tensor memory one needs to perform:</p>
+<pre data-language="Mojo">  # allocate all 2^18 bytes of smem for tcgen05, all 512 cols allocated
+  if elect_one_warp:
+    tcgen05_alloc(ptr_tmem_addr, max_tmem_cols)
+
+  # Ensure all threads see initialized mbarrier and
+  # tensor memory allocation
+  barrier()
+
+  tmem_addr = ptr_tmem_addr[0]</pre>
+<p>This allocation turns out to be quite non-trivial. First the allocation needs to be issued by a single warp (not a single thread). Moreover, we have to detour to shared memory get the allocated <code>tmem</code> address.</p>
+<p>The inputs and configurations for <code>tcgen05.mma</code> are encoded into descriptors:</p>
+<ol><li><strong>I</strong>nstruction descriptor (<code>idesc</code>): This encodes the instruction shape, data type, matrix layout, etc. This descriptor does not change during iterations since these properties remain constant throughout the computation.</li><li>Shared memory descriptors (<code>adesc</code> and <code>bdesc</code>): These encode information about the shared memory layout and access patterns for matrices <code>A</code> and <code>B</code>. These descriptors do change and are incremented across <code>num_k_mma</code> iterations, because the shared memory addresses change as we move through different K-slices of the matrices.</li></ol>
+<blockquote>📚 A deeper dive into this is provided in the Appendix.</blockquote>
+<p>And then, once the MMA is complete, it will arrive on the MMA barrier. This works basically the same way as the TMA barrier, blocking all threads until the MMA operation is complete. This way, no one thread proceeds to the next iteration of launching the TMA operation until all MMA operations on the current tiles are complete. </p>
+<h3 id="section-9">3 - TMEM → registers</h3>
+<p>We’ve now essentially covered the two main functions:</p>
+<pre data-language="Mojo">for i in range(K // BK):
+  load_tiles_ab()              # leader thread loads A and B tiles
+  issue_mma_axb()              # leader thread issues MMA(A x B)</pre>
+<p>The results have been accumulated and stored in tensor memory. The next question is, how can we get it out of tensor memory and into global memory?</p>
+<p>The only way to move data out from tensor memory is to move the data into registers first. This can be done via the <code>tcgen05_ld</code> operation:</p>
+<pre data-language="Mojo">c_frag = tcgen05_ld[
+  datapaths=16,
+  bits=256,
+  repeat = BN // 8,
+  dtype=accum_type,
+  pack=False,
+  width=c_frag_size,
+](tmem_addr)
+
+tcgen05_load_wait()  # wait for the load to finish</pre>
+<p>This instruction is pretty complicated, but let’s break it down. If we look at the documentation on how the data is stored in tensor memory, we observe that tensor memory holds a <code>64x64 C_tile</code> . The layout organization and access pattern, according to <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html?highlight=tcgen05%2520mma#tcgen05-data-path-layout-f1">Figure 215</a> in NVIDIA’s <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html">Parallel Thread Execution ISA Version 9.0</a>, is as follows:</p>
+<figure><div><a aria-label="Open figure 14 at full resolution" class="enlarge" href="/assets/writing/b7062e37e238ece3a7.png"><img alt="Layout organization and access pattern for tensor memory" decoding="async" height="910" loading="lazy" src="/assets/writing/b7062e37e238ece3a7.webp" width="2194"/></a></div><figcaption>Layout organization and access pattern for tensor memory</figcaption></figure>
+<p>So to access the memory, each warp in our launched block will need to read out 16 lanes, and the entire warp-group (4 warps), reads out the 64 lanes. The parameters (datapaths and bits) specify this load pattern and <code>tcgen05_ld</code> dispatches the <code>tcgen05.ld.16x256b</code> instruction internally to load each set of lanes.</p>
+<p>This means that each iteration, the threads will load 256 bits, or 8 elements (not 16, as if you recall from our first blog that we accumulate the results in FP32 to preserve accuracy, and each element is thereby stored in a 4 byte spot in tensor memory) across the columns of tensor memory, for <code>BN/8</code> iterations. This means each one of 32 threads within the warp must hold 4 elements (see <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html?highlight=tcgen05%2520mma#tcgen05-mma-fragment-16128b">Figure 185</a>).</p>
+<p>Repeat this <code>BN//8 = 8</code> times, and each thread now holds 32 elements of the tile in an array of registers. Once this is done, we know that we’re successfully transferred all the data into our registers, and, de-allocate the tensor memory that we allocated.</p>
+<pre data-language="Mojo">if elect_one_warp:
+  tcgen05_release_allocation_lock[1]()
+  tcgen05_dealloc[1](tmem_addr, max_tmem_cols)</pre>
+<h3 id="section-10">4 - Registers→ GMEM</h3>
+<p>In terms of code, here is where we are now:</p>
+<pre data-language="Mojo">setup_kernel()
+
+for i in range(K // BK):
+  load_tiles_ab()              # leader thread loads A and B tiles
+  issue_mma_axb()               # leader thread issues MMA(A x B)
+
+transfer_c_tile_to_registers()    # move final C tile from tmem to registers</pre>
+<p>We’re still missing a key step: <code>write_c_tile_to_global_memory</code>, which moves the data from registers into global memory. To move the data, we begin by identifying <em>where</em> we want to write this data out to. Our matrix is <code>4096x4096</code>. Each block is responsible for a <code>64x64</code> tile of this output. If we focus our attention on say <code>block_idx.y = 2, block_idx.x = 2</code>, this is responsible for outputting the 3rd tile of row 3:</p>
+<figure><div><a aria-label="Open figure 15 at full resolution" class="enlarge" href="/assets/writing/3cb2409125c953a04e.png"><img alt="Outputting the 3rd tile of row 3" decoding="async" height="1220" loading="lazy" src="/assets/writing/3cb2409125c953a04e.webp" width="1702"/></a></div><figcaption>Outputting the 3rd tile of row 3</figcaption></figure>
+<p>We use the <code>LayoutTensor.tile()</code> method to extract a tile of the output matrix:</p>
+<pre data-language="Mojo">ctile = c.tile[BM, BN](block_idx.y, block_idx.x)</pre>
+<p>Then we further tile it for each warp:</p>
+<pre data-language="Mojo">c_gmem_warp_tile = ctile.tile[BM // num_warps, BN](warp_id, 0)</pre>
+<figure><div><a aria-label="Open figure 16 at full resolution" class="enlarge" href="/assets/writing/12a6abf29432c4b51e.png"><img alt="Tiling the output matrix for each warp" decoding="async" height="1244" loading="lazy" src="/assets/writing/12a6abf29432c4b51e.png" width="1232"/></a></div><figcaption>Tiling the output matrix for each warp</figcaption></figure>
+<p>Let’s focus on the tile of warp 0, and how it will be affected. <code>c_gmem_warp_tile</code> of <code>tile 0</code> represents the first 16 rows by 64 columns (<code>16xBN</code>) and we need to map this 16 by 64 tile to <code>warp 0</code> since that is where the accumulator values are stored. The following plot shows how elements are mapped to lanes (threads) for the <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/#tcgen05-matrix-fragments-shape-16256b"><code>tcgen05.ld.16x256</code> </a>PTX instruction:</p>
+<figure><div><a aria-label="Open figure 17 at full resolution" class="enlarge" href="/assets/writing/a1498ab6c810389741.png"><img alt="Mapping of elements to threads for the tcgen05.ld.16x256 PTX instruction" decoding="async" height="716" loading="lazy" src="/assets/writing/a1498ab6c810389741.webp" width="1506"/></a></div><figcaption>Mapping of elements to threads for the tcgen05.ld.16x256 PTX instruction</figcaption></figure>
+<p>There is quite some indexing involved. What if there was some way for us to create views—or little pockets—into the warp’s tile to give each thread a layout of exactly<strong> </strong>the pockets it needs to put its data into? Wouldn’t that be cool? If only we had a library function that did this. Mojo provides such a function, so this can be done succinctly:</p>
+<pre data-language="Mojo">c_gmem_frag = c_gmem_warp_tile.vectorize[1, 2]().distribute[
+  Layout.row_major(8, 4)
+](lane_id())</pre>
+<p>This might be a bit complicated for folks who have just had their first look at LayoutTensor, so let’s visualize the view for <code>thread 0</code>. The first part of the code realizes that, since each thread stores 2 consecutive elements, the <code>16x64</code> tile can be viewed as a <code>16x32</code> tile of 2-value vectors each:</p>
+<figure><div><a aria-label="Open figure 18 at full resolution" class="enlarge" href="/assets/writing/88096604b818fc97e0.png"><img alt="A 16x64 tile can be viewed as a 16x32 tile of 2-value vectors each" decoding="async" height="808" loading="lazy" src="/assets/writing/88096604b818fc97e0.png" width="1430"/></a></div><figcaption>A 16x64 tile can be viewed as a 16x32 tile of 2-value vectors each</figcaption></figure>
+<p>This is followed by <code>.distribute[Layout.row_major(8, 4)]</code> which distributes the <code>16x32</code> vectors over <code>8x4</code> threads repeatedly as demonstrated below.</p>
+<p>The offset is calculated as <code>row_major(8, 4)(lane_id())</code>. For example, <code>thread 0</code> gets the vector at <code>(0, 0)</code> in all the sub-matrices (green cell) and <code>thread 6</code> gets the vector at <code>(1, 3)</code> similarly (blue cells in the figure below). In fact, each submatrix maps identically to NVIDIA’s layout in <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html?highlight=tcgen05%2520mma#tcgen05-mma-fragment-16128b">Figure 185</a>:</p>
+<figure><div><a aria-label="Open figure 19 at full resolution" class="enlarge" href="/assets/writing/f85fe575e3fc31aa9e.png"><img alt="Submatrix mapping" decoding="async" height="1266" loading="lazy" src="/assets/writing/f85fe575e3fc31aa9e.webp" width="1998"/></a></div><figcaption>Submatrix mapping</figcaption></figure>
+<p>This results in 2x8 sub-matrices, each sub-matrix storing <code>8x4</code> 2-value vectors. Furthermore, <code>distribute</code> gives each thread the view of the pockets it needs, just as we promised.</p>
+<figure><div><a aria-label="Open figure 20 at full resolution" class="enlarge" href="/assets/writing/0384f44bee6eb9add4.png"><img alt="Comparing the distribute operation to NVIDIA's mapping" decoding="async" height="1000" loading="lazy" src="/assets/writing/0384f44bee6eb9add4.webp" width="3482"/></a></div><figcaption>Comparing the distribute operation to NVIDIA's mapping</figcaption></figure>
+<p>With this mapping, the output to global memory is trivially accomplished by a loop:</p>
+<pre data-language="Mojo">alias num_vecs_m = c_gmem_frag.shape[0]()
+alias num_vecs_n = c_gmem_frag.shape[1]()
+
+@parameter
+for n_vec in range(num_vecs_n):
+  @parameter
+  for m_vec in range(num_vecs_m):
+    alias i_vec = n_vec * num_vecs_m + m_vec
+    c_gmem_frag[m_vec, n_vec] = [c_frag[2 * i_vec], c_frag[2 * i_vec + 1]]</pre>
+<p>Using <code>num_vecs_n, num_vecs_m=(8,2)</code> as an example means that across each warp, we write out one sub-matrix at a time, first twice across the <code>M</code> dimension, then eight times across the <code>N</code> dimension. Here’s a quick overview of our loop in action:</p>
+<figure><div><a aria-label="Open figure 21 at full resolution" class="enlarge" href="/assets/writing/ea2e0ccb925c063dca.png"><img alt="iteration n_vec=0, m_vec=0, one warp" decoding="async" height="1432" loading="lazy" src="/assets/writing/ea2e0ccb925c063dca.webp" width="2252"/></a></div><figcaption>iteration n_vec=0, m_vec=0, one warp</figcaption></figure>
+<figure><div><a aria-label="Open figure 22 at full resolution" class="enlarge" href="/assets/writing/8d4d02256634cecf2f.png"><img alt="iteration n_vec=0, m_vec=1, one warp" decoding="async" height="1240" loading="lazy" src="/assets/writing/8d4d02256634cecf2f.webp" width="1948"/></a></div><figcaption>iteration n_vec=0, m_vec=1, one warp</figcaption></figure>
+<figure><div><a aria-label="Open figure 23 at full resolution" class="enlarge" href="/assets/writing/829f3d149c420b36fa.png"><img alt="iteration n_vec=1, m_vec=0, one warp" decoding="async" height="1224" loading="lazy" src="/assets/writing/829f3d149c420b36fa.webp" width="1934"/></a></div><figcaption>iteration n_vec=1, m_vec=0, one warp</figcaption></figure>
+<figure><div><a aria-label="Open figure 24 at full resolution" class="enlarge" href="/assets/writing/9443125c216342639f.png"><img alt="final iteration n_vec=7, m_vec=1" decoding="async" height="1244" loading="lazy" src="/assets/writing/9443125c216342639f.webp" width="1976"/></a></div><figcaption>final iteration n_vec=7, m_vec=1</figcaption></figure>
+<p>The above is for a single warp. If we zoom out at the CTA level, we can map the CTA’s tile to the <code>C</code> matrix in global memory as follows:</p>
+<figure><div><a aria-label="Open figure 25 at full resolution" class="enlarge" href="/assets/writing/870e6a4f39c73fa3e9.png"><img alt="Mapping a CTA's tile to the C matrix in global memory" decoding="async" height="1098" loading="lazy" src="/assets/writing/870e6a4f39c73fa3e9.webp" width="1672"/></a></div><figcaption>Mapping a CTA's tile to the C matrix in global memory</figcaption></figure>
+<h3 id="section-11">5 - Setup shared memory for everything above</h3>
+<p>Before looking at how to setup the shared memory, let’s first examine what our shared memory stack looks like on the SM, which is the <code>setup()</code> phase we've skipped as far. We use shared memory primarily for the input tiles, memory barrier, and TMEM allocation.</p>
+<pre data-language="Mojo">var a_smem = external_memory[Scalar[a_type],
+                                                        address_space = AddressSpace.SHARED]())
+# Offset BMxBK for A tile
+var b_smem = (a_smem + a_size).bitcast[Scalar[b_type]]()
+# Offset BNxBK for B tile
+var tma_mbar = (b_smem + b_size).bitcast[Int64]()
+# Offset 8B for tma memory barrier
+mma_mbar = tma_mbar + 1
+# Offset 8B for mma memory barrier
+ptr_tmem_addr = mma_mbar + 1</pre>
+<p>The setup code above grabs the base address from dynamic shared memory allocation (<code>external_memory</code>), then grows the offset as shown below.</p>
+<figure><div><a aria-label="Open figure 26 at full resolution" class="enlarge" href="/assets/writing/3d5ef7b8c6d18e3760.png"><img alt="async_copy() operation copying tile blocks to shared memory" decoding="async" height="1396" loading="lazy" src="/assets/writing/3d5ef7b8c6d18e3760.webp" width="1622"/></a></div><figcaption>async_copy() operation copying tile blocks to shared memory</figcaption></figure>
+<p>Putting things together, and benchmarking this kernel, we end up getting 155.0 TFLOPS, this is a <strong>28x</strong> improvement over our naive kernel. But, to put things in perspective, <strong>the kernel is still operating at 8.7% of cuBLAS’ performance</strong>.</p>
+<figure><div><a aria-label="Open figure 27 at full resolution" class="enlarge" href="/assets/writing/0e72262104cdeda3ba.png"><img alt="Performance of TMA and tensor core optimizations" decoding="async" height="900" loading="lazy" src="/assets/writing/0e72262104cdeda3ba.webp" width="1800"/></a></div><figcaption>Performance of TMA and tensor core optimizations</figcaption></figure>
+<h2 id="section-12">Kernel 3: swizzling</h2>
+<p>One overhead Kernel 2 has is launching multiple TMA calls for loading input tile. Recall that the reason we had to do that is because <code>BK=64</code> , but the canonical layout needed by tensor core only allows us to copy 16B in K at a time. There are other layouts supporting larger <code>K</code> dimension per copy e.g. the widest 128B layout, which is best illustrated by CUTLASS’s <a href="https://github.com/NVIDIA/cutlass/blob/b2dd65dc864e09688245b316ac46c4a6cd07e15c/include/cute/atom/mma_traits_sm100.hpp#L197">comment</a>:</p>
+<pre data-language="C++"># T = 16B // sizeof(datatype) = 8 for BFloat16
+Swizzle&lt;3,4,3&gt; o smem_ptr o ((8,m),(T,2)):((8T,SBO),(1, T ))</pre>
+<p>The math indicates we indeed can use a single row-major tile <code>BMxBK</code> with <code>BK = 64</code> (see <code>8T</code> above) as long as we combine it with <code>Swizzle&lt;3, 4, 3&gt;</code> . What’s a swizzle? And why the magic pattern of <code>&lt;3, 4, 3&gt;</code>? To understand this better, let’s brush up our understanding of shared memory.<br/><br/>The code for kernel 3 <a href="https://github.com/modular/modular/blob/main/max/kernels/test/gpu/linalg/matmul_blackwell_iterative/3_swizzling.mojo">is here.</a></p>
+<h3 id="section-13">Shared Memory Banks</h3>
+<p>Shared memory consists of 32 consecutive 4B wide banks:</p>
+<figure><div><a aria-label="Open figure 28 at full resolution" class="enlarge" href="/assets/writing/f42aa0cc511299aa2c.png"><img alt="Shared memory layout of 32 consecutive 4B wide banks" decoding="async" height="345" loading="lazy" src="/assets/writing/f42aa0cc511299aa2c.webp" width="2000"/></a></div><figcaption>Shared memory layout of 32 consecutive 4B wide banks</figcaption></figure>
+<p>Each bank within the shared memory can service one request per cycle, and multiple threads accessing different banks within shared memory can all be serviced in the same cycle. That is, <code>bank 0</code> services <code>thread 0</code>, and <code>bank 16</code> services <code>thread 1</code>, at the same time:</p>
+<figure><div><a aria-label="Open figure 29 at full resolution" class="enlarge" href="/assets/writing/5d8f160a7e6ab440ae.png"><img alt="Multiple threads servicing different banks in the same cycle" decoding="async" height="632" loading="lazy" src="/assets/writing/5d8f160a7e6ab440ae.png" width="1190"/></a></div><figcaption>Multiple threads servicing different banks in the same cycle</figcaption></figure>
+<h3 id="section-14">Bank conflicts</h3>
+<p>However, what if two requests access the same bank? For example, consider the case where two threads access <code>bank 0 </code>for different addresses, say <code>thread 1</code> now wanted to access the element at <code>row 3 column 0</code>.</p>
+<figure><div><a aria-label="Open figure 30 at full resolution" class="enlarge" href="/assets/writing/3cef1211ffd2768943.png"><img alt="Two threads accessing the same bank causing bank conflict" decoding="async" height="706" loading="lazy" src="/assets/writing/3cef1211ffd2768943.png" width="1186"/></a></div><figcaption>Two threads accessing the same bank causing bank conflict</figcaption></figure>
+<p>Now this takes 2 cycles. <code>Bank 2</code> first services <code>thread 0</code>, and one cycle later, <code>bank 2</code> services <code>thread 1</code>. Intuitively, this makes sense. To maximize throughput, the GPU is designed to load at most 128B per cycle by swiping all banks (32 banks times 4B per bank). A second load to the same bank needs to be scheduled in a later cycle.</p>
+<p>Recall that the instructions are issued by warp. When threads within a warp try to access different addresses mapped to the same bank, the hardware has to break down the execution to multiple cycles. This stall in execution is called a bank conflict and obviously it's bad for performance .</p>
+<p>If we apply the above to the 128B canonical layout (i.e. the tile is <code>BMxBK</code> and <code>BK=64</code>) then the first core matrix's 8 rows all mapped to same banks <code>0-3</code>.</p>
+<figure><div><a aria-label="Open figure 31 at full resolution" class="enlarge" href="/assets/writing/05b47740c940623397.png"><img alt="8-way bank conflict" decoding="async" height="698" loading="lazy" src="/assets/writing/05b47740c940623397.webp" width="2444"/></a></div><figcaption>8-way bank conflict</figcaption></figure>
+<p>This would create an 8-way bank conflict per core matrix and cause the write for each row to happen sequentially. Obviously we need a technique to read the required data without the stalls created by bank conflicts.</p>
+<h3 id="section-15">Swizzling</h3>
+<p>Swizzling is a technique to solve bank conflicts. Swizzling uses bitwise <code>xor </code>(^) to swap indices so that the data does not reside in the same bank. Let’s show swizzling via an example, let’s assume we have 16 banks for simplicity.</p>
+<p><code>Row 0</code> stays the same by <code>^00:</code></p>
+<figure><div><a aria-label="Open figure 32 at full resolution" class="enlarge" href="/assets/writing/ec2db449c71d1df605.png"><img alt="" decoding="async" height="134" loading="lazy" src="/assets/writing/ec2db449c71d1df605.webp" width="2048"/></a></div></figure>
+<p><code>Row 1</code>: Flip adjacent pairs <code>(0↔1, 2↔3, 4↔5, ...)</code> by <code>^01:</code></p>
+<figure><div><a aria-label="Open figure 33 at full resolution" class="enlarge" href="/assets/writing/f3ddf2d7ea2d2b71b2.png"><img alt="" decoding="async" height="146" loading="lazy" src="/assets/writing/f3ddf2d7ea2d2b71b2.webp" width="2060"/></a></div></figure>
+<p><code>Row 2</code>: Flip pairs of pairs <code>(01 ↔23, 45↔67)</code> by <code>^10:</code></p>
+<figure><div><a aria-label="Open figure 34 at full resolution" class="enlarge" href="/assets/writing/1b2455bb3fd73f04c8.png"><img alt="" decoding="async" height="154" loading="lazy" src="/assets/writing/1b2455bb3fd73f04c8.webp" width="2058"/></a></div></figure>
+<p><code>Row 3</code>: invert every four values by <code>^11:</code></p>
+<figure><div><a aria-label="Open figure 35 at full resolution" class="enlarge" href="/assets/writing/94ee178903e53fc837.png"><img alt="" decoding="async" height="144" loading="lazy" src="/assets/writing/94ee178903e53fc837.webp" width="2050"/></a></div></figure>
+<p>Note that the same index <code>(1-16)</code> on different rows have been swapped to different banks. That is, no bank conflict when threads access elements on different rows by the same index.</p><h4 id="section-16">128 byte swizzling</h4>
+<p>Let's decipher the 128B swizzle pattern of <code>&lt;3, 4, 3&gt;</code>. The first <code>3</code> corresponds to <code>2^3 = 8</code>: the number of rows in the core matrix. <code>4</code> maps to <code>2^4 = 16B</code> (the width of the core matrix, 8 elements x 2B). The last <code>3</code> is <code>2^3 = 8</code>, which implies 8 chunks of 16B span the entire 32 banks (128B). With these values, the swizzle function provides the correct <code>xor</code> pattern to resolve bank conflicts for core matrices. The pattern <a href="https://github.com/modular/modular/blob/ee9ecef5f25a708bb58a5b83add273decc407c01/max/kernels/src/layout/swizzle.mojo#L325-L328">can be written in Mojo</a> and <a href="https://github.com/modular/modular/blob/ee9ecef5f25a708bb58a5b83add273decc407c01/max/kernels/src/layout/swizzle.mojo#L542C1-L554C8">generalized for common patterns</a>. Visually it looks like:</p>
+<figure><div><a aria-label="Open figure 36 at full resolution" class="enlarge" href="/assets/writing/71c2313a429a1041a5.png"><img alt="128-byte swizzling pattern" decoding="async" height="573" loading="lazy" src="/assets/writing/71c2313a429a1041a5.webp" width="2869"/></a></div><figcaption>128-byte swizzling pattern</figcaption></figure>
+<p>Each 8 elements (<code>16B = 8*2B</code>) is grouped by zeroing 3 LSB in the <code>xor</code> operand. The <code>xor</code> computation swaps the groups within each row like we showed before. As a result, every 8 elements exist across different banks. And this continues as shown below:</p>
+<figure><div><a aria-label="Open figure 37 at full resolution" class="enlarge" href="/assets/writing/fd253110e30400fd8c.png"><img alt="A 128-byte swizzled shared memory tile" decoding="async" height="3366" loading="lazy" src="/assets/writing/fd253110e30400fd8c.webp" width="5683"/></a></div><figcaption>A 128-byte swizzled shared memory tile</figcaption></figure>
+<p>The full mathematical details are presented in the appendix. If we look at how two adjacent core matrices get swizzled onto 32 banks:</p>
+<figure><div><a aria-label="Open figure 38 at full resolution" class="enlarge" href="/assets/writing/fadc8832aa9a135f82.png"><img alt="Memory access without swizzling" decoding="async" height="718" loading="lazy" src="/assets/writing/fadc8832aa9a135f82.webp" width="2370"/></a></div><figcaption>Memory access without swizzling</figcaption></figure>
+<p>With the swizzle, the above becomes:</p>
+<figure><div><a aria-label="Open figure 39 at full resolution" class="enlarge" href="/assets/writing/13000dce9c9f79f6a8.png"><img alt="Memory access with swizzling" decoding="async" height="804" loading="lazy" src="/assets/writing/13000dce9c9f79f6a8.webp" width="2380"/></a></div><figcaption>Memory access with swizzling</figcaption></figure>
+<p>No two elements from the same core matrix ever end up in the same bank, because a core matrix has a width of 16 bytes and therefore no bank conflict with the 128 Byte swizzle.</p>
+<blockquote>🍭 This is why swizzling is extremely useful, and every high-performance GPU kernel will use it.</blockquote>
+<h3 id="section-17">The updated kernel</h3>
+<p>The code changes for the kernel are minimal, since support for <a href="https://en.wikipedia.org/wiki/Swizzling_(computer_graphics)">swizzling</a> comes through the library’s layout tensors and instruction itself. The only code changes necessary is telling TMA and <code>tcgen05.mma</code> which swizzle mode to adopt:</p>
+<pre data-language="Mojo">alias a_swizzle = TensorMapSwizzle.SWIZZLE_128B
+alias b_swizzle = TensorMapSwizzle.SWIZZLE_128B
+
+#for the tma, used on writing in data from global memory
+alias a_smem_layout = tile_layout_k_major[
+  a_type, BM, BK, swizzle_mode=a_swizzle
+]()
+alias b_smem_layout = tile_layout_k_major[
+  b_type, BN, BK, swizzle_mode=b_swizzle
+]()
+
+#for the mma
+adesc = MMASmemDescriptor.create[aSBO, aLBO, a_swizzle](a_smem_tile.ptr)
+bdesc = MMASmemDescriptor.create[bSBO, bLBO, b_swizzle](b_smem_tile.ptr)</pre>
+<p>Since <code>LayoutTensor</code> understands swizzling, we can hide the details of the swizzle operations behind the layout tensor API and leave our code unchanged.</p>
+<h3 id="section-18">Performance</h3>
+<p>With the above optimizations we are able to achieve 288.3 TFLOPs on B200 (an 87% improvement). In other words, the effects of shared memory bank conflicts basically cut our performance in half. And, by resolving the bank conflicts we are 16.4% of cuBLAS and quickly closing the gap.</p>
+<figure><div><a aria-label="Open figure 40 at full resolution" class="enlarge" href="/assets/writing/8ab97df30f090d0779.png"><img alt="Performance improvement with the addition of swizzling" decoding="async" height="900" loading="lazy" src="/assets/writing/8ab97df30f090d0779.webp" width="1900"/></a></div><figcaption>Performance improvement with the addition of swizzling</figcaption></figure>
+<h2 id="section-19">Kernel 4: Packing output in shared memory and using TMA store</h2>
+<p>In the previous kernel's output, we write two contiguous BF16 values to global memory each time. That's only 4B per store, which is quite small given Blackwell can support up to 32B per store instruction (<code>st.global.v8.b32</code>). Moreover, we can use TMA to store an entire output tile per instruction to reduce the number of issued instructions. The code for kernel 4 <a href="https://github.com/modular/modular/blob/main/max/kernels/test/gpu/linalg/matmul_blackwell_iterative/4_tma_stmatrix.mojo">is here</a>.</p>
+<h3 id="section-20">Pack output in shared memory</h3>
+<p>To leverage TMA store, we need to pack the output data into shared memory. This is done by copying the registers to shared memory before loading the output from tensor memory to registers. Since the output in global memory is BF16, we must cast the registers from FP32 to BF16 before copying them to shared memory.</p>
+<p>But, since the output result is fragmented by register in a particular layout (<code>16x256</code> bits load, see TMEM-&gt;register section), we need to handle that when copying the registers to shared memory. Luckily, NVIDIA provides the <code>stmatrix </code>instructions to facilitate this step. The <code>stmatrix</code> instruction stores 8x16B core matrices distributed by the exact 16x256 bits layout to shared memory with the flexibility that users can specify the address in shared memory for each row. There appears to be a mismatch between 256 bits (32B) and 16B per row. This is because the data loaded from TMEM is in FP32 and we cast them to BF16 when storing to shared memory. The <code>stmatrix</code> instruction stores up to four core matrixes (2x2) per instruction. As a result, the packing of the <code>16x64 (BN=64)</code> warp tile takes four iterations of <code>stmatrix</code>.</p>
+<figure><div><a aria-label="Open figure 41 at full resolution" class="enlarge" href="/assets/writing/739dccc27d92cc5389.png"><img alt="4 iterations of stmatrix" decoding="async" height="688" loading="lazy" src="/assets/writing/739dccc27d92cc5389.png" width="1006"/></a></div><figcaption>4 iterations of stmatrix</figcaption></figure>
+<p>Note that this will hit bank conflict issue when loading into shared memory and as a result we use 128B swizzling (<code>BN * 2B = 128B</code>) to avoid the conflicts.</p>
+<h3 id="section-21">TMA store</h3>
+<p>With data swizzled and packed in shared memory, we can launch the TMA store operation to copy the data back to global memory asynchronously. The code below shows how the TMA store and how it handles the synchronization. Before the TMA issues the asynchronous store, we to fence the memory via <code>fence_async_view_proxy</code> to ensure previous packing in shared memory is visible to TMA store.</p>
+<pre data-language="Mojo"># Launch one TMA store per thread
+if elect_one_warp and thread_idx.x &lt; BN // TMA_BN:
+  # memory fence to ensure previous shared memory access
+  # is seen by TMA instruction
+  fence_async_view_proxy()
+    c_tma_tile = ...  # setup the tile for tma
+    # c_tma_op is created similarly like a_tma_op for loading data
+    c_tma_op.async_store(
+      c_tma_tile,
+      (block_idx.x * BN + thread_idx.x * TMA_BN, block_idx.y * BM),
+    )
+    # Commit TMA store
+    c_tma_op.commit_group()
+    # wait for the store to complete
+    c_tma_op.wait_group[0]()</pre>
+<p>After issuing the TMA store, we first commit the stores using <code>commit_group()</code>. This groups the issued stores from the last commit up to that program counter. The following <code>wait_group[N]()</code> waits util only <code>N</code> groups of stores are still in flight. For instance, if there are 3 committed groups, <code>wait_group[2]()</code> ensures the first group is completed and the last two groups are in flight. In the above code, <code>wait_group[2]()</code> guards all TMA stores to finish. The ability to wait by commit groups allows to you to build pipelines and overlap other tasks efficiently in later optimizations.</p>
+<p>There is another difference between the TMA store and the TMA load, since multiple threads can issue the TMA stores in parallel.</p>
+<pre data-language="Mojo"># Launch one TMA store per thread
+if elect_one_warp and thread_idx.x &lt; BN // TMA_BN:</pre>
+<p>Here <code>TMA_BN</code> is based on the swizzling mode (e.g. <code>TMA_BN=64</code> for 128B swizzling and BF16). If the tile dimension <code>BN</code> is greater, then we need to divide the dimension by <code>TMA_BN</code> and launch multiple TMA stores. For instance <code>BN=128</code> maps to two stores as shown below, which are launched by two threads to maximize parallelism.</p>
+<figure><div><a aria-label="Open figure 42 at full resolution" class="enlarge" href="/assets/writing/cb5546b4bdce8f8410.png"><img alt="Mapping two TMA stores with two threads to maximize parallelism" decoding="async" height="718" loading="lazy" src="/assets/writing/cb5546b4bdce8f8410.webp" width="1942"/></a></div><figcaption>Mapping two TMA stores with two threads to maximize parallelism</figcaption></figure>
+<h3 id="section-22">Performance</h3>
+<p>This kernel stays around the same at 293.6 TFLOPs, 0.7% slower to be exact. Why? Well, the performance is still fundamentally bound by global memory accesses.</p>
+<figure><div><a aria-label="Open figure 43 at full resolution" class="enlarge" href="/assets/writing/9128318215494898f1.png"><img alt="Performance after TMA and ST_Matrix optimizations" decoding="async" height="900" loading="lazy" src="/assets/writing/9128318215494898f1.webp" width="1800"/></a></div><figcaption>Performance after TMA and ST_Matrix optimizations</figcaption></figure>
+<p>The following plot shows the compute and memory throughput from NCU. The green bars are kernel 3 and the blue bars are kernel 4. As you can see, the compute and memory throughput are very low for both kernels.</p>
+<figure><div><a aria-label="Open figure 44 at full resolution" class="enlarge" href="/assets/writing/85d8087f77b004d9e2.png"><img alt="Compute and memory throughput profile from NCU" decoding="async" height="530" loading="lazy" src="/assets/writing/85d8087f77b004d9e2.webp" width="2258"/></a></div><figcaption>Compute and memory throughput profile from NCU</figcaption></figure>
+<p>Furthermore, the true power of TMA store lies in its asynchrony, which enables pipelining and overlapping operations. The current kernel sets the right ground work for us to leverage these features in subsequent posts.</p>
+<p>In conclusion, in this post we demonstrated how to tile matmul and how to program a Blackwell GPU with the optimal instructions for performance using features such as TMA load/store, <code>tcgen05.mma</code>, <code>stmaxtirx</code>, etc. <strong>This effort results in a 58x improvement over the naive kernel</strong>, but still behind the performance of cuBLAS.</p>
+<p>Future blog posts will build upon the kernel presented in this blog to improve the underlying schedule and algorithm of execution. Specifically, the next post will showcase how to build a warp specialized pipeline to overlap data transfer and computation to get performance that’s closer to state-of-the-art.</p>
+<h2 id="section-23">Appendix</h2>
+<h3 id="section-24">Descriptors</h3>
+<p><code>tcgen05.mma</code> uses descriptors to specify the input data’s layout in shared memory and instruction shape, data type, etc. To create an smem descriptors in Mojo one does:</p>
+<pre><code>adesc = MMASmemDescriptor.create[aSBO, aLBO, a_swizzle](a_smem_tile.ptr)</code></pre>
+<p>The <code>MMASmemDescriptor</code> takes care of encoding all this information in the format required by <code>tcgen05.mma</code>.The most important details are<code>LBO</code> and <code>SBO</code>:</p>
+<ul><li>LBO (<em>leading dimension byte offset</em>): the number of bytes between two adjacent core matrices in K dimension.</li><li>SBO (<em>stride dimension byte offset</em>): the number of bytes between two adjacent core matrices in the <code>M</code> / <code>N</code> dimension.</li></ul>
+<p>In kernel 2 i.e. without swizzling, printing this out for <code>A</code> shows:</p>
+<pre data-language="Mojo">aSBO=128
+aLBO=1024</pre>
+<p>As shown below, <code>LBO</code> is 1024B because the distance between two columns of core matrices is <code>BM*16B = 1024B</code>. <code>SBO</code> is 128B the size of each core matrix is <code>8x16B = 128B</code>.</p>
+<figure><div><a aria-label="Open figure 45 at full resolution" class="enlarge" href="/assets/writing/445714978c414178d8.png"><img alt="" decoding="async" height="762" loading="lazy" src="/assets/writing/445714978c414178d8.png" width="973"/></a></div></figure>
+<p>The UMMA descriptor <code>idesc</code> follows a similar pattern, except it’s 32 bits and encodes other information about the sparsity, data type, whether the matrices are transposed or not, and other information. We refer the readers to our <a href="https://github.com/modular/modular/blob/386dba7051e1455b145ff2d33bcadfeb971ac7ed/mojo/stdlib/stdlib/gpu/mma_sm100.mojo#L737">source code</a> for the detailed encoding.</p>
+<h3 id="section-25">Swizzling mathematics</h3>
+<p>The mathematical definition for swizzling is shown below. Given a swizzle defined as  <code>Swizzle(bits, base, shift)</code>:</p>
+<pre data-language="Mojo">## A generic Swizzle functor
+# 0bxxxYYYxxxxZZZxxxx
+#                ^--^  Base is the number of least-sig bits to keep constant
+#      ^-^    ^-^      Bits is the number of bits in the mask
+#        ^------^      Shift is the distance to shift the YYY mask
+1) ZZZ is the first mask, extracted right after the base
+2) YYY is the second mask, extracted shift after the base
+3) We XOR these two, to get AAA=YYY XOR ZZZ
+4) We place this new substring in place of the first mask, ZZZ
+5) Final answer becomes:
+# 0bxxxYYYxxxxAAAxxxx</pre>
+<p>If you look at the lower-level Mojo code, the swizzle is implemented as:</p>
+<pre data-language="Mojo">bit_msk = (1 &lt;&lt; bits) - 1
+self.yyy_mask = bit_msk &lt;&lt; (base + max(0, shift))
+self.zzz_mask = bit_msk &lt;&lt; (base - min(0, shift))
+swizzled = offset ^ (offset &amp; self.yyy_mask) &gt;&gt; shift</pre>
+<p>Consider the 128B swizzle where <code>bits=3</code>, <code>base=4</code>, and <code>shift=3</code>. The mathematics indicates we extracts 7-9 bits of the input address as a mask and <code>xor</code> the 4-6 bits with it, which generates the pattern shown in kernel 3:</p>
+<figure><div><a aria-label="Open figure 46 at full resolution" class="enlarge" href="/assets/writing/71c2313a429a1041a5.png"><img alt="Swizzling pattern for kernel 3" decoding="async" height="573" loading="lazy" src="/assets/writing/71c2313a429a1041a5.webp" width="2869"/></a></div><figcaption>Swizzling pattern for kernel 3</figcaption></figure>
+<p>Read all 4 parts of the "Matrix Multiplication on Blackwell" Series:</p>
+<p><a href="/writing/matrix-multiplication-on-blackwell-part-1/">Part 1 - Introduction</a></p>
+<p><a href="/writing/matrix-multiplication-on-blackwell-part-2/">Part 2 - Using Hardware Features to Optimize Matmul</a></p>
+<p><a href="/writing/matrix-multiplication-on-blackwell-part-3/">Part 3 - The Optimizations Behind 85% of SOTA Performance</a></p>
+<p><a href="/writing/matrix-multiplication-on-blackwell-part-4/">Part 4 - Breaking SOTA<br/></a></p>
+<p><a href="https://www.modular.com/matrix-multiplication-on-blackwell">All Parts</a></p>
+
+{% endraw %}
