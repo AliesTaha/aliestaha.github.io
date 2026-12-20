@@ -328,6 +328,31 @@ h1 {
   text-underline-offset: 0.16em;
 }
 
+/* Let each Mind entry begin beside the end of the previous title.
+   Keep the natural height of longer titles and the report link. */
+[data-section="mind"] .post-row > .post-meta {
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+}
+
+[data-section="mind"] .post-row > .post-meta span::before {
+  content: "·";
+  margin-inline: 5px;
+}
+
+[data-section="mind"] .post-summary h3 { text-wrap: pretty; }
+[data-section="mind"] .post-row::before { top: 1px; }
+[data-section="mind"] .post-row::after { top: 8px; }
+
+@media (min-width: 641px) {
+  [data-section="mind"] .post-list::before { bottom: 8px; }
+  [data-section="mind"] .post-row { min-height: 0; padding-bottom: 0; }
+  [data-section="mind"] .post-row:not([hidden]) ~ .post-row { margin-top: -9px; }
+  [data-section="mind"] .post-row[data-side="left"]::before { right: -7px; }
+  [data-section="mind"] .post-row[data-side="right"]::before { left: -7px; }
+}
+
 .city-view {
   aspect-ratio: 4;
   margin: 0 auto 12px;
@@ -561,6 +586,14 @@ h1 {
   .post-row[data-side="right"] .post-meta {
     align-items: flex-start;
   }
+
+  [data-section="mind"] .post-row[data-side] {
+    padding: 0 0 12px 28px;
+    gap: 2px;
+  }
+
+  [data-section="mind"] .post-row[data-side]::before { left: 0; }
+  [data-section="mind"] .post-summary h3 { font-size: 17px; line-height: 1.25; }
 
   .post-page {
     padding: 64px 0 42px;

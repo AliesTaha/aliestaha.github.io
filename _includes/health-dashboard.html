@@ -5,7 +5,6 @@
       <div class="lifting-status" role="status">
         <span data-lifting-status>Hevy · Loading…</span>
         <button type="button" data-lifting-retry hidden>Retry</button>
-        <a href="#vitals">Vitals ↓</a>
       </div>
     </header>
     <div data-lifting-content hidden>
@@ -36,63 +35,66 @@
           <button type="button" data-week-step="1" aria-label="Show later weeks" hidden>›</button>
         </div>
       </div>
-
-      <section class="strength-section" id="strength" aria-labelledby="strength-title">
-        <header class="body-heading">
-          <h2 id="strength-title">Strength</h2>
-          <span class="strength-period" data-strength-period hidden></span>
-        </header>
-        <div class="gym" data-gym>
-          <div class="gym-viewport">
-            <div class="gym-room" data-gym-room aria-hidden="true">
-              {% include gym-art.svg %}
-              {% assign stations = "bench,squat,pullups,curls,rows" | split: "," %}
-              {% for station in stations %}
-                <div class="gym-station" data-gym-station="{{ station }}">
-                  <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="sync">
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-          <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
-            {% for station in stations %}
-              <button type="button" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">{% if station == "pullups" %}Pull-ups{% else %}{{ station | capitalize }}{% endif %}</button>
-            {% endfor %}
-          </div>
-        </div>
-        <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
-          <div class="strength-progress">
-            <div class="strength-toolbar">
-              <h3 data-strength-variant></h3>
-              <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
-                <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
-                <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
-                <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
-              </div>
-            </div>
-            <div class="strength-readout">
-              <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
-              <div>
-                <p class="strength-metric" data-strength-metric></p>
-                <p class="strength-detail" data-strength-detail></p>
-              </div>
-              <button class="strength-best" type="button" data-strength-best hidden></button>
-            </div>
-            <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
-          </div>
-        </div>
-      </section>
     </div>
   </div>
 
-  <section class="vitals" id="vitals" aria-busy="true" aria-labelledby="vitals-title">
-    <header class="body-heading">
-      <h2 id="vitals-title">Vitals</h2>
-      <div class="health-status" id="health-status" role="status">
-        <span id="health-status-text">Loading WHOOP data…</span>
-        <button id="health-retry" type="button" hidden>Retry</button>
+  <div class="body-toolbar">
+    <div class="body-switch" role="tablist" aria-label="Training details">
+      <button type="button" role="tab" id="strength-title" aria-controls="strength" aria-selected="true">Strength</button>
+      <button type="button" role="tab" id="vitals-title" aria-controls="vitals" aria-selected="false" tabindex="-1">Vitals</button>
+    </div>
+    <span class="strength-period" data-strength-period hidden></span>
+    <div class="health-status" id="health-status" role="status">
+      <span id="health-status-text">WHOOP · Loading…</span>
+      <button id="health-retry" type="button" hidden>Retry</button>
+    </div>
+  </div>
+
+  <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
+    <div data-lifting-content hidden>
+      <div class="gym" data-gym>
+        <div class="gym-viewport">
+          <div class="gym-room" data-gym-room aria-hidden="true">
+            {% include gym-art.svg %}
+            {% assign stations = "bench,squat,pullups,curls,rows" | split: "," %}
+            {% for station in stations %}
+              <div class="gym-station" data-gym-station="{{ station }}">
+                <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="sync">
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
+          {% for station in stations %}
+            <button type="button" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">{% if station == "pullups" %}Pull-ups{% else %}{{ station | capitalize }}{% endif %}</button>
+          {% endfor %}
+        </div>
       </div>
-    </header>
+      <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
+        <div class="strength-progress">
+          <div class="strength-toolbar">
+            <h3 data-strength-variant></h3>
+            <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
+              <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
+              <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
+              <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
+            </div>
+          </div>
+          <div class="strength-readout">
+            <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
+            <div>
+              <p class="strength-metric" data-strength-metric></p>
+              <p class="strength-detail" data-strength-detail></p>
+            </div>
+            <button class="strength-best" type="button" data-strength-best hidden></button>
+          </div>
+          <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="vitals" id="vitals" role="tabpanel" aria-busy="true" aria-labelledby="vitals-title" hidden>
     <div id="health-dashboard" hidden>
       <div class="health-chart-toolbar">
         <p id="health-range-label"></p>

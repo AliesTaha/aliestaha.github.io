@@ -4,9 +4,11 @@
   const panel = document.querySelector("[data-lifting-url]");
   if (!panel) return;
   const body = panel.closest("#body-panel");
-  const $ = selector => panel.querySelector(selector);
+  const $ = selector => body.querySelector(selector);
+  const strengthView = $("#strength");
   const progress = $("#strength-panel");
-  const exerciseButtons = Array.from(panel.querySelectorAll("[data-strength-tab]"));
+  const exerciseButtons = Array.from(strengthView.querySelectorAll("[data-strength-tab]"));
+  const rangeButtons = strengthView.querySelectorAll("[data-strength-range]");
   const strengthChart = $("[data-strength-chart]");
   const status = $(".lifting-status");
   const DAY = 86400000;
@@ -227,7 +229,7 @@
   }
 
   function queueWeb() {
-    if (!webFrame && !body.hidden) webFrame = requestAnimationFrame(drawWeb);
+    if (!webFrame && !body.hidden && !strengthView.hidden) webFrame = requestAnimationFrame(drawWeb);
   }
 
   // Start at the crown of each window and take the last few pixels up
@@ -285,7 +287,7 @@
   function traceLifts() {
     const date = calendarDays[selectedDay]?.date;
     const focused = gym.querySelector("[data-strength-tab]:focus-visible")?.dataset.strengthTab;
-    const lift = date ? null : hoveredLift || focused || (!progress.hidden && exercise);
+    const lift = date || strengthView.hidden ? null : hoveredLift || focused || (!progress.hidden && exercise);
     const target = date || (lift === exercise && strengthSelected);
     web.classList.toggle("tracing", Boolean(lift || target));
     web.classList.toggle("one-day", Boolean(target));
@@ -768,7 +770,7 @@
     if (progress.hidden || body.hidden || !strengthChart.clientWidth) return;
     const window = rangeWindow(strengthRange);
     if (!window.start) return;
-    panel.querySelectorAll("[data-strength-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
+    rangeButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
     $("[data-strength-period]").textContent = dateSpan(window.start, window.end);
     bestButton.hidden = true;
     const item = strength.find(item => item.key === exercise);
@@ -883,7 +885,7 @@
   }
   function render() {
     if (!publication) return;
-    $("[data-lifting-content]").hidden = !rows.length;
+    body.querySelectorAll("[data-lifting-content]").forEach(content => { content.hidden = !rows.length; });
     if (!rows.length) {
       strengthGeometry = null;
       strengthSelected = null;
@@ -946,7 +948,7 @@
   bestButton.addEventListener("click", () => {
     inspectStrength(bestButton.dataset.date);
   });
-  panel.querySelectorAll("[data-strength-range]").forEach(button => button.addEventListener("click", () => {
+  rangeButtons.forEach(button => button.addEventListener("click", () => {
     strengthRange = button.dataset.strengthRange;
     strengthSelected = null;
     renderStrength();
@@ -962,7 +964,7 @@
       exerciseButtons[next].focus();
     });
   });
-  $("#strength").addEventListener("keydown", event => {
+  strengthView.addEventListener("keydown", event => {
     if (event.key !== "Escape" || progress.hidden) return;
     chooseExercise(exercise, false);
     exerciseButtons[EXERCISES.indexOf(exercise)].focus();
@@ -1000,12 +1002,20 @@
     const webObserver = new ResizeObserver(queueWeb);
     webObserver.observe(viewport);
     webObserver.observe($(".log-footer"));
-    webObserver.observe($("#strength .body-heading"));
+    webObserver.observe($(".body-toolbar"));
     if (strengthChart) observer.observe(strengthChart);
   }
   window.setInterval(freshness, 60000);
   window.setInterval(() => { if (!document.hidden && !body?.hidden) load(); }, 5 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !body?.hidden) load(); });
+  body.addEventListener("bodyviewchange", () => {
+    hoveredLift = null;
+    traceLifts();
+    if (!strengthView.hidden) {
+      renderStrength();
+      queueWeb();
+    }
+  });
   document.addEventListener("site:sectionchange", event => {
     if (event.detail?.section === "body") {
       render();

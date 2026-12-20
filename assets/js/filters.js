@@ -8,6 +8,39 @@
   const aliases = { technical: "mind", personal: "soul", heart: "soul", health: "body" };
   if (!buttons.length || !postList || !bodyPanel) return;
 
+  const tabs = Array.from(bodyPanel.querySelectorAll(".body-switch [role=tab]"));
+  const viewFromHash = () => location.hash.toLowerCase() === "#vitals" ? "vitals" : "strength";
+
+  function setBodyView(view) {
+    tabs.forEach(tab => {
+      const id = tab.getAttribute("aria-controls");
+      const active = id === view;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(id).hidden = !active;
+    });
+  }
+
+  function selectTab(tab) {
+    if (tab.getAttribute("aria-selected") === "true") return;
+    const view = tab.getAttribute("aria-controls");
+    // Make the selected view shareable without scrolling away from the switch.
+    history.replaceState(null, "", "#" + view);
+    setBodyView(view);
+    bodyPanel.dispatchEvent(new Event("bodyviewchange"));
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectTab(tab));
+    tab.addEventListener("keydown", event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[1 - index];
+      selectTab(next);
+      next.focus({ preventScroll: true });
+    });
+  });
+
   const sectionFromHash = () => {
     const hash = window.location.hash.slice(1).toLowerCase();
     if (hash === "strength" || hash === "vitals") return "body";
@@ -22,6 +55,7 @@
     });
     const isBody = section === "body";
     postList.hidden = isBody;
+    if (isBody) setBodyView(updateUrl ? "strength" : viewFromHash());
     bodyPanel.hidden = !isBody;
     if (isBody) {
       // Inline SVG images load even in hidden sections. Fetch them on the first visit.
@@ -46,7 +80,13 @@
   buttons.forEach(button => button.addEventListener("click", () => applySection(button.dataset.filter, true)));
   window.addEventListener("hashchange", () => {
     const section = sectionFromHash();
-    if (section !== "body" || bodyPanel.hidden) applySection(section);
+    if (section !== "body" || bodyPanel.hidden) return applySection(section);
+    const view = viewFromHash();
+    if (document.getElementById(view).hidden) {
+      setBodyView(view);
+      bodyPanel.dispatchEvent(new Event("bodyviewchange"));
+      if (location.hash === "#" + view) document.getElementById(view).scrollIntoView();
+    }
   });
   applySection(sectionFromHash());
   const hash = window.location.hash.slice(1).toLowerCase();

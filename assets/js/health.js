@@ -158,6 +158,8 @@
   const page = document.querySelector("[data-health-url]");
   if (!page) return;
   const $ = selector => page.querySelector(selector);
+  const vitals = $("#vitals");
+  const visible = () => !page.hidden && !vitals.hidden;
   const cards = Array.from(page.querySelectorAll("[data-health-metric]")).filter(card => Object.hasOwn(METRICS, card.dataset.healthMetric));
   const bodyMap = $(".health-body-map");
   const figure = $(".health-figure");
@@ -573,7 +575,7 @@
   function drawConnections() {
     connectionFrame = 0;
     const overlay = bodyMap.querySelector(".health-connections-overlay");
-    if (!overlay || page.hidden) return;
+    if (!overlay || !visible()) return;
     const mapRect = bodyMap.getBoundingClientRect();
     if (!mapRect.width || !mapRect.height) return;
     overlay.setAttribute("viewBox", `0 0 ${mapRect.width} ${mapRect.height}`);
@@ -604,7 +606,7 @@
     connectionFrame = window.requestAnimationFrame(drawConnections);
   }
   function renderCharts() {
-    if (!allRows.length || page.hidden) return;
+    if (!allRows.length || !visible()) return;
     const window = selectRange(allRows, range);
     const start = timestamp(window.start);
     if (position !== null && period.start !== window.start) {
@@ -652,8 +654,8 @@
     const label = $("[data-heartbeat-label]");
     if (label) label.textContent = pulse ? `Recorded pulse · ${formatDate(pulse.date)}` : "Recorded pulse unavailable";
   }
-  function updateMotionState(section) {
-    const paused = document.hidden || page.hidden || (section !== undefined && section !== "body");
+  function updateMotionState() {
+    const paused = document.hidden || !visible();
     if (paused && playing()) pausePlayback();
     const value = String(paused);
     if (page.dataset.motionPaused !== value) page.dataset.motionPaused = value;
@@ -703,7 +705,7 @@
     } finally {
       window.clearTimeout(timeout);
       fetchInFlight = false;
-      $(".vitals").removeAttribute("aria-busy");
+      vitals.removeAttribute("aria-busy");
     }
   }
   cards.forEach(setupChartInteraction);
@@ -722,7 +724,7 @@
   $("#health-retry").addEventListener("click", () => load());
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => {
-      if (!allRows.length || page.hidden || layoutSize() === renderedSize) return;
+      if (!allRows.length || !visible() || layoutSize() === renderedSize) return;
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(renderCharts, 100);
     });
@@ -738,11 +740,15 @@
     updateMotionState();
     if (!document.hidden && !page.hidden) load({ background: true });
   });
-  document.addEventListener("site:sectionchange", event => {
-    updateMotionState(event.detail?.section);
-    if (event.detail?.section !== "body") return;
+  page.addEventListener("bodyviewchange", () => {
+    updateMotionState();
     renderCharts();
-    if (!document.hidden && !page.hidden) load({ background: true });
+  });
+  document.addEventListener("site:sectionchange", () => {
+    updateMotionState();
+    if (page.hidden) return;
+    renderCharts();
+    if (!document.hidden) load({ background: true });
   });
   updateHeartbeat();
   updateMotionState();

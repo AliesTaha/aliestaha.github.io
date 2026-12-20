@@ -23,13 +23,75 @@
   margin: 0;
 }
 
-.strength-section, .vitals {
+.body-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  position: relative;
+  z-index: 2;
   border-top: 1px solid var(--line);
-  padding-top: 28px;
-  margin-top: 36px;
+  padding-top: 20px;
+  margin-top: 24px;
 }
 
-.strength-section { margin-top: 24px; }
+.body-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+
+.body-switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--line) 65%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+  z-index: -1;
+}
+
+.body-switch:has(#vitals-title[aria-selected="true"])::before { transform: translateX(100%); }
+.body-switch button {
+  font: 400 20px/1.2 Georgia, serif;
+  letter-spacing: -.015em;
+  min-height: 39px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 18px 6px;
+  cursor: pointer;
+}
+.body-switch button:is(:hover, [aria-selected="true"]) { color: var(--ink); }
+.strength-section, .vitals { scroll-margin-top: 96px; }
+.health-page:has(#vitals[hidden]) .health-status,
+.health-page:has(#strength[hidden]) :is(.strength-period, .lift-web) { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .body-switch::before { transition: transform 320ms cubic-bezier(.22,.75,.22,1); }
+  .body-switch button { transition: color 200ms ease; }
+  .health-page [role="tabpanel"] { animation: show-training-view 200ms ease-out; }
+  @keyframes show-training-view { from { opacity: .35; } }
+}
+
+@media (forced-colors: active) {
+  .body-switch button[aria-selected="true"] { text-decoration: underline; }
+}
+
+@media (max-width: 640px) {
+  .body-toolbar { flex-direction: column; }
+  .body-switch button { font-size: 18px; min-height: 42px; }
+  .strength-section, .vitals { scroll-margin-top: 115px; }
+}
+
 .lifting-status, .health-status {
   display: flex;
   gap: 7px;

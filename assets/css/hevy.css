@@ -177,9 +177,7 @@
   isolation: isolate;
 }
 
-.strength-section .body-heading { flex-direction: row; align-items: baseline; }
 .strength-period { font-size: 11px; }
-.lifting-panel + .vitals { margin-top: 16px; }
 
 .gym-viewport {
   position: relative;
@@ -442,8 +440,8 @@
 .lift-web.one-day g.linked path { stroke-opacity: .025; }
 .lift-web.one-day g.linked path.linked { stroke-width: 1.1; stroke-opacity: 1; }
 
-.history-scroll, .log-footer, .strength-section .body-heading { position: relative; z-index: 2; }
-.log-footer p, .log-footer button, .strength-section .body-heading > * {
+.history-scroll, .log-footer { position: relative; z-index: 2; }
+.log-footer p, .log-footer button, .strength-period {
   background: var(--paper);
   box-shadow: 0 0 6px 3px var(--paper);
 }
