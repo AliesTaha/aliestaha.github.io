@@ -343,33 +343,57 @@ h1 {
   background-position: center 72%;
 }
 
-/* Keep the map in the margins below the tabs. Each edge uses the same
-   scale, so short timelines show a crop and tall pages keep the proportions. */
-@media (min-width: 820px) {
+/* Two views into each panorama. The margin width sets the scale, independent
+   of the length of the timeline or the state of the strength chart. */
+@media (min-width: 940px) {
   .writing {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 0 minmax(0, 1fr) 0;
     grid-template-rows: auto auto auto;
-    position: relative;
+    --margin-width: min(calc((100vw - var(--content)) / 2 - 16px), 320px);
+  }
+
+  .writing > * { grid-column: 2; }
+
+  [data-section="mind"] .writing {
+    --scene: url("../images/bay-bridge.webp");
+    --left-view: 0%;
+    --right-view: 80%;
+  }
+
+  [data-section="soul"] .writing {
+    --scene: url("../images/gym-bay.webp");
+    --left-view: 0%;
+    --right-view: 100%;
+    --scene-width: 244%;
+    --horizon: 73%;
+  }
+
+  [data-section="body"] .writing {
+    --scene: url("../images/cable-car.webp");
+    --left-view: 26%;
+    --right-view: 88%;
   }
 
   .writing::before, .writing::after {
     content: "";
-    position: absolute;
+    position: sticky;
+    top: max(16px, calc(50vh - var(--margin-width) * .35));
     grid-row: 2 / -1;
-    inset-block: -30px -20px;
-    width: min(calc((100vw - var(--content)) / 2 - 16px), 245px);
+    align-self: start;
+    width: var(--margin-width);
+    height: calc(var(--margin-width) * .7);
     pointer-events: none;
-    background: var(--paper) url("../images/sf-map.webp") var(--edge) top / auto max(100%, min(85vw, 1020px)) no-repeat;
+    background: var(--paper) var(--scene) var(--view) var(--horizon, 50%) / var(--scene-width, 305%) auto no-repeat;
     background-blend-mode: multiply;
-    mask-image: linear-gradient(to var(--edge), transparent, #000a 54%, black 80%, transparent),
-                linear-gradient(transparent, black 8% 91%, transparent);
+    mask-image: linear-gradient(to var(--edge), transparent, black 32% 82%, transparent),
+                linear-gradient(transparent, black 15% 84%, transparent);
     mask-composite: intersect;
-    opacity: .53;
+    opacity: .58;
   }
 
-  .writing::before { --edge: left; right: 100%; }
-  .writing::after { --edge: right; left: 100%; }
+  .writing::before { grid-column: 1; justify-self: end; --edge: left; --view: var(--left-view); }
+  .writing::after { grid-column: 3; justify-self: start; --edge: right; --view: var(--right-view); }
 }
 
 .site-footer {

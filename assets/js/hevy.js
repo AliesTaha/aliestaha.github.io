@@ -5,6 +5,8 @@
   if (!panel) return;
   const body = panel.closest("#body-panel");
   const $ = selector => panel.querySelector(selector);
+  const progress = $("#strength-panel");
+  const exerciseButtons = Array.from(panel.querySelectorAll("[data-strength-tab]"));
   const strengthChart = $("[data-strength-chart]");
   const status = $(".lifting-status");
   const DAY = 86400000;
@@ -37,7 +39,7 @@
   let refreshFailed = false;
   let strength = [];
   let strengthRange = "ALL";
-  let exercise = "bench";
+  let exercise = EXERCISES[0];
   let strengthSelected = null;
   let strengthGeometry = null;
   let strengthWidth = 0;
@@ -47,19 +49,11 @@
   const viewport = gym.querySelector(".gym-viewport");
   const bestButton = $("[data-strength-best]");
 
-  function showStation(key) {
-    const index = EXERCISES.indexOf(key);
-    gym.style.setProperty("--station", index);
-    stations.forEach(station => station.classList.toggle("is-active", station.dataset.gymStation === key));
-    panel.querySelectorAll("[data-strength-tab]").forEach(button => {
-      const active = button.dataset.strengthTab === key;
-      button.setAttribute("aria-selected", String(active));
-      button.tabIndex = active ? 0 : -1;
-    });
-    $("#strength-panel").setAttribute("aria-labelledby", "strength-tab-" + key);
+  function toggleExercise(key) {
+    chooseExercise(key, progress.hidden || exercise !== key);
   }
 
-  // The scene and its tab strip share a single keyboard focus stop.
+  // A swipe can browse the illustrations without opening the chart.
   const room = $("[data-gym-room]");
   const compactGym = matchMedia("(max-width: 640px)");
   let drag = null;
@@ -72,7 +66,7 @@
   viewport.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
     drag = {
-      x: event.clientX, width: room.clientWidth / stations.length,
+      x: event.clientX, y: event.clientY, width: room.clientWidth / stations.length,
       station: event.target.closest("[data-gym-station]")?.dataset.gymStation
     };
     viewport.setPointerCapture(event.pointerId);
@@ -87,13 +81,16 @@
   viewport.addEventListener("pointerup", event => {
     if (!event.isPrimary || !drag) return;
     const travel = event.clientX - drag.x;
+    const vertical = Math.abs(event.clientY - drag.y);
     const target = drag.station;
     releaseDrag();
     if (Math.abs(travel) > 32) {
+      if (!compactGym.matches || vertical > Math.abs(travel)) return;
       const next = EXERCISES.indexOf(exercise) - Math.sign(travel);
-      chooseExercise(EXERCISES[next]);
-    } else {
-      chooseExercise(target);
+      chooseExercise(EXERCISES[next], !progress.hidden);
+    } else if (target && vertical < 12 && Math.abs(travel) < 12) {
+      exerciseButtons[EXERCISES.indexOf(target)].focus({ preventScroll: true });
+      toggleExercise(target);
     }
   });
 
@@ -628,15 +625,14 @@
   }
 
   function renderStrength() {
-    if (!strengthChart) return;
+    if (progress.hidden || body.hidden || !strengthChart.clientWidth) return;
     const window = rangeWindow(strengthRange);
     if (!window.start) return;
-    showStation(exercise);
     panel.querySelectorAll("[data-strength-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
     $("[data-strength-period]").textContent = dateSpan(window.start, window.end);
     bestButton.hidden = true;
     const item = strength.find(item => item.key === exercise);
-    $("[data-strength-variant]").textContent = item?.variant || $("[aria-selected='true'][data-strength-tab]").textContent;
+    $("[data-strength-variant]").textContent = item?.variant || $("[aria-expanded='true'][data-strength-tab]").textContent;
     $("[data-strength-metric]").textContent = item?.metric_label || (exercise === "pullups" ? "Reps per workout" : "Estimated 1RM");
     $("[data-strength-unit]").textContent = item?.unit || (exercise === "pullups" ? "reps" : "lb");
     if (!item) {
@@ -649,7 +645,6 @@
       strengthGeometry = null;
       return;
     }
-    if (body?.hidden || !strengthChart.clientWidth) return;
     strengthWidth = strengthChart.clientWidth;
     const width = Math.max(200, strengthWidth), height = 180;
     const pad = { left: 34, right: 8, top: 14, bottom: 26 };
@@ -701,12 +696,24 @@
     strengthGeometry = { item, points, svg, line, dot, x, y, width, pad, plotWidth, window, description };
     inspectStrength(points.some(point => point.date === strengthSelected) ? strengthSelected : null);
   }
-  function chooseExercise(key) {
-    if (!EXERCISES.includes(key) || exercise === key) return;
+  function chooseExercise(key, expanded) {
+    const wasOpen = !progress.hidden;
+    if (!EXERCISES.includes(key) || (exercise === key && expanded === wasOpen)) return;
     exercise = key;
     strengthSelected = null;
-    if (rows.length) renderStrength();
-    if (reducedMotion.matches) return;
+    strengthGeometry = null;
+    gym.style.setProperty("--station", EXERCISES.indexOf(key));
+    stations.forEach(station => station.classList.toggle("is-active", expanded && station.dataset.gymStation === key));
+    exerciseButtons.forEach(button => {
+      button.setAttribute("aria-expanded", String(expanded && button.dataset.strengthTab === key));
+    });
+    $("[data-strength-period]").hidden = !expanded;
+    progress.setAttribute("aria-labelledby", "strength-tab-" + key);
+    progress.inert = !expanded;
+    progress.hidden = !expanded;
+    if (!expanded || !rows.length) return;
+    renderStrength();
+    if (!wasOpen || reducedMotion.matches) return;
     const options = { duration: 400, easing: "cubic-bezier(.2,.8,.2,1)" };
     $(".strength-readout").animate([{ opacity: .25, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }], options);
     strengthChart.querySelectorAll(".strength-point, .strength-ring").forEach(point => {
@@ -803,16 +810,20 @@
     renderStrength();
   }));
   $("[data-lifting-retry]").addEventListener("click", load);
-  panel.querySelectorAll("[data-strength-tab]").forEach(button => {
-    button.addEventListener("click", () => chooseExercise(button.dataset.strengthTab));
+  exerciseButtons.forEach((button, index) => {
+    button.addEventListener("click", () => toggleExercise(button.dataset.strengthTab));
     button.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      const index = EXERCISES.indexOf(exercise);
       const next = event.key === "Home" ? 0 : event.key === "End" ? EXERCISES.length - 1 : (index + (event.key === "ArrowLeft" ? -1 : 1) + EXERCISES.length) % EXERCISES.length;
-      chooseExercise(EXERCISES[next]);
-      $(`[data-strength-tab="${EXERCISES[next]}"]`).focus();
+      chooseExercise(EXERCISES[next], !progress.hidden);
+      exerciseButtons[next].focus();
     });
+  });
+  $("#strength").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || progress.hidden) return;
+    chooseExercise(exercise, false);
+    exerciseButtons[EXERCISES.indexOf(exercise)].focus();
   });
   if (strengthChart) {
     strengthChart.addEventListener("pointermove", strengthPointer, { passive: true });
@@ -853,7 +864,10 @@
     if (event.detail?.section === "body") {
       render();
       if (!document.hidden) load();
-    } else if (selectedDay !== null) inspectLog(null);
+    } else {
+      if (selectedDay !== null) inspectLog(null);
+      chooseExercise(EXERCISES[0], false);
+    }
   });
   if (!body.hidden) load();
 })();

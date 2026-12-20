@@ -39,7 +39,7 @@
       <section class="strength-section" id="strength" aria-labelledby="strength-title">
         <header class="body-heading">
           <h2 id="strength-title">Strength</h2>
-          <span class="strength-period" data-strength-period></span>
+          <span class="strength-period" data-strength-period hidden></span>
         </header>
         <div class="gym" data-gym>
           <div class="gym-viewport">
@@ -53,32 +53,32 @@
               {% endfor %}
             </div>
           </div>
-          <div class="strength-tabs" role="tablist" aria-label="Exercise">
-            <button type="button" role="tab" id="strength-tab-bench" data-strength-tab="bench" aria-controls="strength-panel" aria-selected="true">Bench</button>
-            <button type="button" role="tab" id="strength-tab-squat" data-strength-tab="squat" aria-controls="strength-panel" aria-selected="false" tabindex="-1">Squat</button>
-            <button type="button" role="tab" id="strength-tab-pullups" data-strength-tab="pullups" aria-controls="strength-panel" aria-selected="false" tabindex="-1">Pull-ups</button>
-            <button type="button" role="tab" id="strength-tab-curls" data-strength-tab="curls" aria-controls="strength-panel" aria-selected="false" tabindex="-1">Curls</button>
-            <button type="button" role="tab" id="strength-tab-rows" data-strength-tab="rows" aria-controls="strength-panel" aria-selected="false" tabindex="-1">Rows</button>
+          <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
+            {% for station in stations %}
+              <button type="button" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">{% if station == "pullups" %}Pull-ups{% else %}{{ station | capitalize }}{% endif %}</button>
+            {% endfor %}
           </div>
         </div>
-        <div class="strength-progress" id="strength-panel" role="tabpanel" aria-labelledby="strength-tab-bench">
-          <div class="strength-toolbar">
-            <h3 data-strength-variant></h3>
-            <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
-              <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
-              <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
-              <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
+        <div class="strength-panel" id="strength-panel" role="region" aria-labelledby="strength-title" hidden>
+          <div class="strength-progress">
+            <div class="strength-toolbar">
+              <h3 data-strength-variant></h3>
+              <div class="lifting-ranges strength-ranges" role="group" aria-label="Strength time range">
+                <button type="button" data-strength-range="W" aria-pressed="false">Week</button>
+                <button type="button" data-strength-range="M" aria-pressed="false">Month</button>
+                <button type="button" data-strength-range="ALL" aria-pressed="true">All</button>
+              </div>
             </div>
-          </div>
-          <div class="strength-readout">
-            <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
-            <div>
-              <p class="strength-metric" data-strength-metric></p>
-              <p class="strength-detail" data-strength-detail></p>
+            <div class="strength-readout">
+              <p class="strength-reading"><span data-strength-value>–</span><span class="strength-unit" data-strength-unit></span></p>
+              <div>
+                <p class="strength-metric" data-strength-metric></p>
+                <p class="strength-detail" data-strength-detail></p>
+              </div>
+              <button class="strength-best" type="button" data-strength-best hidden></button>
             </div>
-            <button class="strength-best" type="button" data-strength-best hidden></button>
+            <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
           </div>
-          <div class="strength-chart" data-strength-chart tabindex="0" role="group" aria-label="Strength progress chart"></div>
         </div>
       </section>
     </div>
