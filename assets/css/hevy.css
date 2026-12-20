@@ -450,7 +450,8 @@
   justify-self: start;
   min-height: 38px;
   padding-inline: 10px;
-  background: var(--paper);
+  /* Fade the calendar lines around the ink, leaving the hit area clear. */
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 2px var(--paper));
 }
 .health-page:has(#strength[hidden]) .lift-index { display: none; }
 
