@@ -52,12 +52,13 @@
 
   <section class="strength-section" id="strength" role="tabpanel" aria-labelledby="strength-title">
     <div data-lifting-content hidden>
-      <div class="gym" data-gym>
+      {% assign station_count = page.strength_lifts | size %}
+      <div class="gym" data-gym style="--station-count: {{ station_count }}">
         <div class="gym-viewport">
           <div class="gym-room" data-gym-room aria-hidden="true">
             {% include gym-art.svg %}
-            {% assign stations = "bench,squat,pullups,curls,rows" | split: "," %}
-            {% for station in stations %}
+            {% for lift in page.strength_lifts %}
+              {% assign station = lift[0] %}
               <div class="gym-station" data-gym-station="{{ station }}">
                 <img src="{{ '/assets/images/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="sync">
               </div>
@@ -65,8 +66,8 @@
           </div>
         </div>
         <div class="strength-tabs" role="group" aria-label="Show progress by exercise">
-          {% for station in stations %}
-            <button type="button" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">{% if station == "pullups" %}Pull-ups{% else %}{{ station | capitalize }}{% endif %}</button>
+          {% for lift in page.strength_lifts %}
+            <button type="button" id="strength-tab-{{ lift[0] }}" data-strength-tab="{{ lift[0] }}" aria-controls="strength-panel" aria-expanded="false">{{ lift[1] }}</button>
           {% endfor %}
         </div>
       </div>

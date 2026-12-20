@@ -3,7 +3,7 @@
 
 Full pagination refreshes edits and deletions without a second event subsystem.
 The private cache contains only fields needed for aggregation, never workout
-titles or notes. Public output contains daily totals, four fixed loaded exercises'
+titles or notes. Public output contains daily totals, fixed loaded exercises'
 best contributing sets, and pull-up workout totals. Exercise identities are pinned
 only in the private cache.
 """

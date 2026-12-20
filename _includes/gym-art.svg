@@ -1,9 +1,12 @@
-<svg class="gym-architecture" viewBox="0 0 1000 330" aria-hidden="true" focusable="false" fill="none">
+{% assign room_width = station_count | times: 200 %}
+{% assign room_center = room_width | divided_by: 2 %}
+{% assign floor_tiles = station_count | times: 4 %}
+<svg class="gym-architecture" viewBox="0 0 {{ room_width }} 330" aria-hidden="true" focusable="false" fill="none">
   <defs>
     <path id="gym-window" d="M20 218V96a80 80 0 0 1 160 0v122Z"/>
     <clipPath id="gym-windows">
-      {% for bay in (0..4) %}
-        <use href="#gym-window" x="{{ bay | times: 200 }}"/>
+      {% for lift in page.strength_lifts %}
+        <use href="#gym-window" x="{{ forloop.index0 | times: 200 }}"/>
       {% endfor %}
     </clipPath>
     <g id="gym-frame" stroke="currentColor">
@@ -21,25 +24,26 @@
     </linearGradient>
   </defs>
   <g clip-path="url(#gym-windows)">
-    <path fill="url(#gym-wash)" opacity=".68" d="M0 0h1000v220H0z"/>
-    <image class="gym-view" data-src="{{ '/assets/images/gym-bay.webp' | relative_url }}" width="1080" height="360" x="-40" y="-127"/>
+    <path fill="url(#gym-wash)" opacity=".68" d="M0 0h{{ room_width }}v220H0z"/>
+    <image class="gym-view" data-src="{{ '/assets/images/gym-bay.webp' | relative_url }}" width="{{ room_width | plus: 100 }}" height="330" x="-50" y="-100" preserveAspectRatio="xMidYMid slice"/>
   </g>
   <g opacity=".53">
-    {% for bay in (0..4) %}
-      <use href="#gym-frame" x="{{ bay | times: 200 }}"/>
+    {% for lift in page.strength_lifts %}
+      <use href="#gym-frame" x="{{ forloop.index0 | times: 200 }}"/>
     {% endfor %}
-    <path stroke="currentColor" d="M0 245h1000M0 249h1000"/>
+    <path stroke="currentColor" d="M0 245h{{ room_width }}M0 249h{{ room_width }}"/>
   </g>
-  <path fill="url(#gym-floor)" d="M0 250h1000v80H0Z"/>
+  <path fill="url(#gym-floor)" d="M0 250h{{ room_width }}v80H0Z"/>
   <g stroke="currentColor" opacity=".26">
-    {% for i in (-10..10) %}
-      <path d="M{{ i | times: 50 | plus: 500 }} 250L{{ i | times: 76 | plus: 500 }} 330"/>
+    {% for i in (0..floor_tiles) %}
+      {% assign x = i | times: 50 %}
+      <path d="M{{ x }} 250L{{ x | minus: room_center | times: 1.52 | plus: room_center }} 330"/>
     {% endfor %}
-    <path d="M0 265h1000M0 288h1000M0 316h1000"/>
+    <path d="M0 265h{{ room_width }}M0 288h{{ room_width }}M0 316h{{ room_width }}"/>
   </g>
   <g fill="white" opacity=".42">
-    {% for bay in (0..4) %}
-      <path transform="translate({{ bay | times: 200 }} 0)" d="M15 257h166l-88 54H-91Z"/>
+    {% for lift in page.strength_lifts %}
+      <path transform="translate({{ forloop.index0 | times: 200 }} 0)" d="M15 257h166l-88 54H-91Z"/>
     {% endfor %}
   </g>
 </svg>

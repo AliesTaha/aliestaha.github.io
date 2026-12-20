@@ -84,9 +84,16 @@ LIFTING_STRENGTH_LEGACY = (
     {"key": "curls", "label": "Curls", "variant": "Hammer Curl (Dumbbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
     {"key": "rows", "label": "Rows", "variant": "Single Arm Cable Row", "metric_label": "Estimated 1RM", "unit": "kg"},
 )
-LIFTING_STRENGTH = tuple(
+LIFTING_STRENGTH_FIVE = tuple(
     {**item, "metric_label": "Reps per workout"} if item["key"] == "pullups" else item
     for item in LIFTING_STRENGTH_LEGACY
+)
+LIFTING_STRENGTH = (
+    {**LIFTING_STRENGTH_FIVE[0], "label": "Incline"},
+    *LIFTING_STRENGTH_FIVE[1:],
+    {"key": "raises", "label": "Laterals", "variant": "Lateral Raise (Dumbbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
+    {"key": "flatbench", "label": "Flat bench", "variant": "Bench Press (Barbell)", "metric_label": "Estimated 1RM", "unit": "kg"},
+    {"key": "pushdowns", "label": "Pushdowns", "variant": "Triceps Pushdown", "metric_label": "Estimated 1RM", "unit": "kg"},
 )
 # Explicit user correction, not an automatic outlier filter or a workout deletion.
 STRENGTH_EXCLUDED_DATES = {"bench": {"2025-10-05"}}
@@ -100,12 +107,16 @@ LIFTING_METHODOLOGY_V2_LEGACY = {
     "estimated_1rm": "Loaded exercises use Hevy's estimated one-rep-max calculation: recorded weight divided by its repetition percentage. Percentages for 1 through 30 reps are 100, 97, 94, 92, 89, 86, 83, 81, 78, 75, 73, 71, 70, 68, 67, 65, 64, 63, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50; sets above 30 reps also use 50. Values are rounded to two decimals and are estimates, not achieved maximum lifts. Higher-repetition estimates are less reliable. The contributing set's weight and repetitions are included.",
     "logged_weight": "Weight is exactly the kilogram value recorded in Hevy, without doubling dumbbells or adjusting cable loads. Pull Up tracks the highest repetition count from an unweighted set, with no estimated body mass, added load, or assistance conversion.",
 }
-LIFTING_METHODOLOGY_V2 = {
+LIFTING_METHODOLOGY_V2_FIVE = {
     **LIFTING_METHODOLOGY_V2_LEGACY,
     "strength": "Each family follows one fixed Hevy exercise variant, chosen from the most frequently logged variant in the initial history. Variants are never combined. Loaded exercise points use the best eligible normal, dropset, or failure set on that session's local calendar date; warmups are excluded. Dates without that exercise have no strength point. A performed exercise with no usable measurement has a null point.",
     "logged_weight": "Weight is exactly the kilogram value recorded in Hevy, without doubling dumbbells or adjusting cable loads. Pull Up uses unweighted repetitions only, with no estimated body mass, added load, or assistance conversion.",
     "pullups": "Reps per workout sums repetitions across all normal, dropset, and failure sets of the fixed Pull Up exercise within one workout, including repeated entries of that exercise. Warmups and explicitly added-weight sets are excluded. Missing or invalid eligible set data makes that workout total unknown; totals are never partial. If several workouts share a local calendar date, the point is the greatest complete workout total, not their sum. No eligible sets gives a null point; explicitly recorded zero repetitions gives zero. The point's reps field is the workout total, not one contributing set.",
     "strength_corrections": "The user-identified incorrect Incline Bench Press (Dumbbell) strength observation on 2025-10-05 is excluded. Its workout and all daily totals remain intact; no other exercise or date is filtered.",
+}
+LIFTING_METHODOLOGY_V2 = {
+    **LIFTING_METHODOLOGY_V2_FIVE,
+    "strength": "Each chart follows one fixed Hevy exercise. Incline dumbbell presses and flat barbell presses have separate histories. Loaded exercises use the best normal, dropset or failure set on each local training date. Warmups are excluded. Dates without that exercise have no point. An exercise with no usable measurement has a null point.",
 }
 
 
@@ -145,9 +156,7 @@ def validate_lifting_snapshot(snapshot, now=None):
     now = now or datetime.now(timezone.utc)
     if generated > now + timedelta(minutes=15) or generated.year < 2010:
         raise PublishError("Snapshot generation timestamp is outside safe bounds")
-    legacy_strength = version == 2 and snapshot["methodology"] == LIFTING_METHODOLOGY_V2_LEGACY
-    methodology = (LIFTING_METHODOLOGY_V2_LEGACY if legacy_strength else LIFTING_METHODOLOGY_V2) if version == 2 else LIFTING_METHODOLOGY
-    if snapshot["timezone"] != "America/Toronto" or snapshot["methodology"] != methodology:
+    if snapshot["timezone"] != "America/Toronto" or (version == 1 and snapshot["methodology"] != LIFTING_METHODOLOGY):
         raise PublishError("Unreviewed lifting metadata")
     rows = snapshot["daily"]
     if not isinstance(rows, list) or len(rows) > MAX_DAYS:
@@ -181,7 +190,17 @@ def validate_lifting_snapshot(snapshot, now=None):
           or len(rows) != (dates[-1] - dates[0]).days + 1):
         raise PublishError("Coverage does not match lifting history")
     if version == 2:
-        validate_strength(snapshot["strength"], rows, legacy=legacy_strength)
+        # Old snapshots are readable for comparison. Only the current list can be published.
+        for methodology, definitions in (
+            (LIFTING_METHODOLOGY_V2, LIFTING_STRENGTH),
+            (LIFTING_METHODOLOGY_V2_FIVE, LIFTING_STRENGTH_FIVE),
+            (LIFTING_METHODOLOGY_V2_LEGACY, LIFTING_STRENGTH_LEGACY),
+        ):
+            if snapshot["methodology"] == methodology:
+                validate_strength(snapshot["strength"], rows, definitions)
+                break
+        else:
+            raise PublishError("Unreviewed lifting metadata")
     return generated
 
 
@@ -189,11 +208,12 @@ def hevy_estimated_1rm(weight, reps):
     return round(weight * 100 / HEVY_REP_PERCENTAGES[min(reps, 30) - 1], 2)
 
 
-def validate_strength(strength, daily, *, legacy=False):
-    if not isinstance(strength, list) or len(strength) != len(LIFTING_STRENGTH):
+def validate_strength(strength, daily, definitions=LIFTING_STRENGTH):
+    if not isinstance(strength, list) or len(strength) != len(definitions):
         raise PublishError("Unexpected strength exercises")
+    legacy = definitions is LIFTING_STRENGTH_LEGACY
     active_dates = {row["date"] for row in daily if row["sessions"] > 0}
-    for exercise, approved in zip(strength, LIFTING_STRENGTH_LEGACY if legacy else LIFTING_STRENGTH):
+    for exercise, approved in zip(strength, definitions):
         exact_keys(exercise, {*approved, "series"}, "strength exercise")
         if any(exercise[key] != value for key, value in approved.items()):
             raise PublishError("Unreviewed strength metadata")

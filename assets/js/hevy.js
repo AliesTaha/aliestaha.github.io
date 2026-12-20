@@ -24,7 +24,7 @@
     ["2026-10-19", "2026-10-25", "Midterm season"],
     ["2026-12-01", "2026-12-17", "Two weeks of exams in December"]
   ];
-  const EXERCISES = ["bench", "squat", "pullups", "curls", "rows"];
+  const EXERCISES = exerciseButtons.map(button => button.dataset.strengthTab);
   const finite = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   const pounds = value => finite(value) ? value * LB_PER_KG : null;
   const stamp = date => Date.parse(`${date}T00:00:00Z`);
