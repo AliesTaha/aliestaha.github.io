@@ -230,6 +230,8 @@
 .health-dates [data-overview]:enabled { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); }
 .health-replay {
   bottom: 3%;
+  justify-content: center;
+  min-width: 108px;
   gap: 7px;
   border: 1px solid var(--line);
   padding: 8px 15px;
@@ -267,9 +269,8 @@
 }
 
 .health-dates [data-overview]:enabled::after { content: " ×"; color: var(--muted); }
-.playing [data-dial-arc] { transition: stroke-dasharray 260ms linear; }
-.playing [data-dial-hand], .playing .health-svg-hover-point, .playing .health-svg-hover-line { transition: transform 260ms linear; }
-.health-body-map.playing .health-card-detail { font-variant-numeric: tabular-nums; }
+.health-value-previous { position: absolute; pointer-events: none; }
+.health-card-detail, .health-dates { font-variant-numeric: tabular-nums; }
 @media (max-width: 380px) {
   .health-dates [data-overview]:enabled::after { content: none; }
   .health-card-detail { min-height: 4.35em; }

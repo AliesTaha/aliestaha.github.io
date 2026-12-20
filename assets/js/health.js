@@ -112,20 +112,14 @@
       return { key, label: metric.label, value, displayValue, detail, summary };
     });
   }
-  function nearestCalendarDay(window, fraction) {
-    if (!window.start || !window.end || !Number.isFinite(fraction)) return null;
-    const days = Math.round((timestamp(window.end) - timestamp(window.start)) / DAY);
-    const index = Math.round(Math.max(0, Math.min(1, fraction)) * days);
-    return isoDay(timestamp(window.start) + index * DAY);
-  }
-  function inspectionModel(model, rows, date = null) {
+  function inspectionModel(model, row, date) {
     if (!date) return model;
-    const row = rows.find(row => row.date === date);
     const value = row && validValue(row[model.key]) ? row[model.key] : null;
     const displayValue = model.key === "resting_hr" && validValue(value) ? String(value) : formatValue(value, model.key, false);
     let detail = `${formatDate(date, true)}${value === null ? " · No measurement" : ""}`;
-    if (value !== null && ["strain", "steps"].includes(model.key) && row.cycle_complete === false) detail += " · ongoing cycle";
-    return { ...model, value, displayValue, detail, date };
+    const ongoing = value !== null && ["strain", "steps"].includes(model.key) && row.cycle_complete === false;
+    if (ongoing) detail += " · ongoing cycle";
+    return { ...model, value, displayValue, detail, date, ongoing };
   }
   function heartbeatModel(rows) {
     const latest = rows.reduce((selected, row) => {
@@ -134,14 +128,21 @@
     }, null);
     return latest ? { date: latest.date, bpm: latest.resting_hr, periodSeconds: 60 / latest.resting_hr } : null;
   }
+  // Reuse formatters across all six readouts when the playhead crosses a day.
+  const numbers = [0, 1].map(digits => new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: digits, maximumFractionDigits: digits
+  }));
+  const dates = [false, true].map(year => new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", year: year ? "numeric" : undefined, timeZone: "UTC"
+  }));
   function formatValue(value, key, includeUnit = true) {
     if (!validValue(value)) return "–";
     const metric = METRICS[key];
-    const number = value.toLocaleString("en-US", { maximumFractionDigits: metric.digits, minimumFractionDigits: metric.digits });
+    const number = numbers[metric.digits].format(value);
     return includeUnit && metric.unit ? `${number}${metric.unit === "%" ? "" : " "}${metric.unit}` : number;
   }
   function formatDate(date, year = false) {
-    return new Date(timestamp(date)).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
+    return dates[year ? 1 : 0].format(timestamp(date));
   }
   function formatSpan(start, end) {
     if (!start || !end) return "No measurements yet";
@@ -198,7 +199,9 @@
       low = Math.max(0, low - padding);
       high += padding;
     }
-    const x = date => pad.l + (window.start === window.end ? .5 : (timestamp(date) - timestamp(window.start)) / (timestamp(window.end) - timestamp(window.start))) * plotWidth;
+    const start = timestamp(window.start);
+    const xAt = index => pad.l + (window.days === 1 ? .5 : index / (window.days - 1)) * plotWidth;
+    const x = date => xAt((timestamp(date) - start) / DAY);
     const y = value => pad.t + (1 - (value - low) / (high - low)) * plotHeight;
     const gradientId = `health-area-${++chartNumber}`;
     const defs = svgEl("defs");
@@ -233,17 +236,35 @@
     const hoverPoint = svgEl("circle", { r: 3.5, class: "health-svg-hover-point", visibility: "hidden" });
     svg.append(hoverLine, hoverPoint);
     container.append(svg);
-    return { svg, description, width, pad, plotWidth, x, y, hoverLine, hoverPoint };
+    return { svg, description, width, pad, plotWidth, xAt, y, hoverLine, hoverPoint };
   }
-  function writeReadout(card, model) {
+  function writeReadout(card, model, transition) {
     const value = card.querySelector("[data-metric-value]");
+    if (transition && value.firstChild?.textContent !== model.displayValue) {
+      // Crossfade exact readings without displaying invented intermediate numbers.
+      const previous = value.cloneNode(true);
+      previous.removeAttribute("data-metric-value");
+      previous.setAttribute("aria-hidden", "true");
+      previous.classList.add("health-value-previous");
+      value.before(previous);
+      const duration = range === "ALL" ? 80 : 170;
+      previous.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: "forwards" })
+        .onfinish = () => previous.remove();
+      value.animate([{ opacity: 0 }, { opacity: 1 }], duration);
+    }
     value.textContent = model.displayValue;
     if (validValue(model.value) && METRICS[model.key].unit) {
       const unit = document.createElement("small");
       unit.textContent = METRICS[model.key].unit;
       value.append(unit);
     }
-    card.querySelector("[data-metric-detail]").textContent = model.detail;
+    let detail = model.detail;
+    if (model.date) {
+      const estimate = model.ema.find(row => row.date === model.date)?.value;
+      detail = validValue(estimate) ? model.emaSpan + "-day EMA · " + formatValue(estimate, model.key) : "No measurement";
+      if (model.ongoing) detail = "Ongoing cycle";
+    }
+    card.querySelector("[data-metric-detail]").textContent = detail;
   }
   function writeTrend(card, state, date) {
     const trend = emaTrend(state.model.ema, state.window, date);
@@ -257,7 +278,7 @@
       node.textContent = "–";
       description = `${span}-day EMA percentage change unavailable: missing measurements, fewer than two measured days, or a zero starting value.`;
     } else {
-      const magnitude = trend.magnitude.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const magnitude = numbers[1].format(trend.magnitude);
       node.textContent = trend.direction === "flat" ? "0.0%" : `${trend.direction === "up" ? "↑" : "↓"} ${magnitude}%`;
       description = `${span}-day EMA ${trend.direction === "flat" ? "unchanged" : `${trend.direction} ${magnitude}%`}, ${formatDate(trend.startDate, true)} to ${formatDate(trend.endDate, true)}.`;
     }
@@ -265,30 +286,13 @@
     node.setAttribute("aria-label", description);
     return description;
   }
-  function setInspection(card, date, force = false) {
+  function setInspection(card, date, transition) {
     const state = chartStates.get(card);
-    if (!state || (!force && state.selectedDate === date)) return;
-    state.selectedDate = date;
-    const readout = inspectionModel(state.model, state.window.rows, date);
-    writeReadout(card, readout);
-    if (date) {
-      const estimate = state.model.ema.find(row => row.date === date)?.value;
-      const ongoing = ["strain", "steps"].includes(readout.key) && state.window.rows.find(row => row.date === date)?.cycle_complete === false;
-      const detail = validValue(estimate)
-        ? state.model.emaSpan + "-day EMA · " + formatValue(estimate, readout.key)
-        : "No measurement";
-      card.querySelector("[data-metric-detail]").textContent = ongoing ? "Ongoing cycle" : detail;
-    }
+    const readout = inspectionModel(state.model, days.get(displayedDay), date);
+    writeReadout(card, readout, transition);
     const trendDescription = writeTrend(card, state, date);
-    const { hoverLine, hoverPoint, x, y } = state.geometry;
-    hoverLine.setAttribute("visibility", date ? "visible" : "hidden");
-    hoverPoint.setAttribute("visibility", date && validValue(readout.value) ? "visible" : "hidden");
-    if (date) {
-      hoverLine.style.transform = "translateX(" + x(date) + "px)";
-      if (validValue(readout.value)) {
-        hoverPoint.style.transform = "translate(" + x(date) + "px, " + y(readout.value) + "px)";
-      }
-    }
+    state.geometry.hoverLine.setAttribute("visibility", date ? "visible" : "hidden");
+    state.geometry.hoverPoint.setAttribute("visibility", date && validValue(readout.value) ? "visible" : "hidden");
     const unit = validValue(readout.value) && METRICS[readout.key].unit ? ` ${METRICS[readout.key].unit}` : "";
     const announcement = `${readout.label}: ${readout.displayValue}${unit}. ${readout.detail}. ${trendDescription}`;
     state.container.setAttribute("aria-label", `${announcement} Use left and right arrows to inspect days, Home or End to jump, and Escape to restore the overview.`);
@@ -301,8 +305,12 @@
   const prev = $('[data-step="-1"]');
   const next = $('[data-step="1"]');
   let period;
-  let pinnedDate = null;
-  let timer = null;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let playbackFrame = null;
+  const playing = () => playbackFrame !== null;
+  let days = new Map();
+  let position = null; // Elapsed calendar days, including a fractional day while paused.
+  let displayedDay = null;
 
   function drawDial() {
     // A short opening at six o'clock separates the first and last days.
@@ -318,60 +326,112 @@
     $("[data-dial-ticks]").setAttribute("d", ticks.join(" "));
   }
 
-  function displayDay(date) {
+  // Keep the indicators on the plotted segments. Missing days have no connecting line.
+  function moveMarkers(position) {
+    const angle = 320 * (position ?? 0) / Math.max(1, period.days - 1);
+    dialArc.setAttribute("stroke-dasharray", angle + " 360");
+    dialHand.style.transform = "rotate(" + angle + "deg)";
+
+    if (position === null) return;
+    const left = Math.floor(position);
+    const fraction = position - left;
+    const a = days.get(left);
+    const b = days.get(left + 1);
+    for (const { model, geometry } of chartStates.values()) {
+      const { hoverLine, hoverPoint, xAt, y } = geometry;
+      const x = xAt(position);
+      hoverLine.style.transform = "translateX(" + x + "px)";
+      const from = a?.[model.key];
+      const to = b?.[model.key];
+      if (validValue(from) && validValue(to)) {
+        hoverPoint.style.transform = "translate(" + x + "px," + y(from + (to - from) * fraction) + "px)";
+        hoverPoint.style.opacity = "1";
+      } else {
+        // Let a lone dot fade at its real location, without traveling over a gap.
+        const closest = Math.round(position);
+        const value = days.get(closest)?.[model.key];
+        if (validValue(value)) {
+          hoverPoint.style.transform = "translate(" + xAt(closest) + "px," + y(value) + "px)";
+        }
+        hoverPoint.style.opacity = String(1 - 2 * Math.abs(position - closest));
+      }
+    }
+  }
+
+  function displayPosition(position, force = false) {
     if (!period) return;
-    cards.forEach(card => setInspection(card, date));
-    const fraction = date ? (timestamp(date) - timestamp(period.start)) / DAY / Math.max(1, period.days - 1) : 0;
-    const degrees = fraction * 320;
-    dialArc.setAttribute("stroke-dasharray", degrees + " 360");
-    dialHand.setAttribute("visibility", date ? "visible" : "hidden");
-    dialHand.style.transform = "rotate(" + degrees + "deg)";
-    overview.textContent = date ? formatDate(date, true) : "Overview";
-    overview.disabled = !date;
-    overview.title = date ? "Restore the overview" : "";
-    overview.setAttribute("aria-label", date ? formatDate(date, true) + ". Restore overview" : "Overview");
-    prev.disabled = date === period.start;
-    next.disabled = date === period.end;
-    updateHeartbeat(date);
+    const index = position === null ? null : Math.round(position);
+    // The clock is continuous. Values, trends and pulse always use a real calendar day.
+    if (force || index !== displayedDay) {
+      const date = index === null ? null : isoDay(timestamp(period.start) + index * DAY);
+      const transition = playing() && !force && displayedDay !== null && !reducedMotion.matches;
+      displayedDay = index;
+      updateHeartbeat(date);
+      cards.forEach(card => setInspection(card, date, transition));
+      dialHand.setAttribute("visibility", date ? "visible" : "hidden");
+      overview.textContent = date ? formatDate(date, true) : "Overview";
+      overview.disabled = !date;
+      overview.title = date ? "Restore the overview" : "";
+      overview.setAttribute("aria-label", date ? overview.textContent + ". Restore overview" : "Overview");
+      prev.disabled = index === 0;
+      next.disabled = index === period.days - 1;
+    }
+    moveMarkers(position);
   }
 
-  function setPlayback(playing) {
-    clearTimeout(timer);
-    timer = null;
-    replay.dataset.playing = String(playing);
-    bodyMap.classList.toggle("playing", playing);
+  function updateReplay() {
     const duration = { W: "week", M: "month", ALL: "history" }[range];
-    const paused = pinnedDate && pinnedDate < period?.end;
-    $("[data-replay-label]").textContent = playing ? "Pause" : paused ? "Resume" : "Play " + duration;
+    const paused = position !== null && position < period.days - 1;
+    replay.disabled = period.days < 2;
+    replay.dataset.playing = String(playing());
+    $("[data-replay-label]").textContent = playing() ? "Pause" : paused ? "Resume" : "Play " + duration;
   }
 
-  function pinDay(date) {
-    pinnedDate = date;
-    setPlayback(false);
-    displayDay(date);
+  function pausePlayback() {
+    if (playing()) {
+      cancelAnimationFrame(playbackFrame);
+      bodyMap.querySelectorAll(".health-value-previous").forEach(node => node.remove());
+      bodyMap.querySelectorAll("[data-metric-value]").forEach(node => {
+        node.getAnimations().forEach(animation => animation.finish());
+      });
+    }
+    playbackFrame = null;
+    updateReplay();
+  }
+
+  function pinDay(index) {
+    position = index;
+    pausePlayback();
+    displayPosition(position);
   }
 
   function stepDay(direction) {
-    if (!pinnedDate) return direction === 1 ? period.start : period.end;
-    const t = timestamp(pinnedDate) + direction * DAY;
-    return isoDay(Math.max(timestamp(period.start), Math.min(timestamp(period.end), t)));
-  }
-
-  function playDay() {
-    pinnedDate = stepDay(1);
-    displayDay(pinnedDate);
-    if (pinnedDate === period.end) {
-      setPlayback(false);
-      return;
-    }
-    timer = setTimeout(playDay, { W: 1250, M: 760, ALL: 280 }[range]);
+    const last = period.days - 1;
+    if (position === null) return direction === 1 ? 0 : last;
+    return Math.max(0, Math.min(last, Math.round(position) + direction));
   }
 
   replay.addEventListener("click", () => {
-    if (timer) return setPlayback(false);
-    if (pinnedDate === period.end) pinnedDate = null;
-    setPlayback(true);
-    playDay();
+    if (playing()) return pausePlayback();
+    if (position === null || position >= period.days - 1) position = 0;
+    const origin = position;
+    const started = performance.now();
+    const dayDuration = { W: 1250, M: 760, ALL: 280 }[range];
+    function advance(now) {
+      const elapsed = Math.max(0, now - started);
+      const progress = origin + elapsed / dayDuration;
+      const target = reducedMotion.matches ? Math.floor(progress) : progress;
+      const nextPosition = Math.min(period.days - 1, target);
+      if (nextPosition !== position) {
+        position = nextPosition;
+        displayPosition(position);
+      }
+      if (position >= period.days - 1) return pausePlayback();
+      playbackFrame = requestAnimationFrame(advance);
+    }
+    displayPosition(position);
+    playbackFrame = requestAnimationFrame(advance);
+    updateReplay();
   });
   prev.addEventListener("click", () => pinDay(stepDay(-1)));
   next.addEventListener("click", () => pinDay(stepDay(1)));
@@ -381,7 +441,7 @@
   });
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(entries => {
-      if (!entries[0].isIntersecting && timer) setPlayback(false);
+      if (!entries[0].isIntersecting && playing()) pausePlayback();
     }).observe(bodyMap);
   }
 
@@ -394,17 +454,15 @@
 
   function inspectPointer(card, event) {
     const state = chartStates.get(card);
-    if (!state || (timer && event.type !== "pointerdown")) return;
+    if (!state || (playing() && event.type !== "pointerdown")) return;
     const bounds = state.geometry.svg.getBoundingClientRect();
     if (!bounds.width) return;
     const svgX = (event.clientX - bounds.left) * state.geometry.width / bounds.width;
-    const date = nearestCalendarDay(period, (svgX - state.geometry.pad.l) / state.geometry.plotWidth);
-    if (date && (date !== state.selectedDate || event.type === "pointerdown")) {
-      if (event.pointerType === "touch" || event.type === "pointerdown" || event.buttons) pinDay(date);
-      else displayDay(date);
-    }
+    const fraction = (svgX - state.geometry.pad.l) / state.geometry.plotWidth;
+    const index = Math.round(Math.max(0, Math.min(1, fraction)) * (period.days - 1));
+    if (event.pointerType === "touch" || event.type === "pointerdown" || event.buttons) pinDay(index);
+    else if (index !== displayedDay) displayPosition(index);
   }
-
   function setupChartInteraction(card) {
     const container = card.querySelector("[data-metric-chart]");
     container.classList.add("health-chart-interactive");
@@ -414,19 +472,19 @@
     card.addEventListener("pointerleave", () => highlight(card, false));
     container.addEventListener("pointermove", event => inspectPointer(card, event), { passive: true });
     container.addEventListener("pointerdown", event => inspectPointer(card, event), { passive: true });
-    container.addEventListener("pointerleave", () => displayDay(pinnedDate));
-    container.addEventListener("pointercancel", () => displayDay(pinnedDate));
+    container.addEventListener("pointerleave", () => displayPosition(position));
+    container.addEventListener("pointercancel", () => displayPosition(position));
     container.addEventListener("focus", () => highlight(card, true));
     container.addEventListener("blur", () => {
       highlight(card, false);
-      displayDay(pinnedDate);
+      displayPosition(position);
     });
     container.addEventListener("keydown", event => {
       if (!period || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      if (event.key === "Home") return pinDay(period.start);
-      if (event.key === "End") return pinDay(period.end);
-      if (!pinnedDate) pinnedDate = chartStates.get(card).selectedDate || period.end;
+      if (event.key === "Home") return pinDay(0);
+      if (event.key === "End") return pinDay(period.days - 1);
+      if (position === null) position = displayedDay ?? period.days - 1;
       pinDay(stepDay(event.key === "ArrowLeft" ? -1 : 1));
     });
   }
@@ -472,9 +530,15 @@
   function renderCharts() {
     if (!allRows.length || page.hidden) return;
     const window = selectRange(allRows, range);
+    const start = timestamp(window.start);
+    if (position !== null && period.start !== window.start) {
+      pausePlayback();
+      position += (timestamp(period.start) - start) / DAY;
+      if (position < 0 || position > window.days - 1) position = null;
+    }
     period = window;
-    if (pinnedDate && (pinnedDate < period.start || pinnedDate > period.end)) pinnedDate = null;
-    if (!timer) setPlayback(false);
+    days = new Map(window.rows.map(row => [(timestamp(row.date) - start) / DAY, row]));
+    updateReplay();
     drawDial();
     const models = new Map(cardModels(window.rows, allRows).map(model => [model.key, model]));
     $("#health-range-label").textContent = formatSpan(window.start, window.end);
@@ -488,9 +552,8 @@
       const container = card.querySelector("[data-metric-chart]");
       const geometry = drawChart(container, window.rows, model, window);
       chartStates.set(card, { container, model, window, geometry });
-      setInspection(card, pinnedDate, true);
     });
-    displayDay(pinnedDate);
+    displayPosition(position, true);
     renderedSize = layoutSize();
     scheduleConnections();
   }
@@ -515,7 +578,7 @@
   }
   function updateMotionState(section) {
     const paused = document.hidden || page.hidden || (section !== undefined && section !== "body");
-    if (paused && timer) setPlayback(false);
+    if (paused && playing()) pausePlayback();
     const value = String(paused);
     if (page.dataset.motionPaused !== value) page.dataset.motionPaused = value;
   }
@@ -569,11 +632,11 @@
   }
   cards.forEach(setupChartInteraction);
   page.querySelectorAll("[data-range]").forEach(button => button.addEventListener("click", () => {
-    pinnedDate = null;
-    setPlayback(false);
+    position = null;
+    pausePlayback();
     range = button.dataset.range;
     renderCharts();
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!reducedMotion.matches) {
       cards.forEach(card => card.querySelector("[data-metric-chart]").animate(
         [{ opacity: .25, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
         { duration: 300, easing: "ease-out" }
