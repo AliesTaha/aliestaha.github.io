@@ -20,7 +20,6 @@
   const GAP_NOTES = [
     ["2025-10-10", "2025-10-26", "Midterm season"],
     ["2025-12-04", "2025-12-22", "Exam season"],
-    ["2026-02-07", "2026-02-16", "Work project deadline"],
     ["2026-07-30", "2026-09-12", "Visiting family back home in Egypt"],
     ["2026-10-19", "2026-10-25", "Midterm season"],
     ["2026-12-01", "2026-12-17", "Two weeks of exams in December"]
