@@ -22,15 +22,13 @@
   margin: 0;
 }
 
-.strength-section, .vitals, .body-method {
+.strength-section, .vitals {
   border-top: 1px solid var(--line);
   padding-top: 28px;
   margin-top: 36px;
 }
 
-.strength-section { margin-top: 12px; }
-.body-method { padding-top: 0; }
-.body-method p { max-width: 66ch; font: 15px/1.6 Georgia, serif; }
+.strength-section { margin-top: 24px; }
 .lifting-status, .health-status {
   display: flex;
   gap: 7px;

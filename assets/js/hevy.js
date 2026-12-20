@@ -5,13 +5,11 @@
   if (!panel) return;
   const body = panel.closest("#body-panel");
   const $ = selector => panel.querySelector(selector);
-  const chart = $("[data-lifting-chart]");
   const strengthChart = $("[data-strength-chart]");
   const status = $(".lifting-status");
   const DAY = 86400000;
   const LB_PER_KG = 1 / 0.45359237;
   const DAYS = { W: 7, M: 30 };
-  const KEYS = ["sessions", "working_sets", "volume_lb"];
   const EXERCISES = ["bench", "squat", "pullups", "curls", "rows"];
   const finite = value => typeof value === "number" && Number.isFinite(value) && value >= 0;
   const pounds = value => finite(value) ? value * LB_PER_KG : null;
@@ -24,12 +22,8 @@
   let rows = [];
   let gaps = [];
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let range = "M";
-  let selected = null;
-  let geometry = null;
   let inFlight = false;
   let refreshFailed = false;
-  let renderedWidth = 0;
   let strength = [];
   let strengthRange = "ALL";
   let exercise = "bench";
@@ -146,7 +140,7 @@
     const days = [];
     for (let t = start; t <= end; t += DAY) {
       const date = day(t);
-      days.push(byDate.get(date) || { date, sessions: null, working_sets: null, volume_lb: null });
+      days.push(byDate.get(date) || { date, sessions: null, minutes: null });
     }
 
     const minimumBreak = 10;
@@ -169,7 +163,7 @@
       if (to - from < minimumBreak) continue;
       const gap = {
         start: days[from].date, end: days[to - 1].date,
-        from, count: to - from
+        count: to - from
       };
       gaps.push(gap);
       for (let j = from; j < to; j++) days[j].gap = gap;
@@ -182,10 +176,6 @@
     return dateLabel(start, start.slice(0, 4) !== end.slice(0, 4)) + " – " + dateLabel(end, true);
   }
 
-  function sessionsLabel(count) {
-    return number(count) + (count === 1 ? " session" : " sessions");
-  }
-
   function part(tag, className, text) {
     const element = document.createElement(tag);
     element.className = className;
@@ -195,34 +185,28 @@
 
   const scroller = $("[data-history-scroll]");
   const calendar = $("[data-calendar]");
-  const bars = $("[data-weeks]");
-  let weeks = [];
   let cells = [];
   let selectedDay = null;
-  let selectedWeek = null;
   let logRenderedFor;
 
   const earlier = $('[data-week-step="-1"]');
   const later = $('[data-week-step="1"]');
 
-  function showVisibleWeeks() {
-    if (body.hidden || !weeks.length || !scroller.clientWidth) return;
-    const width = scroller.clientWidth - 34;
-    const step = (scroller.scrollWidth - 34) / weeks.length;
-    const left = Math.max(0, Math.min(scroller.scrollLeft, scroller.scrollWidth - scroller.clientWidth));
-    const first = Math.min(weeks.length - 1, Math.round(left / step));
-    const end = Math.min(weeks.length, Math.max(first + 1, Math.round((left + width) / step)));
-    const overflow = scroller.scrollWidth > scroller.clientWidth + 1;
-    earlier.hidden = later.hidden = !overflow;
-    earlier.disabled = first === 0;
-    later.disabled = end === weeks.length;
-    positionPreview();
-    if (selectedWeek === null) {
-      $("[data-week-summary]").textContent = dateSpan(weeks[first].days[0].date, weeks[end - 1].days.at(-1).date);
+  function updateCalendarNav() {
+    if (body.hidden || !scroller.clientWidth) return;
+    const overflow = scroller.scrollWidth - scroller.clientWidth;
+    earlier.hidden = later.hidden = overflow <= 1;
+    earlier.disabled = scroller.scrollLeft <= 1;
+    later.disabled = scroller.scrollLeft >= overflow - 1;
+    if (selectedDay !== null) {
+      const rect = cells[selectedDay].getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      if (rect.right <= view.left + 34 || rect.left >= view.right) inspectLog(null);
+      else positionPreview();
     }
   }
 
-  scroller.addEventListener("scroll", showVisibleWeeks, { passive: true });
+  scroller.addEventListener("scroll", updateCalendarNav, { passive: true });
   for (const button of [earlier, later]) {
     button.addEventListener("click", () => {
       inspectLog(null);
@@ -331,7 +315,7 @@
     previewTap = null;
   });
   document.addEventListener("pointerdown", event => {
-    if (!preview.hidden && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
+    if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
   }, { passive: true });
   preview.addEventListener("pointerleave", event => {
     if (event.pointerType === "mouse" && !calendar.contains(event.relatedTarget)) inspectLog(null);
@@ -367,17 +351,11 @@
     // Load the entire strip before the first swipe, including offscreen stations.
     stations.forEach(station => { station.querySelector("img").loading = "eager"; });
     const atEnd = !logRenderedFor || scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 2;
-    const count = rows.reduce((sum, row) => sum + (row.sessions ?? 0), 0);
     const trained = rows.filter(row => row.sessions > 0).length;
-    const unknown = rows.filter(row => row.sessions === null).length;
-    $("[data-log-summary]").replaceChildren(
-      part("strong", "", number(count)), count === 1 ? " session on " : " sessions on ",
-      part("strong", "", number(trained)), trained === 1 ? " day" : " days",
-      unknown ? " · " + number(unknown) + " days unavailable" : ""
-    );
+    $("[data-log-summary]").replaceChildren(part("strong", "", number(trained)), trained === 1 ? " day" : " days");
     renderWeeklyAverage();
-    // Project the two-on, one-off routine backwards from the first logged
-    // pair. Only the calendar and weekly bars consume these estimates.
+
+    // Only the calendar includes estimated dates before the first recorded pair.
     const extra = firstPost && firstPost < rows[0].date
       ? (stamp(rows[0].date) - stamp(firstPost)) / DAY : 0;
     const estimates = Array.from({ length: extra }, (_, i) => ({
@@ -385,197 +363,109 @@
       sessions: (extra - i) % 3 === 1 ? 0 : 1
     }));
     calendarDays = estimates.concat(rows);
-    body.querySelector("[data-routine-note]").hidden = !extra;
-    body.querySelector("[data-first-entry]").textContent = dateLabel(rows[0].date, true);
-    preview.hidden = true;
     const offset = new Date(stamp(calendarDays[0].date)).getUTCDay();
     const total = Math.ceil((offset + calendarDays.length) / 7);
-    weeks = Array.from({ length: total }, (_, index) => {
-      const from = index * 7 - offset;
-      const days = calendarDays.slice(Math.max(0, from), from + 7);
-      const sessions = days.every(row => finite(row.sessions))
-        ? days.reduce((sum, row) => sum + row.sessions, 0) : null;
-      return { days, sessions, estimated: days.some(row => row.estimated), from: Math.max(0, from) };
-    });
-    const top = Math.max(6, ...weeks.map(week => week.sessions));
-    const middle = Math.round(top / 2);
     scroller.style.setProperty("--week-count", total);
     const labels = part("div", "weekday-labels log-axis");
     ["Sun", "", "Tue", "", "Thu", "", "Sat"].forEach(label => labels.append(part("span", "", label)));
-    const ticks = part("div", "week-ticks log-axis");
-    for (const n of [top, middle, 0]) {
-      const tick = part("span", "", n);
-      tick.style.bottom = 100 * n / top + "%";
-      ticks.append(tick);
-    }
     const grid = part("div", "log-columns");
-    const histogram = part("div", "log-columns histogram");
-    histogram.style.setProperty("--middle", 100 * middle / top + "%");
     let lastLabel = -6;
-    cells = [];
-    weeks.forEach((week, index) => {
-      const column = part("div", "week-column");
-      const bar = part("div", "week-bar");
-      column.dataset.week = bar.dataset.week = index;
-      const delay = Math.round(index / total * 410) + "ms";
-      column.style.setProperty("--delay", delay);
-      bar.style.setProperty("--delay", delay);
-      const month = week.days.find(row => row.date.endsWith("-01"));
-      if (month && index - lastLabel >= 4 && index < total - 2) {
-        const january = month.date.slice(5, 7) === "01";
-        const label = new Date(stamp(month.date)).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-        column.append(part("span", "month-label", january ? label + " ’" + month.date.slice(2, 4) : label));
-        lastLabel = index;
+    let column;
+    cells = calendarDays.map((row, index) => {
+      const weekday = (offset + index) % 7;
+      const week = Math.floor((offset + index) / 7);
+      if (index === 0 || weekday === 0) {
+        column = part("div", "week-column");
+        column.style.setProperty("--delay", Math.round(week / total * 410) + "ms");
+        grid.append(column);
       }
-      week.days.forEach((row, i) => {
-        const posts = postsByDate.get(row.date);
-        const cell = posts ? postCell(week.from + i, posts) : part("div", "log-day");
-        cell.dataset.index = week.from + i;
-        cell.style.gridRow = 1 + new Date(stamp(row.date)).getUTCDay();
-        if (row.estimated) cell.classList.add("estimated");
-        if (row.sessions === null) cell.classList.add("unknown");
-        else if (row.sessions) cell.classList.add("trained");
-        cells.push(cell);
-        column.append(cell);
-      });
-      if (week.estimated) bar.classList.add("estimated");
-      if (week.sessions === null) bar.classList.add("unknown");
-      else bar.style.setProperty("--height", 100 * week.sessions / top + "%");
-      grid.append(column);
-      histogram.append(bar);
-      week.column = column;
-      week.bar = bar;
+      if (row.date.endsWith("-01") && week - lastLabel >= 4 && week < total - 2) {
+        const january = row.date.slice(5, 7) === "01";
+        const label = new Date(stamp(row.date)).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+        column.append(part("span", "month-label", january ? label + " ’" + row.date.slice(2, 4) : label));
+        lastLabel = week;
+      }
+      const posts = postsByDate.get(row.date);
+      const cell = posts ? postCell(index, posts) : part("div", "log-day");
+      cell.dataset.index = index;
+      cell.style.gridRow = 1 + weekday;
+      if (row.estimated) cell.classList.add("estimated");
+      if (row.sessions === null) cell.classList.add("unknown");
+      else if (row.sessions) cell.classList.add("trained");
+      column.append(cell);
+      return cell;
     });
-    if (!logRenderedFor) {
-      grid.classList.add("enter");
-      histogram.classList.add("enter");
-    }
+    if (!logRenderedFor) grid.classList.add("enter");
     calendar.replaceChildren(labels, grid);
-    bars.replaceChildren(ticks, histogram);
-    gaps.forEach(gap => {
-      // Shade only the affected fraction of each week, underneath its session count.
-      const start = extra + gap.from;
-      const band = part("span", "week-gap");
-      band.style.left = 100 * (offset + start) / (7 * total) + "%";
-      band.style.width = 100 * gap.count / (7 * total) + "%";
-      histogram.append(band);
-    });
     if (atEnd) scroller.scrollLeft = scroller.scrollWidth;
     logRenderedFor = rows;
     inspectLog(null);
+    updateCalendarNav();
   }
 
-  function weekForDay(index) {
-    return Number(cells[index].parentElement.dataset.week);
-  }
-
-  function revealWeek(index) {
-    const rect = weeks[index].column.getBoundingClientRect();
+  function revealDay(index) {
+    const rect = cells[index].getBoundingClientRect();
     const viewport = scroller.getBoundingClientRect();
     const left = viewport.left + 34;
     if (rect.left < left) scroller.scrollBy({ left: rect.left - left, behavior: "instant" });
     else if (rect.right > viewport.right) scroller.scrollBy({ left: rect.right - viewport.right, behavior: "instant" });
   }
 
-  function inspectLog(index, weekIndex = index === null ? null : weekForDay(index)) {
-    if (!weeks.length) return;
+  function inspectLog(index) {
     const row = calendarDays[index];
-    const week = weeks[weekIndex];
-    const previous = weeks[selectedWeek];
-    previous?.column.classList.remove("inspecting");
-    previous?.bar.classList.remove("inspecting");
-    cells[selectedDay]?.classList.remove("inspecting");
-    if (cells[selectedDay]?.hasAttribute("aria-expanded")) cells[selectedDay].setAttribute("aria-expanded", "false");
+    const previous = cells[selectedDay];
+    previous?.classList.remove("inspecting");
+    if (previous?.hasAttribute("aria-expanded")) previous.setAttribute("aria-expanded", "false");
     selectedDay = index;
-    selectedWeek = weekIndex;
-    week?.column.classList.add("inspecting");
-    week?.bar.classList.add("inspecting");
     cells[index]?.classList.add("inspecting");
-    if (week) {
-      const span = dateSpan(week.days[0].date, week.days.at(-1).date);
-      const total = finite(week.sessions) ? sessionsLabel(week.sessions) + (week.estimated ? " (est.)" : "") : "Unavailable";
-      $("[data-week-summary]").textContent = span + " · " + total;
+
+    let reading = "";
+    if (row) {
+      const status = row.sessions === null ? "Unavailable" : row.sessions ? "Trained" : "Skipped";
+      const context = row.estimated ? "Estimated" : row.gap ? row.gap.count + "-day gap" : "";
+      reading = [dateLabel(row.date, true), status, context].filter(Boolean).join(" · ");
     }
-    const date = $("[data-log-date]");
-    const detail = $("[data-log-detail]");
-    if (!row && !week) {
-      showVisibleWeeks();
-      const last = rows.findLast(day => day.sessions > 0);
-      date.textContent = last ? "Last trained · " + dateLabel(last.date, true) : "No workouts yet";
-      detail.textContent = last ? logDetail([last]) : "";
-    } else {
-      date.textContent = row ? dateLabel(row.date, true) : "Week of " + dateLabel(week.days[0].date, true);
-      detail.textContent = logDetail(row ? [row] : week.days);
-    }
+    $("[data-log-detail]").textContent = reading;
+    const label = cells[index]?.getAttribute("aria-label") || reading || "Daily training log";
+    calendar.setAttribute("aria-label", label + ". Use arrow keys to explore dates.");
     previewPost(index);
-    const description = date.textContent + ". " + detail.textContent;
-    const postLabel = cells[index]?.getAttribute("aria-label");
-    calendar.setAttribute("aria-label", (postLabel ? postLabel + ". " + detail.textContent : description) + ". Use arrow keys to explore days and weeks.");
-    bars.setAttribute("aria-label", description + ". Use left and right arrows to explore weeks.");
   }
 
-  function logDetail(days) {
-    const sum = key => days.every(row => finite(row[key])) ? days.reduce((total, row) => total + row[key], 0) : null;
-    const sessions = sum("sessions");
-    if (sessions === null) return "Log unavailable";
-    if (days.some(row => row.estimated)) {
-      const label = days.length === 1 ? (sessions ? "Trained" : "Skipped") : sessionsLabel(sessions);
-      return label + " · Estimated";
-    }
-    if (!sessions) return days[0].gap ? "Skipped · " + days[0].gap.count + "-day gap" : "Skipped";
-    const values = [sessionsLabel(sessions)];
-    const sets = sum("working_sets");
-    const minutes = sum("minutes");
-    const volume = sum("volume_lb");
-    if (sets !== null) values.push(number(sets) + " sets");
-    if (minutes !== null) values.push(number(minutes) + " min");
-    if (volume !== null) values.push(number(volume) + " lb");
-    if (days.length === 1 && days[0].gap) values.push(days[0].gap.count + "-day gap");
-    return values.join(" · ");
+  function inspectTarget(event) {
+    const target = event.target.closest("[data-index]");
+    if (!target) return;
+    const index = Number(target.dataset.index);
+    if (event.type === "focusin") revealDay(index);
+    if (index !== selectedDay) inspectLog(index);
+    if (event.type === "click" && target.type === "button") preview.querySelector("a")?.focus({ preventScroll: true });
   }
-
-  for (const plot of [calendar, bars]) {
-    const daily = plot === calendar;
-    function inspectTarget(event) {
-      const target = event.target.closest(daily ? "[data-index]" : "[data-week]");
-      if (!target) return;
-      if (daily) {
-        const index = Number(target.dataset.index);
-        if (event.type === "focusin") revealWeek(weekForDay(index));
-        if (index !== selectedDay) inspectLog(index);
-        if (event.type === "click" && target.type === "button") preview.querySelector("a")?.focus({ preventScroll: true });
-      } else inspectLog(null, Number(target.dataset.week));
+  calendar.addEventListener("pointerover", event => { if (event.pointerType === "mouse") inspectTarget(event); });
+  calendar.addEventListener("click", inspectTarget);
+  calendar.addEventListener("focusin", inspectTarget);
+  calendar.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse" && !preview.contains(event.relatedTarget)) inspectLog(null);
+  });
+  calendar.addEventListener("focusout", event => {
+    if (!preview.contains(event.relatedTarget) && !calendar.contains(event.relatedTarget)) inspectLog(null);
+  });
+  calendar.addEventListener("keydown", event => {
+    if (event.key === "Escape") return inspectLog(null);
+    if (event.key === "Enter" && event.target === calendar) {
+      cells[selectedDay]?.click();
+      return;
     }
-    plot.addEventListener("pointerover", event => { if (event.pointerType === "mouse") inspectTarget(event); });
-    plot.addEventListener("click", inspectTarget);
-    if (daily) plot.addEventListener("focusin", inspectTarget);
-    plot.addEventListener("pointerleave", event => {
-      if (event.pointerType === "mouse" && !preview.contains(event.relatedTarget)) inspectLog(null);
-    });
-    plot.addEventListener("focusout", event => {
-      if (!preview.contains(event.relatedTarget) && !plot.contains(event.relatedTarget)) inspectLog(null);
-    });
-    plot.addEventListener("keydown", event => {
-      if (event.key === "Escape") return inspectLog(null);
-      if (daily && event.key === "Enter" && event.target === calendar) {
-        cells[selectedDay]?.click();
-        return;
-      }
-      const last = (daily ? calendarDays : weeks).length - 1;
-      const index = (daily ? selectedDay : selectedWeek) ?? last;
-      const step = daily ? 7 : 1;
-      const targets = { ArrowLeft: index - step, ArrowRight: index + step, Home: 0, End: last };
-      if (daily) Object.assign(targets, { ArrowUp: index - 1, ArrowDown: index + 1 });
-      if (!Object.hasOwn(targets, event.key)) return;
-      event.preventDefault();
-      const next = Math.max(0, Math.min(last, targets[event.key]));
-      revealWeek(daily ? weekForDay(next) : next);
-      if (daily) {
-        calendar.focus({ preventScroll: true });
-        inspectLog(next);
-      } else inspectLog(null, next);
-    });
-  }
+    const last = calendarDays.length - 1;
+    const index = selectedDay ?? last;
+    const targets = {
+      ArrowLeft: index - 7, ArrowRight: index + 7, ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: last
+    };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    const next = Math.max(0, Math.min(last, targets[event.key]));
+    revealDay(next);
+    calendar.focus({ preventScroll: true });
+    inspectLog(next);
+  });
 
   function normalize(data) {
     if (![1, 2].includes(data.schema_version) || !Array.isArray(data.daily) || data.daily.length > 12000) throw new Error("Invalid lifting summary");
@@ -585,8 +475,7 @@
       if (!row || !validDate(row.date) || seen.has(row.date)) throw new Error("Invalid daily history");
       seen.add(row.date);
       const result = { date: row.date };
-      ["sessions", "working_sets", "minutes"].forEach(key => { result[key] = finite(row[key]) ? row[key] : null; });
-      result.volume_lb = pounds(row.volume_kg);
+      ["sessions", "minutes"].forEach(key => { result[key] = finite(row[key]) ? row[key] : null; });
       return result;
     }).sort((a, b) => a.date.localeCompare(b.date));
     return clean;
@@ -614,144 +503,11 @@
     const start = selectedRange === "ALL" ? rows[0].date : day(Math.max(stamp(rows[0].date), stamp(end) - (DAYS[selectedRange] - 1) * DAY));
     return { start, end };
   }
-  function windowRows() {
-    const { start, end } = rangeWindow(range);
-    return { rows: rows.filter(row => row.date >= start), start, end };
-  }
-  function trainingSeries(history) {
-    const series = [];
-    let average = null;
-    const alpha = 2 / (7 + 1);
-    history.forEach(row => {
-      if ((row.gap && !row.sessions) || !finite(row.sessions) || !finite(row.volume_lb)) {
-        series.push({ ...row, volume_lb: null, trend_lb: null });
-      } else if (row.sessions > 0) {
-        average = average === null ? row.volume_lb : alpha * row.volume_lb + (1 - alpha) * average;
-        series.push({ ...row, trend_lb: average });
-      }
-      // Rest days do not age the EMA. Missing days split paths but retain its prior state.
-    });
-    return series;
-  }
   function svgElement(tag, attrs = {}, text = null) {
     const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
     if (text !== null) element.textContent = text;
     return element;
-  }
-  function writeTotals(window, date = null) {
-    $("[data-lifting-period]").textContent = date
-      ? `${dateLabel(date, true)} · Daily totals`
-      : `${dateLabel(window.start, true)} – ${dateLabel(window.end, true)} · Period totals`;
-    const visible = date ? window.rows.filter(row => row.date === date) : window.rows;
-    KEYS.forEach(key => {
-      const measured = visible.filter(row => finite(row[key]));
-      const value = measured.length ? measured.reduce((sum, row) => sum + row[key], 0) : null;
-      const label = $(`[data-lifting-value="${key}"]`);
-      label.textContent = number(value, key === "volume_lb" ? 1 : 0);
-      label.title = key === "volume_lb" && finite(value) ? `${number(value, 2)} lb` : number(value);
-      $(`[data-lifting-coverage="${key}"]`).textContent = date
-        ? measured.length ? "" : "No measurement"
-        : measured.length < visible.length ? `${measured.length}/${visible.length} days recorded` : "";
-    });
-  }
-  function writeVolumeTrend(points, date) {
-    const observed = points.filter(row => finite(row.trend_lb));
-    const eligible = date ? observed.filter(row => row.date <= date) : observed;
-    const first = observed[0];
-    const last = date ? observed.find(row => row.date === date) : observed[observed.length - 1];
-    let percent = null;
-    if (eligible.length >= 2 && last) {
-      if (first.trend_lb > 0) percent = 100 * (last.trend_lb - first.trend_lb) / first.trend_lb;
-      else if (last.trend_lb === 0) percent = 0;
-    }
-    const node = $("[data-lifting-trend]");
-    const magnitude = Number.isFinite(percent) ? Math.round(Math.abs(percent) * 10) / 10 : null;
-    const direction = magnitude === null ? "unavailable" : magnitude === 0 ? "flat" : percent > 0 ? "up" : "down";
-    node.dataset.direction = direction;
-    let description;
-    if (direction === "unavailable") {
-      node.textContent = "–";
-      description = "7-training-day EMA percentage change unavailable: missing measurements, fewer than two training days, or a zero starting value.";
-    } else {
-      const label = magnitude.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-      node.textContent = direction === "flat" ? "0.0%" : `${direction === "up" ? "↑ +" : "↓ −"}${label}%`;
-      description = `7-training-day EMA ${direction === "flat" ? "unchanged" : `${direction} ${label}%`}, ${dateLabel(first.date, true)} to ${dateLabel(last.date, true)}.`;
-    }
-    node.title = description;
-    node.setAttribute("aria-label", description);
-    return description;
-  }
-  function inspect(date) {
-    if (!geometry) return;
-    const { svg, line, dot, window, points, x, y, description } = geometry;
-    const row = points.find(item => item.date === date);
-    selected = row ? date : null;
-    date = selected;
-    const valid = finite(row?.volume_lb);
-    let detail = valid ? number(row.volume_lb, 1) + " lb" : "No measurement";
-    if (row?.sessions === 0) detail = "Skipped";
-    writeTotals(window, date);
-    const trendDescription = writeVolumeTrend(points, date);
-    line.setAttribute("visibility", date ? "visible" : "hidden");
-    dot.setAttribute("visibility", date && valid ? "visible" : "hidden");
-    if (date) {
-      line.setAttribute("x1", x(date));
-      line.setAttribute("x2", x(date));
-      if (valid) { dot.setAttribute("cx", x(date)); dot.setAttribute("cy", y(row.volume_lb)); }
-    }
-    const accessible = (date ? `${dateLabel(date, true)}. Sessions: ${number(row.sessions)}. Working sets: ${number(row.working_sets)}. External-load volume: ${detail}. 7-training-day trend: ${finite(row.trend_lb) ? `${number(row.trend_lb, 1)} lb` : "No measurement"}.` : description) + ` ${trendDescription}`;
-    if (row?.sessions === 0) $("[data-lifting-period]").textContent = dateLabel(date, true) + " · Skipped";
-    svg.setAttribute("aria-label", accessible);
-    chart.setAttribute("aria-label", `${accessible} Use left and right arrows to inspect days, Home and End to jump, and Escape to clear.`);
-  }
-  function renderChart(window) {
-    if (body.hidden || !chart.clientWidth || !$(".volume-disclosure").open) return;
-    renderedWidth = chart.clientWidth;
-    const width = Math.max(200, renderedWidth);
-    const height = 154;
-    const pad = { left: 4, right: 4, top: 20, bottom: 23 };
-    const plotWidth = width - pad.left - pad.right;
-    const plotHeight = height - pad.top - pad.bottom;
-    const series = trainingSeries(rows).filter(row => row.date >= window.start && row.date <= window.end);
-    const byDay = new Map(series.map(row => [row.date, row]));
-    const points = window.rows.map(row => byDay.get(row.date) || { ...row, volume_lb: null });
-    const measured = points.filter(row => finite(row.volume_lb));
-    const missing = window.rows.filter(row => !finite(row.sessions) || !finite(row.volume_lb)).length;
-    const emptyDays = window.rows.filter(row => row.sessions === 0 && finite(row.volume_lb)).length;
-    const max = Math.max(1, ...measured.flatMap(row => [row.volume_lb, row.trend_lb]));
-    const duration = stamp(window.end) - stamp(window.start);
-    const x = date => duration ? pad.left + (stamp(date) - stamp(window.start)) / duration * plotWidth : width / 2;
-    const y = value => pad.top + plotHeight * (1 - value / max);
-    const description = `External-load volume per training day in pounds, ${dateLabel(window.start, true)} to ${dateLabel(window.end, true)}. ${measured.length} measured training days; ${missing} days missing measurements; ${emptyDays} days without logged sessions. The seven-training-day moving average uses prior history. Missing measurements and training gaps interrupt the trend line. A workout inside a gap still appears as a dot.`;
-    const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": description });
-    shadeGaps(svg, window, x, pad, height, width);
-    svg.append(svgElement("line", { class: "lifting-axis", x1: pad.left, x2: width - pad.right, y1: y(0), y2: y(0) }));
-    svg.append(svgElement("text", { class: "lifting-axis-label", x: pad.left, y: height - 3 }, dateLabel(window.start, window.start.slice(0, 4) !== window.end.slice(0, 4))));
-    if (window.start !== window.end) svg.append(svgElement("text", { class: "lifting-axis-label", x: width - pad.right, y: height - 3, "text-anchor": "end" }, dateLabel(window.end, window.start.slice(0, 4) !== window.end.slice(0, 4))));
-    if (measured.length) {
-      svg.append(svgElement("text", { class: "lifting-axis-label", x: pad.left, y: 10 }, `${number(max, max < 10 ? 1 : 0)} lb`));
-      let segment = [];
-      const flush = () => {
-        if (segment.length > 1) {
-          const path = segment.map((row, i) => (i ? "L" : "M") + x(row.date) + "," + y(row.trend_lb));
-          svg.append(svgElement("path", { class: "lifting-trend", d: path.join(" ") }));
-        } else if (segment.length === 1) {
-          const row = segment[0];
-          svg.append(svgElement("circle", { class: "lifting-trend", cx: x(row.date), cy: y(row.trend_lb), r: 2.5 }));
-        }
-        segment = [];
-      };
-      series.forEach(row => { if (finite(row.volume_lb)) segment.push(row); else flush(); });
-      flush();
-      measured.forEach(row => svg.append(svgElement("circle", { class: "lifting-dot", cx: x(row.date), cy: y(row.volume_lb), r: 2.4 })));
-    } else svg.append(svgElement("text", { class: "lifting-empty", x: width / 2, y: height / 2, "text-anchor": "middle" }, missing ? "No measured training days" : "No workouts in this period"));
-    const line = svgElement("line", { class: "lifting-hover-line", y1: pad.top, y2: y(0), visibility: "hidden" });
-    const dot = svgElement("circle", { class: "lifting-hover-dot", r: 3.5, visibility: "hidden" });
-    svg.append(line, dot);
-    chart.replaceChildren(svg);
-    geometry = { svg, line, dot, window, points, x, y, width, pad, plotWidth, description };
-    inspect(points.some(row => row.date === selected) ? selected : null);
   }
   function inspectStrength(date) {
     strengthSelected = date;
@@ -843,7 +599,6 @@
     panel.querySelectorAll("[data-strength-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.strengthRange === strengthRange)));
     $("[data-strength-period]").textContent = dateSpan(window.start, window.end);
     bestButton.hidden = true;
-    $(".strength-note").hidden = true;
     const item = strength.find(item => item.key === exercise);
     $("[data-strength-variant]").textContent = item?.variant || $("[aria-selected='true'][data-strength-tab]").textContent;
     $("[data-strength-metric]").textContent = item?.metric_label || (exercise === "pullups" ? "Reps per workout" : "Estimated 1RM");
@@ -878,9 +633,6 @@
     shadeGaps(svg, window, x, pad, height, width);
     if (measured.length) {
       drawStrengthAxes(svg, window, x, y, low, high, pad, width, height);
-      $(".strength-note").hidden = false;
-      $("[data-ema-note]").hidden = !curves.length;
-      $("[data-gap-note]").hidden = !svg.querySelector(".lifting-gap");
       for (const curve of curves) {
         svg.append(svgElement("path", { class: "strength-ema", d: curvePath(curve, x, y) }));
       }
@@ -946,19 +698,12 @@
     if (!publication) return;
     $("[data-lifting-content]").hidden = !rows.length;
     if (!rows.length) {
-      geometry = null;
-      selected = null;
-      chart.replaceChildren();
       strengthGeometry = null;
       strengthSelected = null;
       strengthChart?.replaceChildren();
       return;
     }
     renderLog();
-    const window = windowRows();
-    panel.querySelectorAll("[data-lifting-range]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.liftingRange === range)));
-    writeTotals(window);
-    renderChart(window);
     renderStrength();
   }
   function freshness() {
@@ -1011,46 +756,15 @@
       panel.removeAttribute("aria-busy");
     }
   }
-  function pointer(event) {
-    if (!geometry?.points.length) return;
-    const bounds = geometry.svg.getBoundingClientRect();
-    if (!bounds.width) return;
-    const pixel = (event.clientX - bounds.left) * geometry.width / bounds.width;
-    const fraction = Math.max(0, Math.min(1, (pixel - geometry.pad.left) / geometry.plotWidth));
-    const index = Math.round(fraction * (geometry.points.length - 1));
-    if (selected !== geometry.points[index].date) inspect(geometry.points[index].date);
-  }
-  $(".volume-disclosure").addEventListener("toggle", event => {
-    if (event.target.open && rows.length) renderChart(windowRows());
-  });
   bestButton.addEventListener("click", () => {
     inspectStrength(bestButton.dataset.date);
   });
-  panel.querySelectorAll("[data-lifting-range]").forEach(button => button.addEventListener("click", () => { range = button.dataset.liftingRange; selected = null; render(); }));
   panel.querySelectorAll("[data-strength-range]").forEach(button => button.addEventListener("click", () => {
     strengthRange = button.dataset.strengthRange;
     strengthSelected = null;
     renderStrength();
   }));
   $("[data-lifting-retry]").addEventListener("click", load);
-  chart.addEventListener("pointermove", pointer, { passive: true });
-  chart.addEventListener("pointerdown", pointer, { passive: true });
-  chart.addEventListener("pointerleave", event => { if (event.pointerType !== "touch") inspect(null); });
-  chart.addEventListener("pointercancel", () => inspect(null));
-  chart.addEventListener("focus", () => {
-    if (geometry?.points.length && !selected) inspect(geometry.points.at(-1).date);
-  });
-  chart.addEventListener("blur", () => inspect(null));
-  chart.addEventListener("keydown", event => {
-    const points = geometry?.points;
-    if (!points?.length || !["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(event.key)) return;
-    event.preventDefault();
-    if (event.key === "Escape") return inspect(null);
-    const index = selected ? points.findIndex(row => row.date === selected) : points.length - 1;
-    const next = event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 : Math.max(0, Math.min(points.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1)));
-    inspect(points[next].date);
-  });
-  document.addEventListener("pointerdown", event => { if (!chart.contains(event.target)) inspect(null); }, { passive: true });
   panel.querySelectorAll("[data-strength-tab]").forEach(button => {
     button.addEventListener("click", () => chooseExercise(button.dataset.strengthTab));
     button.addEventListener("keydown", event => {
@@ -1089,11 +803,9 @@
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => {
       if (!publication || body.hidden || !rows.length) return;
-      if (chart.clientWidth !== renderedWidth) renderChart(windowRows());
       if (strengthChart.clientWidth !== strengthWidth) renderStrength();
     });
-    observer.observe(chart);
-    new ResizeObserver(showVisibleWeeks).observe(scroller);
+    new ResizeObserver(updateCalendarNav).observe(scroller);
     if (strengthChart) observer.observe(strengthChart);
   }
   window.setInterval(freshness, 60000);

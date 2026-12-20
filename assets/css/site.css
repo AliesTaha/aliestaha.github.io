@@ -343,48 +343,33 @@ h1 {
   background-position: center 72%;
 }
 
-[data-section="body"] .city-view {
-  background-image: url("../images/cable-car.webp");
-}
-
-/* The waterfront opens the technical archive. Leave clean paper for the
-   timeline, with the city visible in the outer margins of wider screens. */
-[data-section="mind"] .writing-heading { margin-bottom: 10px; }
-[data-section="mind"] .filter-status { text-align: center; }
-[data-section="mind"] .filter-status::before {
-  content: "";
-  display: block;
-  width: min(100%, 640px);
-  aspect-ratio: 4;
-  margin: 0 auto 4px;
-  background: url("../images/bay-bridge.webp") center / contain no-repeat;
-  mix-blend-mode: multiply;
-  mask-image: linear-gradient(to right, transparent, black 8% 92%, transparent);
-  opacity: .85;
-}
-[data-section="mind"]:has(.writing) .city-view { display: none; }
-
-@media (min-width: 800px) {
-  [data-section="mind"] .post-list {
-    isolation: isolate;
+/* Keep the map in the margins below the tabs. Each edge uses the same
+   scale, so short timelines show a crop and tall pages keep the proportions. */
+@media (min-width: 820px) {
+  .writing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    position: relative;
   }
-  [data-section="mind"] .post-list::after {
+
+  .writing::before, .writing::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    grid-row: 2 / -1;
+    inset-block: -30px -20px;
+    width: min(calc((100vw - var(--content)) / 2 - 16px), 245px);
     pointer-events: none;
-    top: 50%;
-    height: min(calc(100% + 60px), calc(125vw - 40px), 1540px);
-    left: 50%;
-    width: min(calc(100vw - 32px), 1250px);
-    transform: translate(-50%, -50%);
-    background: var(--paper) url("../images/sf-map.webp") center / 100% 100% no-repeat;
+    background: var(--paper) url("../images/sf-map.webp") var(--edge) top / auto max(100%, min(85vw, 1020px)) no-repeat;
     background-blend-mode: multiply;
-    mask-image: linear-gradient(to right, transparent, black 5%, #0001 calc(50% - 334px), transparent 50%, #0001 calc(50% + 334px), black 95%, transparent),
-                linear-gradient(transparent, black 7% 92%, transparent);
+    mask-image: linear-gradient(to var(--edge), transparent, #000a 54%, black 80%, transparent),
+                linear-gradient(transparent, black 8% 91%, transparent);
     mask-composite: intersect;
     opacity: .53;
   }
+
+  .writing::before { --edge: left; right: 100%; }
+  .writing::after { --edge: right; left: 100%; }
 }
 
 .site-footer {

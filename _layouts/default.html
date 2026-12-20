@@ -56,7 +56,9 @@
 
       {{ content }}
 
-      <div class="city-view" aria-hidden="true"></div>
+      {% unless page.health_dashboard %}
+        <div class="city-view" aria-hidden="true"></div>
+      {% endunless %}
       <footer class="site-footer">
         <span>© {{ site.time | date: "%Y" }} Ali Taha</span>
         <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
