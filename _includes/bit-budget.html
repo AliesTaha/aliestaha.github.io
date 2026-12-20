@@ -1,0 +1,17 @@
+<div class="bit-budget">
+  <div class="plate-title">Bit budget <small>496 bits per 128 coordinates · 3.875 bits per coordinate</small></div>
+  {% assign counts = "64,32,16,8,8" | split: "," %}
+  {% for count in counts %}
+    {% assign precision = 2 %}
+    {% if forloop.first %}{% assign precision = 4 %}{% endif %}
+    {% if forloop.last %}{% assign precision = 16 %}{% endif %}
+    {% assign bits = count | times: precision %}
+    <div class="bit-row">
+      <span>{% if forloop.last %}Radii{% else %}Level {{ forloop.index }} angles{% endif %}</span>
+      <span>{{ count }} × {{ precision }}</span>
+      <span aria-hidden="true" style="width: {{ bits | times: 100.0 | divided_by: 256 }}%"></span>
+      <span>{{ bits }} bits</span>
+    </div>
+  {% endfor %}
+  <div class="study-note">Original size 2,048 bits · Compression 4.13×</div>
+</div>

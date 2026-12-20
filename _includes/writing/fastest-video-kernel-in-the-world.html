@@ -644,7 +644,7 @@ const int h     = hz % H;</pre>
     const int h = hz % H;
     const int* kv_list = q2k_index + (long)(h * q_tiles + q_blk) * TOPK;</pre>
 <p>And just like that, we are able to not drain.</p>
-<p>With the persistent loop, the SM immediately pulls the Next Q Tiles (purple/blue Mario) into the pipe as the current tile's work finishes</p>
+<p>With the persistent loop, the SM immediately pulls the Next Q Tiles into the pipe as the current tile's work finishes</p>
 <p>The measured tensor core-utilization before this change was 62%. After was 71%. This is around 13% relative…not bad for our 15% guess at the beginning. We end at 4719µs. Huge compared to the 7,444µs we started with, a ~1.6x improvement.</p>
 <h2 id="section-20">Remaining Optimizations</h2>
 <p>These are all summarized here, deep-dives have their own separate blogs.</p>

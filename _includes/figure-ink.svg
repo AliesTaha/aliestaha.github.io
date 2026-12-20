@@ -2,6 +2,37 @@
      point of each source also matches antialiased lines in its legend. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
+    <!-- Apply the paper palette after the source-specific contrast correction.
+         Weight red more heavily to separate warm and cool series by value. -->
+    <filter id="ink-press" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             0 0 0 1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues=".10 .21 .35 .48 .61 .72 .83 .91 1"/>
+        <feFuncG type="table" tableValues=".08 .15 .25 .35 .47 .59 .72 .85 1"/>
+        <feFuncB type="table" tableValues=".06 .10 .17 .23 .33 .44 .58 .76 1"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="ink-mapping" color-interpolation-filters="sRGB">
+      <feColorMatrix values="-.25 1.25 0 0 0
+                             -.25 1.25 0 0 0
+                             -.25 1.25 0 0 0
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-ncu" color-interpolation-filters="sRGB">
+      <feColorMatrix values="-.1 -.58 -.62 0 1.3
+                             -.1 -.58 -.62 0 1.3
+                             -.1 -.58 -.62 0 1.3
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-throughput" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".61 .39 0 0 0
+                             .61 .39 0 0 0
+                             .61 .39 0 0 0
+                             0 0 0 1 0"/>
+    </filter>
     <!-- The original plots use different primaries. Map the emphasized
          series to walnut and the secondary series to a cooler graphite.
          Each row sums to one, keeping white clear and neutral grays stable. -->
@@ -93,21 +124,6 @@
 
     <!-- Normalized windows for repeated composite layouts. The empty
          spaces between panels reveal paper without tinting the photos. -->
-    <clipPath id="frame-pair" clipPathUnits="objectBoundingBox">
-      <rect x=".014" y=".028" width=".472" height=".944"/>
-      <rect x=".514" y=".028" width=".472" height=".944"/>
-    </clipPath>
-    <clipPath id="frame-grid" clipPathUnits="objectBoundingBox">
-      <rect x=".014" y=".014" width=".472" height=".472"/>
-      <rect x=".514" y=".014" width=".472" height=".472"/>
-      <rect x=".014" y=".514" width=".472" height=".472"/>
-      <rect x=".514" y=".514" width=".472" height=".472"/>
-      <!-- Panel tags sit in the lower left of each photo. -->
-      <rect x=".002" y=".457" width=".126" height=".041"/>
-      <rect x=".502" y=".457" width=".126" height=".041"/>
-      <rect x=".002" y=".957" width=".146" height=".041"/>
-      <rect x=".502" y=".957" width=".182" height=".041"/>
-    </clipPath>
     <clipPath id="frame-ranges" clipPathUnits="objectBoundingBox">
       <rect width="1" height=".48"/>
       <rect width="1" y=".52" height=".48"/>

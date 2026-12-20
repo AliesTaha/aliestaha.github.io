@@ -5,12 +5,21 @@
 
     const windowEl = modal.querySelector(".figure-window");
     const zoom = modal.querySelector("[data-zoom]");
+    // A cached article may still have a link to the unstyled source.
     const original = modal.querySelector("a");
+    const actual = modal.querySelector("[data-native]") || document.createElement("button");
+    if (original) {
+      actual.type = "button";
+      actual.dataset.native = "";
+      actual.textContent = "Actual size";
+      original.replaceWith(actual);
+    }
     const image = windowEl?.querySelector(".enlargement");
-    if (!image || !zoom || !original) return;
+    if (!image || !zoom) return;
     let drag;
 
-    function setZoom(zoomed, x = .5, y = .5) {
+    function setZoom(zoomed, x = .5, y = .5, native = false) {
+      modal.classList.toggle("actual-size", zoomed && native);
       modal.classList.toggle("zoomed", zoomed);
       zoom.textContent = zoomed ? "Fit" : "Zoom in";
       if (zoomed) {
@@ -31,7 +40,6 @@
       event.preventDefault();
       const thumb = link.querySelector("img");
       // Enlarge exactly the selected panel, including its masks and ink.
-      // The full-resolution link still opens the entire unaltered source.
       const art = link.querySelector(".plate-art, .ink-detail, img").cloneNode(true);
       drag = null;
       if (link.dataset.ink) windowEl.dataset.ink = link.dataset.ink;
@@ -49,7 +57,6 @@
       const panel = art.classList.contains("plate-art");
       modal.style.setProperty("--native", (panel ? width * unit("w") / unit("canvas") : width) + "px");
       modal.style.setProperty("--ratio", panel ? unit("w") / unit("h") : width / height);
-      original.href = link.href;
       setZoom(false);
       modal.showModal();
       if (thumb.src !== link.href) {
@@ -59,10 +66,11 @@
           if (modal.open && images[0].isConnected) {
             for (const layer of images) layer.src = full.src;
           }
-        }).catch(() => { /* Keep the preview and the direct link. */ });
+        }).catch(() => { /* Keep the preview. */ });
       }
     });
 
+    actual.addEventListener("click", () => setZoom(true, .5, .5, true));
     zoom.addEventListener("click", () => setZoom(!modal.classList.contains("zoomed")));
     image.addEventListener("click", event => {
       if (drag?.moved) return;

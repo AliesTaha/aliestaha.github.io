@@ -322,12 +322,25 @@ sin_table = torch.sin(centroids)</pre>
 <figure>
 <div class="plate">
   <div class="plate-title">PolarQuant reconstruction quality</div>
-  <a aria-label="Open figure 18 at full resolution · Accuracy Visualized" class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 24; --y: 82; --w: 1428; --h: 844"><img alt="Accuracy Visualized" decoding="async" height="1722" loading="lazy" src="/assets/writing/88c023454dbca0c485.webp" width="2680"/></span></a>
+  <div class="study quality">
+    <a class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg" aria-label="Enlarge Cosine similarity">
+      <span class="plate-art" data-ink="histogram" style="--canvas: 1480; --x: 46; --y: 103; --w: 668; --h: 377"><img alt="Cosine similarity" loading="lazy" decoding="async" width="2680" height="1722" src="/assets/writing/88c023454dbca0c485.webp"></span>
+    </a>
+    <a class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg" aria-label="Enlarge Relative error">
+      <span class="plate-art" data-ink="histogram" style="--canvas: 1480; --x: 755; --y: 103; --w: 668; --h: 377"><img alt="Relative error" loading="lazy" decoding="async" width="2680" height="1722" src="/assets/writing/88c023454dbca0c485.webp"></span>
+    </a>
+    <a class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg" aria-label="Enlarge Original and reconstructed dimensions">
+      <span class="plate-art" data-ink="histogram" style="--canvas: 1480; --x: 46; --y: 521; --w: 668; --h: 377"><img alt="Original and reconstructed dimensions" loading="lazy" decoding="async" width="2680" height="1722" src="/assets/writing/88c023454dbca0c485.webp"></span>
+    </a>
+    <a class="enlarge" href="/assets/writing/88c023454dbca0c485.jpg" aria-label="Enlarge Dot product preservation">
+      <span class="plate-art" data-ink="histogram" style="--canvas: 1480; --x: 755; --y: 521; --w: 668; --h: 377"><img alt="Dot product preservation" loading="lazy" decoding="async" width="2680" height="1722" src="/assets/writing/88c023454dbca0c485.webp"></span>
+    </a>
+</div>
 </div>
 <figcaption>Accuracy Visualized</figcaption></figure>
 <p>If we look closely, after encoding, each 128-dimensional token is stored as: 64 angle indices at 4 bits each (level 1, where angles span the full circle), 32 indices at 2 bits (level 2), 16 at 2 bits (level 3), 8 at 2 bits (level 4), and 8 leftover radii in full 16-bit precision. That's 256 + 64 + 32 + 16 + 128 = 496 bits per token. The original FP16 vector was 128 × 16 = 2,048 bits. </p>
 <p>Compression: 4.13×</p>
-<figure><a aria-label="Open figure 19 at full resolution · Quantization Visualized" class="enlarge" href="/assets/writing/bf5ae949d7aea07e15.jpg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 66; --y: 49; --w: 1341; --h: 820"><img alt="Quantization Visualized" decoding="async" height="1194" loading="lazy" src="/assets/writing/bf5ae949d7aea07e15.webp" width="1954"/></span></a><figcaption>Quantization Visualized</figcaption></figure>
+<figure>{% endraw %}{% include bit-budget.html %}{% raw %}<figcaption>Quantization Visualized</figcaption></figure>
 <h3 id="section-8">The Code </h3>
 <p>This covers the theory. But how do we actually use this quantization scheme in practice, and how does it fare against cuBLAS matmul?</p>
 <p>The kernels (all created by agents using <a href="https://x.com/@karpathy">@karpathy</a> auto-tuning framework), yielded interesting results:</p>

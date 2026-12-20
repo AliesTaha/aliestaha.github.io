@@ -92,6 +92,10 @@
 /* Only illustrations marked as ink print onto the page. Photo samples keep their
    original colors. Use identical curves in the viewer. */
 .reader [data-ink] { mix-blend-mode: multiply; }
+.reader [data-ink]:not(.figure-window),
+.reader .figure-window[data-ink] .enlargement { filter: url(#ink-press); }
+.reader [data-ink="throughput"] img { filter: url(#ink-throughput); }
+.reader [data-ink="histogram"] img { filter: grayscale(1) contrast(.68) brightness(1.19); }
 .reader [data-ink="sketch"] img { filter: url(#ink-sketch) url(#ink-pencil); }
 .reader [data-ink="plot"] img { filter: contrast(1.05) url(#ink-pencil); }
 .reader [data-ink="fine"] img { filter: url(#ink-fine) url(#ink-ochre); }
@@ -102,9 +106,9 @@
 .reader [data-ink="chalk"] img { filter: url(#ink-chalk); }
 .reader [data-ink="heat"] img { filter: url(#ink-chalk) hue-rotate(180deg) url(#ink-pencil); }
 .reader [data-ink="terminal"] img { filter: grayscale(1) invert(1) contrast(1.46); }
-/* The prose names the green and blue marks in these examples. */
-.reader [data-ink="keyed"] img { filter: url(#ink-sketch); }
-.reader [data-ink="slate"] img { filter: invert(1) hue-rotate(180deg) contrast(1.83) saturate(.42) brightness(1.04); }
+/* Preserve the difference between the two series on paper. */
+.reader [data-ink="keyed"] img { filter: url(#ink-mapping); }
+.reader [data-ink="slate"] img { filter: url(#ink-ncu); }
 .reader [data-ink="pixel"] img { filter: grayscale(.65) sepia(.49) brightness(1.23) contrast(1.21); }
 .reader [data-ink="radar"] img { filter: url(#ink-chalk) contrast(1.24); }
 .reader [data-ink="history"] img { filter: invert(1) hue-rotate(180deg) url(#ink-pencil) brightness(1.01); clip-path: inset(1.1% .95%); }
@@ -113,8 +117,6 @@
 .reader [data-ink="light"] img { filter: url(#ink-pencil); }
 .reader [data-ink="distillation"] img { filter: grayscale(.86) sepia(.36) brightness(1.32) url(#ink-sketch); }
 .reader [data-ink="vellum"] img { filter: contrast(1.1) brightness(1.105) url(#ink-pencil); }
-.reader .photo-pair { clip-path: url(#frame-pair); }
-.reader .photo-grid { clip-path: url(#frame-grid); }
 .reader [data-ink="scan"] img { filter: brightness(1.1) contrast(1.08) url(#ink-ochre); clip-path: inset(0 .7%); }
 .reader figcaption {
   max-width: 62ch;
@@ -137,8 +139,7 @@
 }
 
 /* The annotations beside the slide artwork are live type. The window is
-   measured on the preview canvas and scales as a unit. The full-resolution
-   link retains all original annotations. */
+   measured on the preview canvas and scales as a unit. Enlargement uses the same window. */
 .reader .plate-art {
   display: block;
   position: relative;
@@ -203,12 +204,12 @@
   border-radius: 1px;
   background: var(--swatch, #ada79d);
 }
-.reader [data-key="blue"] { --swatch: #6c7b85; }
-.reader [data-key="rose"] { --swatch: #926242; }
+.reader [data-key="blue"] { --swatch: #68472e; }
+.reader [data-key="rose"] { --swatch: #b88957; }
 .reader [data-key="green"] { --swatch: #99896b; }
 .reader [data-key="ochre"] { --swatch: #c49e64; }
-.reader [data-key="teal"] { --swatch: #838b81; }
-.reader [data-key="purple"] { --swatch: #7e6a64; }
+.reader [data-key="teal"] { --swatch: #806648; }
+.reader [data-key="purple"] { --swatch: #715439; }
 .reader [data-key="plain"]::before { display: none; }
 .reader .plate-key li:only-child { justify-self: center; }
 .reader .long-key .plate-key span { white-space: nowrap; display: inline-block; margin-right: .6em; }
@@ -243,6 +244,7 @@
 .reader .study-part.with-photo { grid-template-columns: 1fr 1.28fr; }
 .reader .study-part.with-chart { grid-template-columns: 1.68fr 1fr; }
 .reader .study-part > div { grid-column: 1 / -1; }
+.reader .quality .enlarge,
 .reader .study-part .enlarge { width: 100%; }
 .reader [data-ink="night"] img { filter: url(#ink-night); }
 .reader [data-ink="dusk"] img { filter: url(#ink-dusk); }
@@ -442,7 +444,7 @@ html:has(.reader dialog[open]) { overflow: hidden; }
   border-bottom: 1px solid var(--line);
   margin-bottom: 14px;
 }
-.reader dialog a { margin-right: auto; text-decoration: none; }
+.reader dialog :is(a, [data-native]) { margin-right: auto; text-decoration: none; }
 .reader dialog :is(button, a) { min-height: 44px; padding: 0; display: inline-flex; align-items: center; }
 .reader dialog :is(button, a):hover { color: var(--ink); text-decoration: underline; }
 .reader .figure-window { max-height: var(--room); overflow: auto; overscroll-behavior: contain; }
@@ -457,11 +459,12 @@ html:has(.reader dialog[open]) { overflow: hidden; }
 .reader .enlargement > img { width: 100%; }
 .reader dialog.zoomed { width: 1460px; }
 .reader .zoomed .enlargement { width: clamp(200%, var(--native), 320%); cursor: grab; }
+.reader .zoomed.actual-size .enlargement { width: var(--native); }
 .reader .zoomed .enlargement:active { cursor: grabbing; }
 .reader .article-heading__marker { margin-right: .4em; color: var(--muted); }
 .reader .hljs-keyword, .reader .hljs-class { color: #813d25; }
-.reader .hljs-string, .reader .hljs-comment { color: #4c6036; }
-.reader .hljs-number { color: #405279; }
+.reader .hljs-string, .reader .hljs-comment { color: #775938; }
+.reader .hljs-number { color: #59371c; }
 
 .article-page { isolation: isolate; --stop: 0; }
 .reader .authors span { display: inline-block; }
@@ -547,3 +550,29 @@ html:has(.reader dialog[open]) { overflow: hidden; }
 @media print {
   .reader .delta-comparison fieldset { display: none; }
 }
+
+.reader .samples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em .75em;
+  font: italic 16px/1.6 var(--book);
+  text-align: center;
+  color: var(--accent);
+}
+.reader .bit-budget {
+  padding-block: 1em;
+  border-block: 1px solid var(--line);
+}
+.reader .bit-row {
+  display: grid;
+  grid-template-columns: 6.2em 3.6em 1fr 3.8em;
+  align-items: center;
+  gap: .45em;
+  font-size: clamp(14px, 3.8vw, 17px);
+  font-variant-numeric: tabular-nums lining-nums;
+  padding-block: .22em;
+}
+.reader .bit-row span:nth-child(2) { color: var(--muted); }
+.reader .bit-row span:nth-child(3) { height: .72em; background: var(--accent); }
+.reader .bit-row span:last-child { text-align: right; }
+.reader .bit-budget .study-note { text-align: center; }
