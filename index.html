@@ -19,7 +19,7 @@ permalink: /
 
 <main>
   <div class="masthead">
-    <div class="shore" aria-hidden="true">{% include inlet.svg %}</div>
+    <div class="shore" aria-hidden="true"><div class="strand">{% include inlet.svg %}</div></div>
     <div class="intro">
       {% include site-header.html %}
       <div class="intro-copy">
@@ -57,7 +57,8 @@ permalink: /
         {% assign section = 'mind' %}
         {% if category == 'personal' %}{% assign section = 'soul' %}{% endif %}
         <div class="writing-page" id="{{ section }}-posts" data-page="{{ section }}"{% unless forloop.first %} hidden{% endunless %}>
-          <h2 class="filter-status"><span class="health-visually-hidden">{{ section | capitalize }} · </span>{{ entries | size }} posts</h2>
+          <h2 class="filter-status"><span class="health-visually-hidden">{{ section | capitalize }} · </span>{{ entries | size }} posts{% if category == 'technical' %}
+            <span aria-hidden="true"> · </span><a class="subject-map" href="{{ '/mind/map/' | relative_url }}">Map by subject</a>{% endif %}</h2>
           {% if category == 'technical' %}
             <div class="reader" id="mind-reader" hidden></div>
             <template id="mind-catalog">
@@ -123,7 +124,6 @@ permalink: /
 </main>
 
 <script src="{{ '/assets/js/filters.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
-<script src="{{ '/assets/js/health.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",

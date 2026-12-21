@@ -90,11 +90,11 @@
 .body-views > section { scroll-margin-top: 110px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Fading the entire panel isolates its artwork from the paper. Fade each
-     drawing at the element where it blends with the page instead. */
+  /* Keep both figures opaque so mullions and windows stay behind them
+     even as the scenery and controls appear. */
   .health-page:not([hidden]) :is(
-    .lifting-panel, .body-toolbar, .gym-station, .lift-label, .lift-step, .strength-panel,
-    .health-body-figure, .health-figure .gym-architecture, .health-connections-overlay,
+    .lifting-panel, .body-toolbar, .lift-label, .lift-step, .strength-panel,
+    .health-figure .gym-architecture, .health-connections-overlay,
     .health-card, .health-dates, .health-chart-legend
   ),
   .health-page:not([hidden]) .health-body-map::before,
@@ -106,7 +106,11 @@
 }
 
 @media (forced-colors: active) {
-  .body-switch button[aria-selected="true"] { text-decoration: underline; }
+  .body-switch button[aria-selected="true"],
+  :is(.health-ranges, .lifting-ranges) button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 @media (max-width: 790px) {
@@ -149,6 +153,8 @@
     scroll-margin-top: 52px;
   }
   .body-views > section { scroll-margin-top: 125px; }
+  /* Both pinned rows must clear keyboard focus when tabbing back up. */
+  .writing .body-views :focus-visible { scroll-margin-block: 145px 85px; }
 }
 
 .lifting-status, .health-status {
@@ -211,6 +217,9 @@
 }
 
 /* The waterfront runs behind the window and tapers off under the charts. */
+/* Hidden panels still take part in grid sizing. Only paint the active view. */
+#body-panel[hidden] .health-body-map::before,
+#vitals[hidden] .health-body-map::before { background-image: none; }
 .health-body-map::before {
   content: "";
   position: absolute;

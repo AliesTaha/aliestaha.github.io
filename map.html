@@ -1,0 +1,200 @@
+---
+layout: default
+title: Mind by subject
+permalink: /mind/map/
+topics:
+  - label: Blackwell
+    plate: mill
+    roman: I
+    heading: Matrix Multiplication on Blackwell
+    paths:
+      - matrix-multiplication-on-blackwell-part-1
+      - matrix-multiplication-on-blackwell-part-2
+      - matrix-multiplication-on-blackwell-part-3
+      - matrix-multiplication-on-blackwell-part-4
+  - label: Quantization
+    plate: sphere
+    roman: II
+    paths:
+      - four-bits
+      - optimizing-flux-2-on-b200
+      - quantization-aware-distillation-for-qwen-2512
+      - turboquant
+  - label: Systems
+    plate: bridge
+    roman: III
+    paths:
+      - waterloo-intern-head-of-infra
+      - fastest-video-kernel-in-the-world
+  - label: Models
+    plate: oak
+    roman: IV
+    paths:
+      - 22580-from-gpt2-to-kimi3-explained
+      - inside-glm-5-4-largest-looping-model
+      - nibbling-report
+---
+<link rel="stylesheet" href="{{ '/assets/css/chart.css' | relative_url }}?v={{ site.asset_version }}">
+{% assign shelf = site.pages | where_exp: 'post', "post.path contains 'blogs/technical/'" | sort: 'date' %}
+<main class="chart" id="map">
+  {% include chart.svg %}
+  <header class="chart-plate">
+    <div class="chart-title">
+      <h1><svg aria-hidden="true" viewBox="0 0 87 65"><use href="#at-head"/></svg>Mind<svg aria-hidden="true" viewBox="0 0 87 65"><use href="#at-head"/></svg></h1>
+      <a href="{{ '/' | relative_url }}#mind">← Timeline</a>
+    </div>
+    <svg class="chart-water" viewBox="0 0 1120 410" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="chart-rhumb" d="M997 300 1119 178M997 300 1120 244M997 300H1120M997 300 1120 355M997 300 1107 410M997 300 1048 410M997 300 948 410M997 300 887 410M997 300 738 410M997 300H835M997 300 872 251M997 300 926 229M997 300 971 239M997 300 1028 225M997 300 1067 230"/>
+      <path class="chart-sail" d="M17 241Q7 296 39 307M245 305C342 323 237 175 326 157M519 152C578 133 520 281 591 302M785 302C887 340 745 201 850 156M1050 154C1102 159 1046 47 1104 49"/>
+      <g class="chart-ports"><use href="#at-sun" x="17" y="241"/><use href="#at-sun" x="1104" y="49"/></g>
+      <g opacity=".68">
+        <use href="#at-shoal" x="336" y="370"/><use href="#at-shoal" x="396" y="360"/>
+        <use href="#at-shoal" x="585" y="102"/><use href="#at-shoal" x="676" y="99"/>
+        <use href="#at-chop" transform="translate(283 69)scale(.69)"/><use href="#at-chop" transform="translate(442 289)scale(.86)"/>
+        <use href="#at-chop" x="797" y="47"/><use href="#at-chop" x="893" y="293"/>
+      </g>
+    </svg>
+    <svg class="chart-bay" viewBox="0 0 440 525" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="chart-rhumb" d="M348 60 204 60M348 60 205 1M348 60 289 1M348 60 324 1M348 60V1M348 60 372 1M348 60 407 1M348 60 440 22M348 60H440M348 60 440 98M348 60 432 144M348 60 364 97M348 60 332 97M348 60 285 123M348 60 167 135"/>
+      <path class="chart-sail" d="M14 165Q3 201 30 221M185 221Q217 179 251 236M411 236C487 303 278 312 196 337Q145 353 173 383M190 429Q222 472 253 421M409 423Q455 442 398 505"/>
+      <g class="chart-ports"><use href="#at-sun" x="14" y="165"/><use href="#at-sun" x="398" y="505"/></g>
+      <g opacity=".68">
+        <use href="#at-shoal" transform="translate(170 290)scale(.65)"/>
+        <use href="#at-shoal" transform="translate(57 326)scale(.8)"/>
+        <use href="#at-chop" transform="translate(225 124)scale(.68)"/>
+        <use href="#at-chop" transform="translate(337 496)scale(.62)"/>
+      </g>
+    </svg>
+    <svg class="chart-rose" viewBox="-77 -96 154 174" aria-hidden="true" focusable="false"><use href="#at-compass"/>
+      <g class="bearing">
+        <path stroke="var(--paper)" stroke-width="3" fill="currentColor" d="M0-88 7-71 0-74-7-71Z"/>
+        <path stroke-width="1.4" d="M0-88 7-71 0-74-7-71Z"/>
+        <path stroke="var(--paper)" stroke-width="1.3" d="M0-84V-76"/>
+      </g>
+    </svg>
+    <svg class="chart-whale" viewBox="0 0 154 70" aria-hidden="true" focusable="false"><use href="#at-whale"/></svg>
+    <svg class="chart-ship" viewBox="0 -66 60 76" aria-hidden="true" focusable="false"><use href="#at-boat"/></svg>
+    <nav aria-label="Subjects">
+      {% for topic in page.topics %}
+      <a href="#{{ topic.label | downcase }}" class="chart-{{ topic.plate }}">
+        <svg viewBox="0 0 360 220" aria-hidden="true" focusable="false"><use href="#at-{{ topic.plate }}"/></svg>
+        <span><i>{{ topic.roman }}.</i> {{ topic.label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="chart-date">{{ shelf.first.date | date: '%Y' }} – {{ shelf.last.date | date: '%Y' }}</div>
+  </header>
+  <div class="chart-list">
+    {% for topic in page.topics %}
+    {% assign name = topic.label | downcase %}
+    <section id="{{ name }}" tabindex="-1" aria-labelledby="{{ name }}-index">
+      {% assign next = page.topics[forloop.index] | default: page.topics.first %}
+      <nav class="island-route" aria-label="Explore subjects">
+        <a href="#map">← Map</a>
+        <a href="#{{ next.label | downcase }}">{{ next.label }} →</a>
+      </nav>
+      <div class="island-print" data-plate="{{ topic.plate }}" aria-hidden="true">
+        <svg viewBox="-24 -12 408 270" focusable="false">
+          <use href="#at-{{ topic.plate }}"/>
+          <g opacity=".68">
+            <use href="#at-chop" x="-8" y="211"/>
+            <use href="#at-shoal" x="267" y="219"/>
+            <use href="#at-shoal" x="110" y="231"/>
+          </g>
+          <use href="#at-boat" transform="translate(53 234) scale(.61)"/>
+        </svg>
+      </div>
+      <h2 id="{{ name }}-index"><i>{{ topic.roman }}.</i>{{ topic.heading | default: topic.label }}</h2>
+      <ol>
+        {% for slug in topic.paths %}
+          {% assign path = '/writing/' | append: slug | append: '/' %}
+          {% assign post = shelf | where: 'url', path | first %}
+          {% if post %}
+          {% assign title = post.title | remove_first: 'Matrix Multiplication on Blackwell, ' | escape | replace: 'Part ', 'Part&nbsp;' | replace: 'GPT-2', 'GPT&#8209;2' | replace: 'Kimi K3', 'Kimi&nbsp;K3' | replace: 'on B200', 'on&nbsp;B200' | replace: 'Qwen 2512', 'Qwen&nbsp;2512' | replace: 'Inkling 2 Small', 'Inkling&nbsp;2&nbsp;Small' %}
+          {% assign sections = site.data.map_sections[slug] %}
+          <li>
+            <a id="{{ slug }}" href="{{ post.url | relative_url }}"{% if post.part %} aria-label="{{ post.title | escape }}"{% endif %}><span>{{ title }}</span></a>
+            {% capture issued %}<time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%b %Y' }}</time>{% endcapture %}
+            {% if sections %}
+            <details>
+              <summary aria-label="Contents · {{ post.title | escape }} · {{ post.date | date: '%b %Y' }}">
+                {{ issued }}
+                <span aria-hidden="true">§<svg viewBox="0 0 12 8" focusable="false"><path d="M1 1.5 6 6 11 1.5"/></svg></span>
+              </summary>
+              <div class="chart-stops" role="group" aria-labelledby="{{ slug }}">
+                {% for stop in sections %}
+                <a id="{{ slug }}/{{ stop[1] | escape }}" class="stop-{{ stop[0] }}"{% if stop[3] %} aria-description="{{ stop[3] | escape }}"{% endif %} href="{{ post.url | relative_url }}#{{ stop[1] | escape }}">{{ stop[2] | escape }}</a>
+                {% endfor %}
+              </div>
+            </details>
+            {% else %}{{ issued }}{% endif %}
+          </li>
+          {% endif %}
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+  </div>
+  <nav class="island-crossing" aria-label="Other subjects">
+    {% for topic in page.topics %}
+    <a href="#{{ topic.label | downcase }}">
+      <svg viewBox="0 0 360 220" aria-hidden="true" focusable="false"><use href="#at-{{ topic.plate }}"/></svg>
+      <span>{{ topic.label }}</span>
+    </a>
+    {% endfor %}
+  </nav>
+  <footer>
+    <a href="{{ '/' | relative_url }}#mind">← Timeline</a>
+    <a href="#map">Map ↑</a>
+  </footer>
+</main>
+<script>
+(() => {
+  const list = document.querySelector('.chart-list');
+  const groups = [...list.querySelectorAll('details')];
+  const saved = history.state?.chart;
+  if (Array.isArray(saved?.open)) {
+    list.setAttribute('data-restoring', '');
+    for (const group of groups) group.open = saved.open.includes(group.previousElementSibling.id);
+  }
+  window.addEventListener('pageshow', () => {
+    const { link, keyboard } = history.state?.chart || {};
+    const last = [...list.querySelectorAll('a')].find(a => a.getAttribute('href') === link) || list.querySelector('a:target');
+    list.querySelector('[data-return]')?.removeAttribute('data-return');
+    if (!last) {
+      list.removeAttribute('data-restoring');
+      return;
+    }
+    last.setAttribute('data-return', '');
+    last.closest('details')?.setAttribute('open', '');
+    // Restore keyboard position even if painting is throttled. The browser
+    // may apply native fragment focus again as the layout settles.
+    const focus = () => last.focus({ preventScroll: true, focusVisible: !!keyboard });
+    if (link) focus();
+    // WebKit can restore the old viewport after the first paint.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      list.removeAttribute('data-restoring');
+      if (!last.getClientRects().length) return;
+      if (link && document.activeElement === last.closest('section')) focus();
+      if (link && document.activeElement !== last) return;
+      const bounds = last.getBoundingClientRect();
+      if (bounds.top < 18 || bounds.bottom > innerHeight - 18) last.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }));
+  });
+  list.addEventListener('click', event => {
+    const link = event.target.closest('li a');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const open = groups.filter(group => group.open).map(group => group.previousElementSibling.id);
+    const keyboard = event.detail === 0 || link.matches(':focus-visible');
+    history.replaceState({ ...history.state, chart: { open, keyboard, link: link.getAttribute('href') } }, '');
+  });
+  list.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const group = event.target.closest('details[open]');
+    if (!group) return;
+    group.open = false;
+    group.querySelector('summary').focus();
+  });
+})();
+</script>
+<script type="module" src="{{ '/assets/js/islands.js' | relative_url }}?v={{ site.asset_version }}"></script>

@@ -19,21 +19,40 @@ layout: default
       </div>
       <div class="sources">
         {% if page.source_url %}<a href="{{ page.source_url | escape }}" target="_blank" rel="external noopener noreferrer">Original on {{ page.source_name | escape }} ↗</a>{% endif %}
+        {% if page.attention_tree %}<a href="#attention-tree">Attention tree</a><a href="#compare">Compare layers</a>{% endif %}
+        {% if page.part %}
+          {% assign stops = 'tiles,memory,pipeline,results' | split: ',' %}
+          {% assign names = 'Matrix tiles,Memory path,Pipeline,Kernel results' | split: ',' %}
+          {% assign stop = page.part | minus: 1 %}
+          <a href="#{{ stops[stop] }}">{{ names[stop] }}</a>
+        {% endif %}
         {% if page.related_url %}
           <a href="{{ page.related_url | relative_url | escape }}" title="{{ page.related_title | escape }}">{{ page.related_title | split: ' · ' | last | escape }} edition</a>
         {% endif %}
       </div>
       {% if page.part %}
-        <nav class="series" aria-label="Blackwell series">
-          Blackwell
-          {% for n in (1..4) %}<a {% if page.part == n %}aria-current="page"{% endif %} href="{{ '/writing/matrix-multiplication-on-blackwell-part-' | append: n | append: '/' | relative_url }}">Part {{ n }}</a>{% endfor %}
-        </nav>
+        {% include blackwell-series.html %}
       {% endif %}
     </header>
     <details class="chapters" hidden><summary>Contents</summary><ol></ol></details>
     {% capture article %}{% if page.manuscript %}{% include {{ page.manuscript }} %}{% else %}{{ content }}{% endif %}{% endcapture %}
+    {% if page.attention_tree or page.part or page.permalink == '/writing/nibbling-report/' or page.permalink == '/writing/four-bits/' or page.permalink == '/writing/turboquant/' %}
+      {% if page.attention_tree %}{% assign art = 'attention' %}{% elsif page.part %}{% assign art = 'anatomy' %}{% elsif page.permalink == '/writing/four-bits/' %}{% assign art = 'four-bits' %}{% elsif page.permalink == '/writing/turboquant/' %}{% assign art = 'codebook' %}{% else %}{% assign art = 'benchmark' %}{% endif %}
+      <link rel="stylesheet" href="{{ '/assets/css/' | relative_url }}{{ art }}.css?v={{ site.asset_version }}" data-plate {% unless page.part == 4 %}data-art="{{ '/assets/js/' | relative_url }}{{ art }}.js?v={{ site.asset_version }}"{% endunless %}>
+    {% endif %}
     <div class="prose">{{ article | replace: '<a href="https://', '<a target="_blank" rel="external noopener noreferrer" href="https://' | replace: '<a href="http://', '<a target="_blank" rel="external noopener noreferrer" href="http://' }}</div>
   </article>
+  {% if page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}
+    {% assign note = site.pages | where: 'permalink', '/writing/how-to-find-your-purpose/' | first %}
+    {% if note %}
+      <aside class="crossing">
+        <a href="{{ note.url | relative_url }}" data-soul-post="how-to-find-your-purpose">
+          <canvas width="900" height="174" aria-hidden="true" data-ferry="{{ '/assets/js/bay/ending.js' | relative_url }}?v={{ site.asset_version }}"></canvas>
+          <span>Soul</span> {{ note.title | escape }} →
+        </a>
+      </aside>
+    {% endif %}
+  {% endif %}
   <nav class="running end" aria-label="End of article">
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
     <a href="#start">Top ↑</a>

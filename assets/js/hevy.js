@@ -71,12 +71,172 @@
   const bestButton = $("[data-strength-best]");
   const canHover = matchMedia("(any-hover: hover)");
   const mouseHover = event => event.pointerType === "mouse" && canHover.matches;
+
+  // Keep the printed plate until both motion layers are painted. A station
+  // owns the floor for one repetition, including its move into detail.
+  const motionBase = new URL(document.currentScript.src);
+  const quiet = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+  const root = document.documentElement;
+  const movingLifts = new Set(EXERCISES);
+  const canPlay = () => viewport && !quiet.matches && !root.hasAttribute("data-still") &&
+    !document.hidden && !body.hidden && !strengthView.hidden;
+  let rep;
+  const viewport = window.IntersectionObserver && new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting && entry.target === rep?.station) finishRep();
+    }
+  });
+  function finishRep() {
+    if (!rep) return;
+    clearTimeout(rep.timer);
+    cancelAnimationFrame(rep.frame);
+    rep.resize?.disconnect();
+    viewport.unobserve(rep.station);
+    rep.station.removeAttribute("data-rep");
+    rep.layers?.forEach(layer => layer.remove());
+    rep = null;
+  }
+  function startRep(button, reason) {
+    const key = button.dataset.strengthTab;
+    const station = button.querySelector("[data-gym-station]");
+    if (rep?.station === station && (rep.layers || reason !== "select")) return;
+    finishRep();
+    if (!canPlay() || !movingLifts.has(key)) return;
+    const job = rep = {station, reason};
+    const img = station.querySelector("img");
+    const picture = img.parentElement;
+    job.timer = setTimeout(async () => {
+      try {
+        const source = new URL("reps/" + key + ".js" + motionBase.search, motionBase);
+        const [pose] = await Promise.all([import(source.href), img.decode()]);
+        if (rep !== job) return;
+        if (!canPlay() || !station.offsetWidth) return finishRep();
+        const night = root.dataset.tone === "night";
+        if (night !== img.currentSrc.includes("/midnight/")) return finishRep();
+        const stock = img.currentSrc;
+        const paper = getComputedStyle(station).getPropertyValue("--paper");
+        const resolution = () => {
+          // Keep the source’s 2:1 reduction exact as the drawing approaches half size.
+          const pixels = Math.ceil(picture.clientWidth * devicePixelRatio);
+          const half = img.naturalWidth / 2;
+          return Math.min(1448, Math.max(360, pixels, pixels > half / 2 ? half : 0));
+        };
+        let size = resolution(), requested = size;
+        // Opening the detail view can enlarge a rep already under way.
+        // Queue the new size and clear both buffers only on a drawing frame.
+        if (window.ResizeObserver) {
+          job.resize = new ResizeObserver(() => { requested = resolution(); });
+          job.resize.observe(picture);
+        }
+        const layers = job.layers = ["ground","ink"].map(name => {
+          const layer = document.createElement("canvas");
+          layer.className = "rep-" + name;
+          layer.width = layer.height = size;
+          return layer;
+        });
+        const [base, pen] = layers.map(layer => layer.getContext("2d"));
+        const duration = pose.duration || 2950;
+        let start, due = 0;
+        const stroke = (ctx, paint) => {
+          ctx.clearRect(0,0,size,size);
+          ctx.save();
+          ctx.scale(size/724,size/724);
+          ctx.lineCap = ctx.lineJoin = "round";
+          ctx.fillStyle = paper;
+          paint(ctx);
+          ctx.restore();
+        };
+        function frame(now) {
+          if (job !== rep) return;
+          start ??= now;
+          const u = (now-start)/duration;
+          if (u >= 1 || !canPlay() || img.currentSrc !== stock) return finishRep();
+          if (now >= due) {
+            due = now + 30;
+            const down = pose.turn || .54;
+            const phase = Math.min(1,u < down ? u/down : (1-u)/(1-down));
+            const t = (1-Math.cos(Math.PI*phase))/2;
+            try {
+              if (requested > size) {
+                size = requested;
+                for (const layer of layers) layer.width = layer.height = size;
+              }
+              stroke(base, ctx => pose.ground(ctx,night,t));
+              stroke(pen, ctx => {
+                pose.draw(ctx,img,night,t);
+                // Settle into the exact original engraving at both ends.
+                const blend = Math.min(1, Math.min(u,1-u)*duration/135);
+                if (blend < 1) {
+                  ctx.globalCompositeOperation = "destination-in";
+                  ctx.globalAlpha = blend;
+                  ctx.fillRect(0,0,724,724);
+                  ctx.globalCompositeOperation = "lighter";
+                  ctx.globalAlpha = 1-blend;
+                  ctx.drawImage(img,0,0,724,724);
+                }
+              });
+              if (!station.hasAttribute("data-rep")) {
+                picture.append(...layers);
+                station.setAttribute("data-rep", "");
+                viewport.observe(station);
+              }
+            } catch { return finishRep(); }
+          }
+          job.frame = requestAnimationFrame(frame);
+        }
+        job.frame = requestAnimationFrame(frame);
+      } catch { if (rep === job) finishRep(); }
+    }, reason === "select" ? 385 : 210);
+  }
+  for (const button of exerciseButtons) {
+    // A lighting transition can put the button under a motionless pointer.
+    let moved = false;
+    button.addEventListener("pointermove", e => {
+      if (moved || !mouseHover(e)) return;
+      moved = true;
+      startRep(button,"hover");
+    });
+    button.addEventListener("pointerleave", () => {
+      moved = false;
+      if (rep?.reason === "hover" && button.contains(rep.station) && !rep.layers) finishRep();
+    });
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible") && progress.hidden) startRep(button,"key");
+    });
+    button.addEventListener("blur", () => {
+      if (progress.hidden && rep?.reason === "key" && button.contains(rep.station)) finishRep();
+    });
+  }
+  for (const event of ["visibilitychange","site:lighting","site:sectionchange"]) {
+    document.addEventListener(event, finishRep);
+  }
+  window.addEventListener("pagehide", finishRep);
+  quiet.addEventListener("change", finishRep);
+  const halt = new MutationObserver(finishRep);
+  halt.observe(root, {attributes:true,attributeFilter:["data-still","data-tone"]});
+  halt.observe(strengthView, {attributes:true,attributeFilter:["hidden"]});
   const adjacent = step => (EXERCISES.indexOf(exercise) + step + EXERCISES.length) % EXERCISES.length;
   const liftLabel = button => button.querySelector(".lift-label").textContent;
 
+  // Keyboard jumps can span all three rows. Keep the label and arch
+  // together, clear of both sticky headers, without moving a visible lift.
+  function revealLift(button, returning = false) {
+    if (!progress.hidden || !button.matches(":focus-visible") && !(returning && compactLog.matches)) return;
+    const toolbar = $(".body-toolbar");
+    const style = getComputedStyle(toolbar);
+    const inset = style.position === "sticky" ? parseFloat(style.top) + toolbar.offsetHeight + 4 : 4;
+    const rect = button.getBoundingClientRect();
+    if (rect.top < inset || rect.bottom > innerHeight - 4) {
+      const delta = Math.min(rect.top - inset, Math.max(0, rect.bottom - innerHeight + 4));
+      window.scrollBy({ top: Math.round(delta), behavior: "instant" });
+    }
+  }
+
   function closeLift() {
+    // Return focus while the detail is still open so Escape never starts a new rep.
+    const button = exerciseButtons[EXERCISES.indexOf(exercise)];
+    button.focus({ preventScroll: true });
     chooseExercise(exercise, false);
-    exerciseButtons[EXERCISES.indexOf(exercise)].focus({ preventScroll: true });
   }
 
   showAll.addEventListener("click", closeLift);
@@ -459,8 +619,10 @@
     const space = preview.offsetHeight + 16;
     const lowerRows = cell.top > grid.top + calendar.clientHeight * .6;
     const navBottom = Math.max(0, navigation.getBoundingClientRect().bottom);
-    const below = cell.top - navBottom < space || (footnote.hidden && lowerRows && cell.bottom + space < window.innerHeight);
     const bottom = footnote.hidden ? cell.bottom : box.bottom;
+    const above = cell.top - navBottom;
+    const room = window.innerHeight - bottom;
+    const below = above < space ? room > above : footnote.hidden && lowerRows && room > space;
     preview.classList.toggle("below", below);
     preview.style.left = left + "px";
     preview.style.top = (below ? bottom + 9 : cell.top - preview.offsetHeight - 9) - box.top + "px";
@@ -527,9 +689,17 @@
   function previewFocused() {
     return document.activeElement === cells[selectedDay] || preview.contains(document.activeElement);
   }
+
+  // Crossing a neighboring square on the way to the title must not replace it.
+  let pendingDay;
+  function delayDay(index) {
+    clearTimeout(pendingDay);
+    pendingDay = setTimeout(() => inspectLog(index), 125);
+  }
+  preview.addEventListener("pointerenter", () => clearTimeout(pendingDay));
   preview.addEventListener("pointerleave", event => {
     if (previewFocused()) return;
-    if (event.pointerType === "mouse" && !calendar.contains(event.relatedTarget)) inspectLog(null);
+    if (event.pointerType === "mouse" && !calendar.contains(event.relatedTarget)) delayDay(null);
   });
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || selectedDay === null) return;
@@ -761,6 +931,7 @@
   }
 
   function inspectLog(index) {
+    clearTimeout(pendingDay);
     const row = calendarDays[index];
     const previous = cells[selectedDay];
     previous?.classList.remove("inspecting");
@@ -791,6 +962,8 @@
       return;
     }
     const index = Number(target.dataset.index);
+    clearTimeout(pendingDay);
+    if (event.type === "pointerover" && !preview.hidden && index !== selectedDay) return delayDay(index);
     if (event.type === "focusin") revealDay(index);
     if (index !== selectedDay) inspectLog(index);
     if (event.type === "click" && target.type === "button") preview.querySelector("a")?.focus({ preventScroll: true });
@@ -798,7 +971,10 @@
   calendar.addEventListener("pointerover", event => { if (mouseHover(event)) inspectTarget(event); });
   calendar.addEventListener("focusin", inspectTarget);
   calendar.addEventListener("pointerleave", event => {
-    if (mouseHover(event) && !previewFocused() && !preview.contains(event.relatedTarget)) inspectLog(null);
+    if (mouseHover(event) && !previewFocused() && !preview.contains(event.relatedTarget)) {
+      if (preview.hidden) inspectLog(null);
+      else delayDay(null);
+    }
   });
   calendar.addEventListener("keydown", event => {
     if (event.key === "Escape") return inspectLog(null);
@@ -1026,6 +1202,8 @@
     const index = EXERCISES.indexOf(key);
     if (index < 0 || (exercise === key && expanded === wasOpen)) return;
     const art = stations[index];
+    if (expanded) startRep(exerciseButtons[index],"select");
+    else finishRep();
     const before = art.getBoundingClientRect();
     const direction = index === adjacent(1) ? 1 : -1;
     exercise = key;
@@ -1051,21 +1229,35 @@
     traceLifts();
     queueWeb();
     if (expanded && rows.length) renderStrength();
-    // A first-row tap on a phone can leave the chart below the fold.
-    // Bring it just into view once, never on lift or tab changes.
-    if (expanded && !wasOpen && progress.getBoundingClientRect().bottom + (compactLog.matches ? 60 : 0) > window.innerHeight) {
-      progress.scrollIntoView({ block: compactLog.matches ? "end" : "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+    // Measure the return after the grid has scrolled clear of the toolbar.
+    if (!expanded) revealLift(exerciseButtons[index], true);
+    // A first-row tap can leave the chart below the fold. A last-row
+    // tap can leave the drawing behind the pinned controls instead.
+    if (expanded && !wasOpen) {
+      const covered = compactLog.matches && gym.getBoundingClientRect().top < Math.max(
+        $(".body-toolbar").getBoundingClientRect().bottom, document.querySelector(".writing-heading").getBoundingClientRect().bottom
+      );
+      if (covered || progress.getBoundingClientRect().bottom + (compactLog.matches ? 60 : 0) > innerHeight) {
+        progress.scrollIntoView({ block: compactLog.matches ? "end" : "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+      }
     }
-    if (reducedMotion.matches) return;
+    if (reducedMotion.matches || root.hasAttribute("data-still")) return;
 
     // Move the selected drawing from its actual grid position, so it stays
     // recognizable on the way into and out of the detail view.
+    // The grid hover transition may still be running against the new geometry.
+    for (const motion of art.getAnimations()) {
+      if (motion.transitionProperty === "transform" || motion.id === "lift-move") motion.cancel();
+    }
     const after = art.getBoundingClientRect();
+    // Match the station's 50% 90% origin and compose with its final hover pose.
+    const x = 100 * (before.left - after.left + .5 * (before.width - after.width)) / after.width;
+    const y = 100 * (before.top - after.top + .9 * (before.height - after.height)) / after.height;
     const move = wasOpen && expanded
-      ? { opacity: 0, transform: "translateX(" + direction * 28 + "px)" }
-      : { transform: "translate(" + (before.left - after.left) + "px," + (before.top - after.top) + "px) scale(" + before.width / after.width + ")" };
-    art.animate([{ ...move, transformOrigin: "0 0" }, { opacity: 1, transform: "none", transformOrigin: "0 0" }], {
-      duration: 360, easing: "cubic-bezier(.23,.78,.25,1)"
+      ? "translateX(" + direction * 12 + "px)"
+      : "translate(" + x + "%," + y + "%) scale(" + before.width / after.width + ")";
+    art.animate({ transform: [move, "none"] }, {
+      id: "lift-move", composite: "add", duration: 360, easing: "cubic-bezier(.23,.78,.25,1)"
     });
     if (wasOpen && expanded) {
       progress.animate([{ opacity: .2 }, { opacity: 1 }], { duration: 260 });
@@ -1158,6 +1350,7 @@
   }));
   $("[data-lifting-retry]").addEventListener("click", load);
   exerciseButtons.forEach((button, index) => {
+    button.addEventListener("focus", () => revealLift(button));
     button.addEventListener("click", () => {
       if (selectedDay !== null) inspectLog(null);
       const key = button.dataset.strengthTab;
@@ -1171,9 +1364,12 @@
       exerciseButtons[next].focus({ preventScroll: true });
     });
   });
-  strengthView.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || progress.hidden) return;
-    closeLift();
+  // WebKit may leave focus on the page after clicking a lift. Escape
+  // should still return to the grid, without closing a second open control.
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || progress.hidden ||
+        body.hidden || strengthView.hidden || document.querySelector("dialog[open]")) return;
+    if (event.target === document.body || strengthView.contains(event.target)) closeLift();
   });
   if (strengthChart) {
     strengthChart.addEventListener("pointermove", strengthPointer, { passive: true });

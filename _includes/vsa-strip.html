@@ -1,0 +1,37 @@
+<figure class="vsa-strip vsa-{{ include.stage }}">
+  <div class="vsa-heading"><strong>{{ include.title }}</strong><i>{{ include.note }}</i></div>
+  {% if include.stage == 'scene' %}
+    <div class="vsa-clip">
+      <video width="640" height="266" muted loop playsinline controls preload="none"
+        aria-label="Six seconds from 300. Leonidas shouts and kicks the messenger towards the pit."
+        poster="/assets/writing/vsa-agreement.jpg" src="/assets/writing/vsa-agreement.mp4"></video>
+      <button type="button" hidden>Play clip</button>
+    </div>
+  {% endif %}
+  <div class="vsa-film" role="img" aria-label="{{ include.description }}">
+    {% for t in (1..4) %}
+      <div class="vsa-shot" aria-hidden="true">
+        <span>Frame 0{{ t }}{% if t == 2 and include.stage != 'scene' %} · Query{% endif %}</span>
+        {% if include.stage == 'scene' %}
+          <div class="vsa-crop">
+            <img loading="lazy" decoding="async" src="/assets/writing/vsa-frames.webp" width="5716" height="5316" alt="" aria-hidden="true">
+          </div>
+        {% else %}
+          <div class="vsa-tiles">
+            {%- assign cx = '7 8 10 10' | split: ' ' -%}
+            {%- assign cy = '0 1 2 2' | split: ' ' -%}
+            {%- assign frame = forloop.index0 -%}
+            {%- for y in (0..4) -%}
+              {%- assign dy = y | minus: cy[frame] | abs -%}
+              {%- for x in (0..12) -%}
+                {%- assign dx = x | minus: cx[frame] | abs -%}
+                <i style="--x:{{ x }};--y:{{ y }}"{% if dx <= 1 and dy <= 1 %} class="near{% if t == 2 and dx == 0 and dy == 0 %} query{% endif %}"{% endif %}><span></span></i>
+              {%- endfor -%}
+            {%- endfor -%}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  <figcaption>{{ include.caption }}</figcaption>
+</figure>

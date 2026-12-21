@@ -1,0 +1,50 @@
+<section class="ana-plate" id="tiles" aria-labelledby="tiles-title">
+  <header>
+    <h2 id="tiles-title"><i>I</i> One row, one column</h2>
+  </header>
+  <div class="ana-math">
+    <div class="ana-choices" data-enhance hidden role="group" aria-label="Output tile size">
+      <span>Output tile</span>
+      {% for n in (1..4) %}{% unless n == 3 %}
+      <button type="button" data-size="{{ n }}" aria-pressed="{% if n == 2 %}true{% else %}false{% endif %}">{{ n }} × {{ n }}</button>
+      {% endunless %}{% endfor %}
+    </div>
+    <div class="ana-product" aria-label="Each matrix has four rows and four columns." role="group">
+      {% assign matrices = 'A B C' | split: ' ' %}
+      {% for m in matrices %}
+        {% case m %}
+          {% when 'A' %}{% assign values = '1243231431214232' | split: '' %}
+          {% when 'B' %}{% assign values = '3212214341311324' | split: '' %}<span aria-hidden="true">×</span>
+          {% when 'C' %}{% assign values = '· · 9 8 · · 14 13 · · · · · · · ·' | split: ' ' %}<span aria-hidden="true">→</span>
+        {% endcase %}
+        <div class="ana-matrix" data-m="{{ m }}">
+          <i>{{ m }}{% if m == 'C' %}<small data-total> so far</small>{% endif %}</i>
+          <div class="ana-cells" role="group" aria-label="Matrix {{ m }}">
+          {% for v in values %}
+            {% assign x = forloop.index0 | modulo: 4 %}{% assign y = forloop.index0 | divided_by: 4 %}
+            {% if m == 'C' %}
+              <button type="button" disabled class="ana-cell{% if y < 2 and x > 1 %} ana-load{% endif %}{% if y == 1 and x == 2 %} ana-current{% endif %}"
+                aria-label="Row {{ y | plus: 1 }}, column {{ x | plus: 1 }}, {% if v == '·' %}outside the tile{% else %}subtotal {{ v }}{% endif %}">{{ v }}</button>
+            {% else %}
+              <span class="ana-cell{% if m == 'A' %}{% if y < 2 and x == 1 %} ana-load{% endif %}{% if y == 1 %} ana-line{% if x == 1 %} ana-current{% endif %}{% endif %}{% elsif m == 'B' %}{% if x > 1 and y == 1 %} ana-load{% endif %}{% if x == 2 %} ana-line{% if y == 1 %} ana-current{% endif %}{% endif %}{% endif %}">{{ v }}</span>
+            {% endif %}
+          {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="ana-sum" role="math" aria-label="2 times 1 plus 3 times 4 equals 14"><span data-equation>2 × 1 + <b>3 × 4</b></span> = <strong data-value>14</strong></div>
+    <div class="ana-step" data-enhance hidden>
+      <button type="button" data-run>Run</button>
+      <button type="button" data-back aria-label="Previous product">←</button>
+      <label>Product <output>2 / 4</output>
+        <input type="range" min="1" max="4" value="2" aria-label="Products accumulated">
+      </label>
+      <button type="button" data-next aria-label="Next product">→</button>
+    </div>
+    <p class="ana-readout" role="status" aria-atomic="true">Row 2, column 3. Add 12 to 2 to get 14.</p>
+    <p class="ana-help" data-enhance hidden>Select an entry in C. Dots fall outside the tile.</p>
+  </div>
+  <p class="ana-cost" aria-live="polite">4 inputs · 4 products · 2× input reuse</p>
+  <p class="ana-tally"></p>
+</section>

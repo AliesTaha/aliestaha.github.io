@@ -87,7 +87,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
     for ax, d in zip(axes, dims):
         x = torch.randn(n_samples, d)
         norms = torch.norm(x, dim=1).numpy()</pre></div></div>
-<figure><a aria-label="Open figure 7 at full resolution · fact1" class="enlarge" href="/assets/writing/2e143d9bfe1bef291d.png"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 309; --y: 52; --w: 858; --h: 826"><img alt="fact1" decoding="async" height="1008" loading="lazy" src="/assets/writing/2e143d9bfe1bef291d.webp" width="1600"/></span></a></figure><div>
+<figure><a aria-label="Open figure 7 at full resolution · fact1" class="enlarge" href="/assets/writing/2e143d9bfe1bef291d.png"><span class="plate-art" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 309; --y: 52; --w: 858; --h: 826"><img alt="fact1" decoding="async" height="1008" loading="lazy" src="/assets/writing/2e143d9bfe1bef291d.webp" width="1600"/></span></a></figure><div>
 <p>Distribution proof of fact 1</p><div><div></div>
 <pre>    tokenizer = AutoTokenizer.from_pretrained("gpt2")
     model = GPT2LMHeadModel.from_pretrained("gpt2")
@@ -145,8 +145,8 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <figure>
 <div class="plate">
   <div class="plate-title">PolarQuant</div>
-  <a aria-label="Open figure 10 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/4e1d4ea29a02f25ada.jpeg"><span class="plate-art" data-ink="chalk" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="635" loading="lazy" src="/assets/writing/4e1d4ea29a02f25ada.webp" width="1600"/></span></a>
-  <ul class="plate-key">
+  <a aria-label="Open figure 10 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/4e1d4ea29a02f25ada.jpeg"><span class="plate-art" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="635" loading="lazy" src="/assets/writing/4e1d4ea29a02f25ada.webp" width="1600"/></span></a>
+  <ul class="plate-key source-key">
     <li data-key="rose"><em>Cartesian → Polar</em> · transform (x, y) pairs into (r, θ)</li>
     <li data-key="ochre"><em>Recursive Pairing</em> · gather radii and repeat transform</li>
     <li data-key="blue"><em>Final Output</em> · 1 radius + angle vectors</li>
@@ -166,7 +166,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <figure>
 <div class="plate long-key">
   <div class="plate-title">Fact 1</div>
-  <a aria-label="Open figure 11 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/7a2b4a977ac199b697.jpeg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="804" loading="lazy" src="/assets/writing/7a2b4a977ac199b697.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 11 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/7a2b4a977ac199b697.jpeg"><span class="plate-art" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="804" loading="lazy" src="/assets/writing/7a2b4a977ac199b697.webp" width="1600"/></span></a>
   <ul class="plate-key">
     <li data-key="rose"><em>Distributions</em> · <span>d=16, centers at 3.87 = √15</span> <span>d=9, centers at 2.82 = √8</span> <span>d=4, centers at 1.73 = √3</span></li>
     <li data-key="plain">At d=4 (the broad curve), one sample might be 1.2, the other might be 2.8. Ratio = 0.43. arctan(0.43) = 23°. Far from 45°.</li>

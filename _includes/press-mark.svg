@@ -1,0 +1,10 @@
+<svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true" fill="currentColor" stroke-linejoin="round">
+  <g fill="none" stroke="currentColor">
+    <path stroke-width="1.65" d="M32 2C15 2 2 15 2 32s13 30 30 30S62 49 62 32 49 2 32 2Z"/>
+    <path stroke-width=".85" d="M10 46a26.4 26.4 0 0 1 44-29m1 2a26 26 0 0 1-2 29M14 51q17 15 36 0"/>
+    <path stroke-width="1.15" d="M10 48q7-1 15 0t16 0 12-.5M22 51h9m3 0h10m-15 3h8"/>
+  </g>
+  <path d="M19 14q13 1 26 0l1 7-3-4H34v22l3 1h-10l3-1V17h-9l-3 4Z"/>
+  <path fill-rule="evenodd" d="M13 40q9-10 16-22v21Zm7-5 7-1v-9Z"/>
+  <path d="M35 19q5 10 15 21l-15-2q4-7 0-19ZM10 41q23 2 44-1l-8 5-28 1Z"/>
+</svg>

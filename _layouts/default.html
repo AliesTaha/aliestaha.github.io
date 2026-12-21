@@ -37,20 +37,25 @@
     <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/feed.xml' | absolute_url }}">
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-normal.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-italic.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ site.asset_version }}">
-    {% if page.health_dashboard or page.category == 'personal' and page.layout == 'post' %}
-      <link rel="stylesheet" href="{{ '/assets/css/journal.css' | relative_url }}?v={{ site.asset_version }}">
-    {% endif %}
     {% if page.health_dashboard %}
-      <link rel="stylesheet" href="{{ '/assets/css/health.css' | relative_url }}?v={{ site.asset_version }}">
-      <link rel="stylesheet" href="{{ '/assets/css/hevy.css' | relative_url }}?v={{ site.asset_version }}">
-      <script src="{{ '/assets/js/hevy.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
+      <link rel="stylesheet" href="{{ '/assets/css/home.css' | relative_url }}?v={{ site.asset_version }}">
+    {% else %}
+      <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}?v={{ site.asset_version }}">
+      {% if page.category == 'personal' and page.layout == 'post' %}
+        <link rel="stylesheet" href="{{ '/assets/css/journal.css' | relative_url }}?v={{ site.asset_version }}">
+      {% endif %}
+      {% if page.layout == 'technical' %}
+        <link rel="stylesheet" href="{{ '/assets/css/reader.css' | relative_url }}?v={{ site.asset_version }}">
+      {% endif %}
+      <link rel="stylesheet" href="{{ '/assets/css/midnight.css' | relative_url }}?v={{ site.asset_version }}">
     {% endif %}
     {% if page.layout == 'technical' or page.health_dashboard %}
-      <link rel="stylesheet" href="{{ '/assets/css/reader.css' | relative_url }}?v={{ site.asset_version }}">
       <script src="{{ '/assets/js/reader.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     {% endif %}
-    <link rel="stylesheet" href="{{ '/assets/css/midnight.css' | relative_url }}?v={{ site.asset_version }}">
+    {% if page.colophon %}
+      <link rel="stylesheet" href="{{ '/assets/css/colophon.css' | relative_url }}?v={{ site.asset_version }}">
+      <script type="module" src="{{ '/assets/js/bay/proof.js' | relative_url }}?v={{ site.asset_version }}"></script>
+    {% endif %}
     {% if page.health_dashboard or page.layout == "technical" or page.category == "personal" %}
       <script defer src="{{ "/assets/js/harbour.js" | relative_url }}?v={{ site.asset_version }}"></script>
     {% endif %}
@@ -61,13 +66,13 @@
 
       {{ content }}
 
-      {% unless page.health_dashboard or page.layout == 'technical' %}
+      {% unless page.health_dashboard or page.layout == 'technical' or page.colophon %}
         <div class="city-view" aria-hidden="true">
           {% if page.category == "personal" %}{% include headlands.svg %}{% endif %}
         </div>
       {% endunless %}
       <footer class="site-footer">
-        <span>© {{ site.time | date: "%Y" }} Ali Taha</span>
+        <a class="imprint" href="{{ '/colophon/' | relative_url }}" aria-label="© {{ site.time | date: '%Y' }} Ali Taha · Colophon" title="Colophon">{% include press-mark.svg %}<span>© {{ site.time | date: "%Y" }} Ali Taha</span></a>
         {% include light-settings.html %}
         <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
       </footer>

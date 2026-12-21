@@ -3,12 +3,12 @@
   const key = 'alibytes.lighting';
   const stillKey = 'alibytes.still';
   const root = document.documentElement;
-  const modes = ['day','night','auto'];
+  const modes = ['day','night','auto','bay'];
   const meta = document.querySelector('meta[name="theme-color"]');
   const preference = () => {
     let value;
     try { value = localStorage.getItem(key); } catch {}
-    return modes.includes(value) ? value : 'auto';
+    return modes.includes(value) ? value : 'bay';
   };
   function setStill(still) {
     root.toggleAttribute('data-still', still);
@@ -20,7 +20,7 @@
   let timer;
   const images = new URL('../images/', document.currentScript.src);
   let change = 0;
-  let transition;
+  let transition, requested;
 
   function paint(tone) {
     root.dataset.tone = tone;
@@ -31,77 +31,122 @@
 
   // The first page never waits for the other light. Decode the ink edge
   // and the incoming illustration only once a change has been requested.
-  function prepare(tone) {
+  function prepare(tone, wash) {
     const small = matchMedia('(max-width: 640px)').matches;
-    const wide = matchMedia('(min-width: 940px)').matches;
     const night = tone === 'night';
-    const paths = [small ? 'midnight/twilight-compact' : 'midnight/twilight'];
+    const paths = wash ? [small ? 'midnight/twilight-compact' : 'midnight/twilight'] : [];
     if (document.querySelector('.filters')) {
       const dir = night ? (small ? 'midnight/small/' : 'midnight/') : (small ? 'mobile/window-' : 'window-');
       for (const name of ['mind', 'soul', 'body']) paths.push(dir + name);
-      if (!wide && matchMedia('(min-height: 441px)').matches) {
-        const compact = small && matchMedia('(max-resolution: 1.5dppx)').matches;
-        paths.push(night ? (compact ? 'midnight/shore-small' : 'midnight/shore') : 'bay-bridge');
-      }
     }
     if (document.querySelector('.article-page')) paths.push(night ? 'midnight/small/mind' : 'mobile/window-mind');
     if (document.querySelector('main.post-journal')) paths.push(night ? 'midnight/gate' : 'gym-bay');
-    if (wide && document.querySelector('.city-track')) paths.push(night ? 'midnight/bay' : 'embarcadero');
-    return Promise.all(paths.map(path => {
+    // The harbour owns its own image selection and shares the same
+    // decode promise between the transition and the final background.
+    const jobs = [];
+    document.dispatchEvent(new CustomEvent('site:prepare', {detail: {tone, jobs}}));
+    return Promise.all(jobs.concat(paths.map(path => {
       const img = new Image();
       img.src = new URL(path + '.webp', images);
       return img.decode();
-    }));
+    })));
   }
 
   async function relight(tone) {
     const serial = ++change;
+    requested = tone;
     transition?.skipTransition();
+    const trigger = document.querySelector('.light-trigger');
+    trigger?.removeAttribute('aria-busy');
     if (tone === root.dataset.tone) return;
-    if (!root.dataset.tone || !document.startViewTransition || document.hidden ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    const canWash = () => motion.matches && !root.hasAttribute('data-still') &&
+      document.startViewTransition && !matchMedia('(forced-colors: active)').matches;
+    if (!root.dataset.tone || document.hidden || !motion.matches) {
       paint(tone);
       return;
     }
-    let primed = false;
+
+    // Keep the outgoing plate intact through an ordinary network round trip.
+    // A stalled asset must never lock someone into the previous theme.
+    trigger?.setAttribute('aria-busy', 'true');
+    let deadline, primed = false;
+    const wash = Boolean(canWash());
     try {
-      await Promise.race([
-        prepare(tone).then(() => { primed = true; }),
-        new Promise(resolve => setTimeout(resolve, 220))
+      primed = await Promise.race([
+        prepare(tone, wash).then(() => true),
+        new Promise(resolve => { deadline = setTimeout(() => resolve(false), 1250); })
       ]);
-    } catch { /* A missing illustration should never disable the switch. */ }
+    } catch { /* Use a plain change if the edge or a drawing is missing. */ }
+    clearTimeout(deadline);
     if (serial !== change) return;
-    if (!primed || document.hidden) {
+    trigger?.removeAttribute('aria-busy');
+    if (!primed || !wash || document.hidden || !canWash()) {
       paint(tone);
       return;
     }
     root.dataset.twilight = tone;
-    const current = document.startViewTransition(() => {
-      if (serial === change) paint(tone);
-    });
-    transition = current;
-    current.ready.catch(() => {}); // Another selection can cancel the snapshot.
-    await current.finished;
-    if (transition === current) {
-      delete root.dataset.twilight;
-      transition = undefined;
+    let current;
+    try {
+      current = document.startViewTransition(() => {
+        if (serial === change) paint(tone);
+      });
+      transition = current;
+      current.ready.catch(() => {}); // A second click can skip the snapshot.
+      await current.finished;
+    } catch {
+      if (serial === change && root.dataset.tone !== tone) paint(tone);
+    } finally {
+      if (!current || transition === current) {
+        delete root.dataset.twilight;
+        transition = undefined;
+      }
     }
   }
 
+  // Solar coordinates after the US Naval Observatory's low-precision
+  // almanac, https://aa.usno.navy.mil/faq/sun_approx . UTC avoids a
+  // timezone lookup on the first paint and works through DST changes.
+  function sun(now) {
+    const {sin,cos,asin,atan2}=Math;
+    const rad=Math.PI/180, lat=37.795*rad;
+    const days=(now.getTime()-946728000000)/86400000;
+    const mean=(280.459+.98564736*days)*rad;
+    const anomaly=(357.529+.98560028*days)*rad;
+    const lon=mean+rad*(1.915*sin(anomaly)+.020*sin(2*anomaly));
+    const tilt=(23.439-.00000036*days)*rad;
+    const ra=atan2(cos(tilt)*sin(lon),cos(lon));
+    const dec=asin(sin(tilt)*sin(lon));
+    const hour=(360*(days%1)-122.393)*rad+mean-ra;
+    const altitude=asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(hour))/rad;
+    return {altitude,rising:sin(hour)<0};
+  }
   function sync() {
     clearTimeout(timer);
     const now = new Date();
     const h = now.getHours();
-    const tone = mode === 'auto' ? (h >= 7 && h < 19 ? 'day' : 'night') : mode;
-    relight(tone);
+    const {altitude,rising} = sun(now);
+    const daylight=altitude>=-5/6;
+    const tone = mode==='bay' ? (daylight?'day':'night') :
+      mode==='auto' ? (h>=7 && h<19?'day':'night') : mode;
+    if (root.dataset.lighting !== mode) root.dataset.lighting = mode;
+    if(mode==='bay' && altitude>=-6 && altitude<8) {
+      root.dataset.lowSun=rising?'dawn':'evening';
+      const wash=daylight ? (8-altitude)/(8+5/6) : (altitude+6)/(6-5/6);
+      root.style.setProperty('--sun-wash',wash.toFixed(3));
+    } else if (root.hasAttribute('data-low-sun')) {
+      delete root.dataset.lowSun;
+      root.style.removeProperty('--sun-wash');
+    }
+    if (tone !== requested) relight(tone);
     const trigger = document.querySelector('.light-trigger');
     if (trigger) {
       trigger.title = tone === 'day' ? 'Switch to night' : 'Switch to day';
       trigger.setAttribute('aria-label', trigger.title);
     }
     const label = document.querySelector('[data-light-mode]');
-    if (label) label.textContent = mode[0].toUpperCase() + mode.slice(1);
-    if (mode === 'auto' && !document.hidden) {
+    if (label) label.textContent = mode==='bay' ? 'SF' : mode==='auto' ? 'Local' : mode[0].toUpperCase() + mode.slice(1);
+    if ((mode === 'auto' || mode === 'bay') && !document.hidden) {
       // A sleeping laptop can suspend timers across a lighting change.
       // Recheck on the minute even when the browser emits no wake event.
       timer = setTimeout(checkTime, 60050 - now.getTime() % 60000);
@@ -110,15 +155,7 @@
     if (radio) radio.checked = true;
   }
   function checkTime() {
-    if (mode !== 'auto' || document.hidden) return;
-    const now = new Date();
-    const h = now.getHours();
-    if ((h >= 7 && h < 19) !== (root.dataset.tone === 'day')) {
-      sync();
-      return;
-    }
-    clearTimeout(timer);
-    timer = setTimeout(checkTime, 60050 - now.getTime() % 60000);
+    if ((mode==='auto'||mode==='bay')&&!document.hidden) sync();
   }
   sync();
   window.addEventListener('focus', checkTime);
@@ -142,7 +179,7 @@
     const home = document.querySelector('.site-header .light-control');
     if (home) home.hidden = false;
     quick.addEventListener('click', () => {
-      const effective = mode === 'auto' ? root.dataset.tone : mode;
+      const effective = mode === 'auto' || mode === 'bay' ? root.dataset.tone : mode;
       choose(effective === 'day' ? 'night' : 'day');
     });
     const panel = control.querySelector('#lighting');

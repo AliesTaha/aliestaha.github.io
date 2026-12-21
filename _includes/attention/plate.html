@@ -1,0 +1,14 @@
+<section id="attention-tree" class="bot-plant" aria-label="Seven ideas in attention">
+  <div class="bot-crown">
+    {% include attention/tree.svg %}
+    {% assign stems = 'gpt-2|GPT-2|2019,linear|Linear attention|2020,delta|Delta rule|2021,chunk|Chunking|June 2024,gate|Gated DeltaNet|Dec 2024,kda|Kimi Linear|2025,k3|Kimi K3|2026' | split: ',' %}
+    {% assign targets = "gpt-2,linear-attention,deltanet-fast-weight-programmers,deltanet-parallelizing-linear-transformers-with-delta-rule,gated-delta-net-gdn,kdakimi-linear,kimi-k3" | split: "," %}
+    <ol aria-label="Choose a milestone">
+    {% for stem in stems %}
+      {% assign fields = stem | split: '|' %}
+      <li style="--node:{{ forloop.index0 }}"><a href="#{{ targets[forloop.index0] }}"><span>{{ fields[1] }}</span> <small>{{ fields[2] }}</small></a></li>
+    {% endfor %}
+    </ol>
+  </div>
+  <div class="bot-guide"><a href="#gpt-2">Start at GPT-2 ↓</a> · <a href="#compare">Compare layers ↓</a></div>
+</section>

@@ -1,0 +1,48 @@
+.press { max-width: 540px; margin: auto; padding: 42px 0; font-size: clamp(18px, 2vw, 21px); line-height: 1.54; }
+.press header, .press .return { text-align: center; }
+.press .seal { display: flex; align-items: center; justify-content: center; gap: 15px; color: var(--accent); }
+.press .seal svg { width: 68px; height: 68px; }
+.press .seal::before, .press .seal::after { content: ""; width: 52px; border-top: 1px solid var(--line); }
+.press h1 { font: 400 2.3em/1.2 var(--book); margin: .2em 0 0; }
+.press p { margin: .72em 0; }
+.press header p, .press .return { font-style: italic; color: var(--accent); }
+.press header p { margin-top: 0; }
+.press h2 { margin: 1.26em 0 0; font: 400 1.4em/1.24 var(--book); }
+.press figure { margin: 1.2em clamp(-76px, 280px - 46vw, 0px) 0; }
+.press canvas { display: block; width: 100%; }
+.press figcaption { display: flex; align-items: center; justify-content: center; color: var(--accent); gap: .85em; font: italic 17px/1.3 var(--book); }
+.press button { font: inherit; color: inherit; border: none; padding: 0; background: none; text-align: left; cursor: pointer; min-width: 6.5em; min-height: 44px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.press input { width: min(35%, 180px); height: 40px; margin: 0; accent-color: var(--accent); cursor: ew-resize; }
+.press output { min-width: 3em; text-align: right; }
+.press .return { margin-top: 2em; }
+@media print { .press figcaption, .press .return { display:none; } }
+
+/* Reserve the drawing while its two small modules arrive. */
+@media (scripting: enabled) {
+  .press #walk[hidden] { display:block !important; visibility:hidden; }
+}
+@media (forced-colors: none) {
+  .press input {
+    appearance: none;
+    background: linear-gradient(var(--muted),var(--muted)) center / 100% 1px no-repeat,
+                repeating-linear-gradient(to right, var(--muted) 0 1px, transparent 1px 12.5%) center / 100% 7px no-repeat;
+  }
+  .press input::-webkit-slider-thumb {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--paper);
+    box-shadow: 0 0 0 1px var(--muted);
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+  .press input::-moz-range-thumb {
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--paper);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--muted);
+    background: var(--accent);
+    transform: rotate(45deg);
+  }
+}

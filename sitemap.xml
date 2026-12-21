@@ -9,6 +9,8 @@ permalink: /sitemap.xml
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url><loc>{{ '/mind/map/' | absolute_url }}</loc></url>
+  <url><loc>{{ '/colophon/' | absolute_url }}</loc></url>
   {% assign blogs = site.pages | where_exp: "entry", "entry.path contains 'blogs/'" | sort: 'date' | reverse %}
   {% for post in blogs %}
     {% unless post.external_url %}

@@ -1,0 +1,60 @@
+{% assign linear_card = 'https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct' %}
+{% assign k3_card = 'https://huggingface.co/moonshotai/Kimi-K3' %}
+<section class="bot-pair" id="compare" aria-labelledby="compare-heading">
+  <h2 id="compare-heading">Inside the layers</h2>
+  <p>One mark per layer.<span hidden data-tip> Drag to inspect.</span></p>
+  <div class="bot-choose" hidden>
+    {% assign names = 'GPT-2|Kimi Linear|Kimi K3' | split: '|' %}
+    {% for side in (1..2) %}
+    {% if side == 2 %}<em>and</em>{% endif %}
+    <select aria-label="{% if side == 1 %}First{% else %}Second{% endif %} model">
+      {% for model in names %}
+      <option value="{{ forloop.index0 }}"{% if side == 1 and forloop.first %} selected{% elsif side == 2 and forloop.last %} selected{% endif %}>{{ model }}</option>
+      {% endfor %}
+    </select>
+    {% endfor %}
+  </div>
+  <p class="bot-note bot-key"><span>Hatched</span> Full attention &nbsp; <span>Solid</span> KDA</p>
+  <div class="bot-models">
+    {% for model in names %}
+      {% case model %}
+        {% when 'GPT-2' %}
+          {% assign family = 'gpt' %}{% assign depth = 12 %}{% assign size = '124 million' %}{% assign active = 'Dense' %}
+        {% when 'Kimi Linear' %}
+          {% assign family = 'linear' %}{% assign depth = 27 %}{% assign size = '48 billion' %}{% assign active = '3 billion' %}
+        {% when 'Kimi K3' %}
+          {% assign family = 'k3' %}{% assign depth = 93 %}{% assign size = '2.8 trillion' %}{% assign active = '104 billion' %}
+      {% endcase %}
+      <div class="bot-model" data-model="{{ family }}">
+        <header>
+          {% if family == 'gpt' %}
+          <h3>{{ model }}</h3>
+          {% else %}
+          <h3><a href="#{% if family == 'linear' %}kdakimi-linear{% else %}kimi-k3{% endif %}">{{ model }}</a></h3>
+          {% endif %}
+          <dl><div><dt>Total</dt><dd>{{ size }}</dd></div><div><dt>Active</dt><dd>{{ active }}</dd></div></dl>
+        </header>
+        <div class="bot-section" style="--layers: {{ depth }}">
+          <div class="bot-rings" aria-hidden="true">
+            {%- for layer in (1..depth) -%}
+              {%- assign rem = layer | modulo: 4 -%}
+              <span{% if family == 'gpt' or rem == 0 or layer == depth %} class="bot-full"{% endif %}></span>
+            {%- endfor -%}
+          </div>
+          <input hidden type="range" min="1" value="{{ depth }}" max="{{ depth }}" aria-label="{{ model }} layer">
+        </div>
+        <p class="bot-layer" hidden><span aria-live="polite"></span><button type="button" data-prev aria-label="Previous {{ model }} layer">←</button><button type="button" data-next aria-label="Next {{ model }} layer">→</button></p>
+        {% case family %}
+          {% when 'gpt' %}
+            <p><a href="#gpt-2">GPT-2 ↑</a></p>
+          {% when 'linear' %}
+            <p>20 KDA · 7 MLA · <a href="{{ linear_card }}">Model card</a> · <a href="{{ linear_card }}/blob/e1df551a447157d4658b573f9a695d57658590e9/config.json#L21">Layer list</a></p>
+          {% when 'k3' %}
+            <p>69 KDA · 24 gated MLA · <a href="{{ k3_card }}">Model card</a> · <a href="{{ k3_card }}/blob/0352df43ab9ad7b90c37b473adbcdda2d4a7a66b/config.json#L67">Layer list</a></p>
+        {% endcase %}
+      </div>
+    {% endfor %}
+  </div>
+  <p class="bot-difference" role="status">Kimi K3 / GPT-2 ≈ 22,580×</p>
+
+</section>

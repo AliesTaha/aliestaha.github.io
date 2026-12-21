@@ -94,7 +94,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <figure>
 <div class="plate">
   <div class="plate-title">Fact 1</div>
-  <a aria-label="Open figure 8 at full resolution · Distribution proof of fact 1" class="enlarge" href="/assets/writing/7ae5bc5568e4ca3b72.jpg"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 24; --y: 161; --w: 1403; --h: 1351"><img alt="Distribution proof of fact 1" decoding="async" height="3448" loading="lazy" src="/assets/writing/7ae5bc5568e4ca3b72.webp" width="3244"/></span></a>
+  <a aria-label="Open figure 8 at full resolution · Distribution proof of fact 1" class="enlarge" href="/assets/writing/7ae5bc5568e4ca3b72.jpg"><span class="plate-art" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 24; --y: 161; --w: 1403; --h: 1351"><img alt="Distribution proof of fact 1" decoding="async" height="3448" loading="lazy" src="/assets/writing/7ae5bc5568e4ca3b72.webp" width="3244"/></span></a>
 </div>
 <figcaption>Distribution proof of fact 1</figcaption></figure>
 <pre>    tokenizer = AutoTokenizer.from_pretrained("gpt2")
@@ -158,8 +158,8 @@ I think this is why they made for loops. You get the idea. We keep going till th
 <figure>
 <div class="plate">
   <div class="plate-title">PolarQuant</div>
-  <a aria-label="Open figure 11 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/04b952ac1f4457cc3b.jpg"><span class="plate-art" data-ink="chalk" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="1624" loading="lazy" src="/assets/writing/04b952ac1f4457cc3b.webp" width="4096"/></span></a>
-  <ul class="plate-key">
+  <a aria-label="Open figure 11 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/04b952ac1f4457cc3b.jpg"><span class="plate-art" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="1624" loading="lazy" src="/assets/writing/04b952ac1f4457cc3b.webp" width="4096"/></span></a>
+  <ul class="plate-key source-key">
     <li data-key="rose"><em>Cartesian → Polar</em> · transform (x, y) pairs into (r, θ)</li>
     <li data-key="ochre"><em>Recursive Pairing</em> · gather radii and repeat transform</li>
     <li data-key="blue"><em>Final Output</em> · 1 radius + angle vectors</li>
@@ -181,7 +181,7 @@ and arctan(1) = π/4 = 45°.</p>
 <figure>
 <div class="plate long-key">
   <div class="plate-title">Fact 1</div>
-  <a aria-label="Open figure 12 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/15157d0c555cf01df0.jpg"><span class="plate-art" data-ink="sketch" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="2059" loading="lazy" src="/assets/writing/15157d0c555cf01df0.webp" width="4096"/></span></a>
+  <a aria-label="Open figure 12 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/15157d0c555cf01df0.jpg"><span class="plate-art" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="2059" loading="lazy" src="/assets/writing/15157d0c555cf01df0.webp" width="4096"/></span></a>
   <ul class="plate-key">
     <li data-key="rose"><em>Distributions</em> · <span>d=16, centers at 3.87 = √15</span> <span>d=9, centers at 2.82 = √8</span> <span>d=4, centers at 1.73 = √3</span></li>
     <li data-key="plain">At d=4 (the broad curve), one sample might be 1.2, the other might be 2.8. Ratio = 0.43. arctan(0.43) = 23°. Far from 45°.</li>
@@ -345,7 +345,7 @@ sin_table = torch.sin(centroids)</pre>
 <p>This covers the theory. But how do we actually use this quantization scheme in practice, and how does it fare against cuBLAS matmul?</p>
 <p>The kernels (all created by agents using <a href="https://x.com/@karpathy">@karpathy</a> auto-tuning framework), yielded interesting results:</p>
 <ul><li>The most optimized kernel could get ~75% the performance of cuBLAS at 65k and 512k sequence length.</li><li>Any sequence length under 8K was bound by time it took to launch kernel, no difference here</li><li>CuBLAS is consistently ~50% better on everything else. </li></ul>
-<figure><a aria-label="Open figure 20 at full resolution · Kernel Perf" class="enlarge" data-ink="terminal" data-size="wide" href="/assets/writing/0f99c9805c6e5ed2c1.png"><img alt="Kernel Perf" decoding="async" height="496" loading="lazy" src="/assets/writing/0f99c9805c6e5ed2c1.png" width="1248"/></a><figcaption>Kernel Perf</figcaption></figure>
+<figure><a aria-label="Open figure 20 at full resolution · Kernel Perf" class="enlarge" data-ink="terminal" data-size="wide" href="/assets/writing/0f99c9805c6e5ed2c1.png"><img alt="Kernel Perf" decoding="async" height="496" loading="lazy" src="/assets/writing/0f99c9805c6e5ed2c1.webp" data-lossless width="1248"/></a><figcaption>Kernel Perf</figcaption></figure>
 <figure><a aria-label="Open figure 21 at full resolution · Kernel Benchmark" class="enlarge" data-ink="terminal" href="/assets/writing/0edff83c7983a94a25.png"><img alt="Kernel Benchmark" decoding="async" height="740" loading="lazy" src="/assets/writing/0edff83c7983a94a25.webp" width="1516"/></a><figcaption>Kernel Benchmark</figcaption></figure>
 <p>I think I could have squeezed more performance if I prompted harder, but I ran out of tokens and got a bit bored.
 

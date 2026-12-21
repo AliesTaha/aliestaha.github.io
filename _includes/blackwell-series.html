@@ -1,0 +1,21 @@
+{% assign chapters = 'Basics,Hardware,Pipelines,Results' | split: ',' %}
+{% assign sequence = '/writing/matrix-multiplication-on-blackwell-part-' %}
+{% assign sprite = '/assets/images/mind-cuts.svg' | relative_url %}
+<nav class="series loom" aria-label="Blackwell series">
+  <svg viewBox="-12 0 1224 216" width="100%" aria-hidden="true" focusable="false">
+    <style>{% include blackwell-series.css %}</style>
+    {% for n in (1..4) %}
+      <use href="{{ sprite }}?v={{ site.asset_version }}#matrix-multiplication-on-blackwell-part-{{ n }}"
+           x="{{ forloop.index0 | times: 300 }}" y="0" width="300" height="216"{% if page.part == n %} class="loom-here"{% endif %}/>
+    {% endfor %}
+    <path d="M-6 123H2m297 0h2m298 0h2m298 0h2m298 0h7" stroke="var(--mind-metal)" stroke-width="2.7" fill="none"/>
+    <g fill="var(--mind-metal)">
+      <path d="M-11 123l5-5 5 5-5 5ZM1201 123l5-5 5 5-5 5Z"/>
+    </g>
+  </svg>
+  {% for chapter in chapters %}
+    <a href="{{ sequence | append: forloop.index | append: '/' | relative_url }}"{% if page.part == forloop.index %} aria-current="page"{% endif %}>
+      <span>Part {{ forloop.index }}</span> {{ chapter }}
+    </a>
+  {% endfor %}
+</nav>

@@ -1,0 +1,113 @@
+<svg viewBox="0 0 320 430" preserveAspectRatio="none" width="320" height="430" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" class="bot-oak" aria-hidden="true">
+  <defs>
+    <!-- The midrib runs from the stem at the origin to the tip above. -->
+    <g id="bot-leaf">
+      <path fill="var(--paper)" d="M0 0C-17-1-22-9-13-15C-29-15-31-30-19-27Q-10-25-18-34C-34-46-24-58-16-48C-8-40-10-55-13-61C-16-71-10-74-5-69Q1-91 9-76Q17-75 12-63C9-54 19-59 20-63Q34-60 21-46C15-39 24-39 26-43Q36-35 19-26C9-21 25-23 24-16Q23-10 11-11Q18-2 0 0Z" stroke-width="2.2"/>
+      <path fill="currentColor" stroke="none" d="M-2 4Q2-29-2-47L3-71Q1-50 4-34L0 4ZM-18-24Q-4-18-1-6L-6-9ZM1-23Q6-34 24-38L10-30ZM-22-47Q-4-41-1-30Q-11-44-22-47ZM2-47Q6-57 15-58L5-52Z"/>
+      <path d="M-3-4Q-4-15-17-22M3-27Q7-38 19-44M5-42Q8-50 18-51M-2-21Q-10-31-21-32M2-8Q6-18 19-18M-1-13Q-14-14-20-18M-7-6l-7-2M0-46Q-7-51-9-60M0-55l-5-10M3-64l5-8M7-38l2-5M18-30l9-6M-12-32l-11-6M-9-34l-9-5M9-6l-6 2M4-22l5-4M-1-26l-7-10M14-48l7-6M8-12l7-4M8-28l9-5" stroke-width="1.1"/>
+      <path d="M-2 0Q-2 8 0 13" stroke-width="2"/>
+    </g>
+    <g id="bot-turn">
+      <path fill="var(--paper)" d="M0 3Q-13 0-9-12Q-23-15-18-23Q-10-22-15-28Q-24-34-20-42Q-16-45-12-39Q-10-37-11-45Q-18-63-8-56Q-7-74-1-69Q-5-56 3-47Q11-36 6-24Q15-15 0 3Z" stroke-width="2"/>
+      <path fill="currentColor" stroke="none" d="M0 1C-1-19-15-35-4-64C-2-52 12-34 4-24Q13-16 0 1Z"/>
+      <path d="M0-6Q-2-25 1-28M4-34L-1-42M3-24l3-11M-5-55l6 12M2-8l4-10" stroke="var(--paper)"/>
+      <path d="M-4-10l-6-8m4-1-8-6m7-3-8-7m10 0-4-10M-4 0l-3-6M-1-1Q2 8 5 11" stroke-width="1.2"/>
+    </g>
+    <g id="bot-acorn">
+      <path fill="var(--paper)" stroke-width="1.95" d="M-12-2Q-13 16 1 21Q13 16 12-2Z"/>
+      <path fill="currentColor" stroke="none" d="M-11 0Q-6 15 0 19Q-12 14-11 0Z"/>
+      <path d="M-6 3q0 6 5 11M-3 4l1 6M8 4l-2 8M5 3l-1 4M0-10Q0-17-6-19"/>
+      <path fill="var(--paper)" stroke-width="1.8" d="M-14-1Q0 6 14-1Q12-12 0-12Q-12-12-14-1Z"/>
+      <path d="M-12-3l6-7m-3 10 8-11M-5 1l8-12M0 2l7-10M5 1l6-6M-10-6l8 7m-3-10L4 1M0-10l9 10M6-8l6 6"/>
+    </g>
+    <g id="bot-dot">
+      <circle r="3.4" fill="var(--paper)"/><circle r="1.25" fill="currentColor" stroke="none"/>
+    </g>
+  </defs>
+  <!-- Seed, roots and the progressively younger wood. -->
+  <g data-wood="1">
+    <path fill="var(--paper)" stroke-width="2.2" d="M170 347C176 383 135 397 197 396L224 409Q201 404 192 406L208 415Q186 413 167 405L178 421 152 406 135 411 108 417 128 406 103 406 67 416Q83 408 112 401C156 386 124 360 140 339"/>
+    <path d="M139 347Q132 365 136 378M136 370Q124 356 105 363M94 406Q138 398 143 386T151 348M143 348Q142 364 149 370M155 358Q151 382 157 392M160 356Q151 388 174 399L187 404M170 401L188 410M120 406L142 398M139 410l7-11M149 398l6 6M156 396l7 6M118 410l-12 6-8 8m10-15-35 11-20 1M198 399l13 1 18 7h15M206 411l30 7m-60-4 10 11M97 417l-8 4m46-7-5 8M168 418l3 8"/>
+    <path fill="currentColor" stroke="none" d="M139 342C138 372 149 383 123 398Q137 392 135 395C152 379 138 364 144 344ZM153 388Q149 399 122 414L134 405 120 407ZM163 395Q170 403 197 406L184 402Z"/>
+    <path d="M136 348l6 7m-6-3 7 8m-7-4 6 7m-6-2 9 9m-8-4 6 6m-6-2 6 6m-6-2 6 6m-6-1 5 5m-8-2 4 5m-5-2 4 6m-8-3 5 5M157 374l7-4m-8 8 6-3m-7 7 5-3m-4 7 6-3m-5 7 7-3m-6 7 6-3m-2 6 4-3M99 390h32m-59 3h49m-61 3h35m13 1h11m-39 3h36m-73-5h11m176-1h27m-70 0h17m-4 4h72m-53 3h37m-27 3h35m5 0h11m-15-13h15" stroke-width=".95"/>
+    <path stroke-width="2" d="M139 382Q119 377 101 379Q59 384 67 347M105 377Q111 359 91 348"/>
+    <use href="#bot-turn" transform="translate(64 349)rotate(-49)scale(.62)"/>
+    <use href="#bot-acorn" transform="translate(95 369)rotate(-18)scale(1.13)"/>
+    <path d="M2 370H60l12-4M10 373h21" class="bot-leader"/>
+    <use href="#bot-dot" x="2" y="370"/>
+  </g>
+  <g data-wood="2">
+    <path fill="var(--paper)" stroke-width="2.3" d="M137 353C148 324 170 328 154 296L176 294Q181 318 208 304L235 296 210 310Q179 315 168 351"/>
+    <path d="M145 339Q165 324 164 303M151 339Q174 321 168 302M156 341Q173 322 180 321M166 348Q166 331 191 313M200 310l9-4M213 306Q251 292 244 265m-45 45q39 6 63-15"/>
+    <path fill="currentColor" stroke="none" d="M139 354Q150 331 159 303Q170 321 151 328ZM169 347L183 322 202 310Q168 326 169 347Z"/>
+    <use href="#bot-leaf" transform="translate(214 294)rotate(7)scale(.76)"/>
+    <use href="#bot-turn" transform="translate(239 294)rotate(56)scale(-.69 .69)"/>
+    <use href="#bot-acorn" transform="translate(215 322)rotate(20)scale(.88)"/>
+    <use href="#bot-leaf" transform="translate(246 305)rotate(92)scale(-.66 .66)"/>
+    <path d="M318 318h-24l-7-8M317 322h-7" class="bot-leader"/>
+    <use href="#bot-dot" x="318" y="318"/>
+  </g>
+  <g data-wood="3">
+    <path fill="var(--paper)" stroke-width="2.15" d="M158 302C157 272 114 290 72 259L88 257Q123 276 147 262L135 244 150 236Q166 246 176 303"/>
+    <path d="M168 292Q167 270 135 272M112 273Q138 282 155 279M148 265Q134 271 113 266M141 243Q157 257 157 265T170 294M148 243Q160 258 162 269M120 273L90 231M101 269Q59 270 52 245M112 278q-18 10-33 6"/>
+    <path fill="currentColor" stroke="none" d="M174 300Q164 277 165 271Q171 274 174 300ZM161 299Q157 277 113 276L129 277 138 279Q161 280 161 299Z"/>
+    <use href="#bot-turn" transform="translate(91 243)rotate(-35)scale(.67)"/>
+    <use href="#bot-leaf" transform="translate(108 257)rotate(-18)scale(.67)"/>
+    <use href="#bot-leaf" transform="translate(74 259)rotate(-72)scale(.68)"/>
+    <use href="#bot-turn" transform="translate(88 284)rotate(-97)scale(-.72 .72)"/>
+    <use href="#bot-acorn" transform="translate(100 289)rotate(41)scale(.86)"/>
+    <path d="M2 266h40l10-7M4 270h16" class="bot-leader"/>
+    <use href="#bot-dot" x="2" y="266"/>
+  </g>
+  <g data-wood="4">
+    <path fill="var(--paper)" stroke-width="2.15" d="M141 251Q118 214 145 187L155 194Q140 211 144 219Q189 231 227 191L221 205Q206 225 157 234Q151 236 159 255"/>
+    <path d="M145 251Q126 222 143 202M149 250Q136 231 142 219M151 229Q177 229 203 214M196 214Q213 197 201 173M204 216Q234 223 259 192M225 195q13-11 34-11"/>
+    <path fill="currentColor" stroke="none" d="M140 254Q129 232 134 205L138 196Q131 226 144 251ZM154 247Q146 228 184 226L157 232Z"/>
+    <use href="#bot-turn" transform="translate(202 194)rotate(-10)scale(.7)"/>
+    <use href="#bot-leaf" transform="translate(226 189)rotate(39)scale(.79)"/>
+    <use href="#bot-turn" transform="translate(252 194)rotate(71)scale(.69)"/>
+    <use href="#bot-acorn" transform="translate(242 219)rotate(-14)scale(.81)"/>
+    <use href="#bot-acorn" transform="translate(263 211)rotate(-42)scale(.65)"/>
+    <path d="M318 215H284l-18-9M314 218h-14" class="bot-leader"/>
+    <use href="#bot-dot" x="318" y="215"/>
+  </g>
+  <g data-wood="5">
+    <path fill="var(--paper)" stroke-width="2.1" d="M137 202Q151 167 83 162L105 157Q149 163 160 176L171 141 182 143Q184 159 151 202"/>
+    <path d="M141 194Q146 169 108 165M144 200Q149 181 167 174M149 178L132 145M140 175Q156 193 179 147M132 166Q101 158 72 140M101 161Q89 172 68 171M119 159L98 124"/>
+    <path fill="currentColor" stroke="none" d="M150 201L147 195Q151 186 168 175ZM154 182Q129 166 110 166Q127 162 154 182Z"/>
+    <use href="#bot-leaf" transform="translate(132 150)rotate(-22)scale(.69)"/>
+    <use href="#bot-turn" transform="translate(99 136)rotate(-31)scale(-.78 .78)"/>
+    <use href="#bot-leaf" transform="translate(79 146)rotate(-54)scale(.84)"/>
+    <use href="#bot-turn" transform="translate(89 169)rotate(-99)scale(-.86 .86)"/>
+    <use href="#bot-acorn" transform="translate(102 178)rotate(12)scale(.79)"/>
+    <path d="M2 163h53l12-4M8 167h19" class="bot-leader"/>
+    <use href="#bot-dot" x="2" y="163"/>
+  </g>
+  <g data-wood="6">
+    <path fill="var(--paper)" stroke-width="1.95" d="M170 150Q177 133 162 105L171 102Q188 130 233 99L229 106Q212 119 185 124L181 150"/>
+    <path d="M174 152Q184 124 168 111M177 145Q182 121 221 111M190 119Q207 104 207 86M215 111Q259 101 271 75M225 111Q244 116 267 101"/>
+    <path fill="currentColor" stroke="none" d="M177 152Q185 121 176 111Q186 121 179 146Z"/>
+    <use href="#bot-turn" transform="translate(204 102)rotate(7)scale(.73)"/>
+    <use href="#bot-leaf" transform="translate(225 103)rotate(21)scale(.88)"/>
+    <use href="#bot-turn" transform="translate(256 96)rotate(55)scale(-.71 .71)"/>
+    <use href="#bot-leaf" transform="translate(256 107)rotate(107)scale(.59)"/>
+    <path d="M318 112h-25l-14-1M300 115h15" class="bot-leader"/>
+    <use href="#bot-dot" x="318" y="112"/>
+  </g>
+  <g data-wood="7">
+    <path fill="var(--paper)" stroke-width="1.9" d="M167 115Q153 83 108 68L96 57Q128 75 153 77Q162 70 157 43L163 55Q160 66 174 111"/>
+    <path d="M167 110Q155 78 124 75M170 106Q155 77 161 60M121 73Q68 70 57 46M158 84Q134 68 130 45M158 78l19-14"/>
+    <path fill="currentColor" stroke="none" d="M167 114Q159 85 138 80Q163 83 167 114Z"/>
+    <use href="#bot-turn" transform="translate(74 53)rotate(-59)scale(.78)"/>
+    <use href="#bot-leaf" transform="translate(100 59)rotate(-42)scale(.83)"/>
+    <use href="#bot-turn" transform="translate(122 62)rotate(-7)scale(-.77 .77)"/>
+    <use href="#bot-leaf" transform="translate(157 64)rotate(13)scale(.73)"/>
+    <use href="#bot-acorn" transform="translate(78 76)rotate(13)scale(1.06)"/>
+    <use href="#bot-acorn" transform="translate(103 83)rotate(-15)scale(.78)"/>
+    <path d="M2 60h43l14 2M8 64h17" class="bot-leader"/>
+    <use href="#bot-dot" x="2" y="60"/>
+  </g>
+  <!-- Short dark cuts hold the sections together as the reader advances. -->
+  <path class="bot-bark" d="M139 342Q136 349 136 354M146 343Q143 351 145 362M163 348Q164 355 167 357M162 343l-4 9m6-6-4 9M165 295l2 15m-5-22 1 13m-6-12 1 13M150 241q1 11 7 17m-13-16 8 11m-7-6 8 10m-6-4 5 7m-6-3 5 6m-7-5 6 6m-11-7 7 7m-5-69-3 13m10-19-5 10m5-5-5 10M175 142l-4 13m7-14-3 11M165 101l7 15m-7-10 4 10" stroke-width="1.1"/>
+  <path class="bot-bark" d="M149 364Q143 359 149 352Q158 345 156 355Q156 363 149 364ZM150 360q5-3 3-7t-4 4zM144 353l-3 10m16-7-1 12m-12-7 3 7m-2-3 3 6" stroke-width=".92"/>
+</svg>

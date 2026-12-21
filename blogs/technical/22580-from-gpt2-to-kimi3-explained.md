@@ -1,5 +1,6 @@
 ---
 layout: technical
+attention_tree: true
 title: '22,580: GPT-2 to Kimi K3, Explained'
 description: A visual walkthrough of how language models evolved from GPT-2 to Kimi K3.
 date: 2026-07-27

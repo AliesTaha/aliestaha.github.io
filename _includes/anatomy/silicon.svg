@@ -1,0 +1,87 @@
+<svg viewBox="0 0 336 245" aria-hidden="true" width="336" height="245" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor" fill="none" stroke-width="1.2" class="ana-silicon">
+  <defs>
+    <pattern id="an-hatch" width="3.3" height="3.3" patternUnits="userSpaceOnUse" patternTransform="rotate(19)">
+      <path d="M1 0v4" stroke-width=".9"/>
+    </pattern>
+    <pattern id="an-tone" width="5" height="4" patternUnits="userSpaceOnUse">
+      <path d="M.1 3.4l3.7-3" stroke-width=".7"/>
+    </pattern>
+    <pattern id="an-array" width="10" height="13" patternUnits="userSpaceOnUse">
+      <path d="M1 1h8v9H1z M2 2h4v7H2z M7 3v6M1 11h6" stroke-width=".9"/>
+    </pattern>
+    <g id="an-memory">
+      <path d="M0 0v30l-9 9V9L0 0M0 30l-9 9h21l9-9z" fill="url(#an-hatch)"/>
+      <path d="M-1 32h19M-3 34h19M-6 36h19M-8 38h19" stroke-width=".7"/>
+      <rect width="21" height="30" class="ana-blank"/>
+      <rect x="2.3" y="2" width="16.5" height="26" fill="url(#an-tone)"/>
+      <path d="M4 26v-7M6 27v-9M8 27v-8M4 15h13M16 4h1v2h-1z"/>
+    </g>
+    <g id="an-bank">
+      <use href="#an-memory" y="8"/>
+      <use href="#an-memory" y="42"/>
+      <use href="#an-memory" y="76"/>
+      <use href="#an-memory" y="110"/>
+    </g>
+    <g id="an-mount">
+      <circle r="8.5" fill="url(#an-tone)"/>
+      <circle r="5" class="ana-blank"/>
+      <path d="M-4 2Q.5-5 4 2M-3-1Q0-3 3-1" stroke-width=".9"/>
+    </g>
+    <g id="an-pad">
+      <path d="M0 0h5v12H0zM7 0h5v12H7zM14 0h5v12h-5zM21 0h5v12h-5zM28 0h5v12h-5z" fill="url(#an-tone)" stroke-width=".8"/>
+      <path d="M2 0v-9l13-13v-9m-6 31v-8l11-11v-9M16 0v-7l9-9v-19M23 0v-6l7-7v-10M30 0v-5l5-5v-11" stroke-width=".7"/>
+    </g>
+    <g id="an-part">
+      <path d="M0 1h10v5H0zM-1 2h10v5H-1z" fill="currentColor"/>
+      <path d="M1 3v3M7 3v3" stroke="var(--paper)"/>
+    </g>
+    <g id="an-row">
+      <use href="#an-part"/>
+      <use href="#an-part" x="13"/>
+      <use href="#an-part" x="27"/>
+      <use href="#an-part" x="40"/>
+      <use href="#an-part" x="53"/>
+    </g>
+    <g id="an-die">
+      <path d="M0 0v112l-8 8V8zM-8 120h47l8-8H0z" fill="url(#an-hatch)"/>
+      <rect width="47" height="112" class="ana-blank"/>
+      <rect x="3" y="3" width="41" height="106" fill="url(#an-array)"/>
+      <path d="M1 53h44v6H1z" class="ana-blank"/>
+      <path d="M2 56h40M8 3h31M8 110h30"/>
+    </g>
+  </defs>
+  <g transform="matrix(.82 -.354 .72 .39 12 123)">
+    <g opacity=".65" stroke-width=".8">
+      <path d="M-10 30l-13 32 1-23L-5 8M-24 59l9 95 25 18 12 8 34 4 109-1 17-6 32-21-78-14z" fill="url(#an-tone)" stroke="none"/>
+      <path d="M-19 47l1 89M-15 76l2 66M-11 101l2 42M-9 152h36m-36 3h31m-27 5h41m-35 4h62m-53 4h47m-35 4h71m-51 3h77m-69 4h106m-60 3h69M-18 95V41"/>
+    </g>
+    <g fill="url(#an-hatch)">
+      <path d="M0 0v160l-6 6V6zM-6 166h235l6-6H0z"/>
+      <path d="M-4 164h234M-2 162h235M-3 5v156"/>
+    </g>
+    <rect width="235" height="160" rx="3" class="ana-blank" stroke-width="1.8"/>
+    <path d="M3 17h25v125H3M232 17h-25v125h25M18 2h199M18 158h199" stroke-width=".85"/>
+    <path d="M3 20h18v116H3zm229 0h-18v116h18z" fill="url(#an-tone)"/>
+    <use href="#an-mount" x="11" y="10"/><use href="#an-mount" x="224" y="10"/>
+    <use href="#an-mount" x="11" y="150"/><use href="#an-mount" x="224" y="150"/>
+    <use href="#an-row" transform="translate(16 31)rotate(90)"/>
+    <use href="#an-row" transform="translate(226 52)rotate(90)"/>
+    <use href="#an-row" x="48" y="5"/><use href="#an-row" x="120" y="5"/>
+    <use href="#an-pad" x="40" y="145"/><use href="#an-pad" x="80" y="145"/>
+    <use href="#an-pad" x="120" y="145"/><use href="#an-pad" x="160" y="145"/>
+    <path d="M32 5v117l15 15m-13-122v99l15 15m146-111v90l-12 12m16-120v119l-8 8M33 17h162v115H38" stroke-width=".7"/>
+    <use href="#an-bank" x="46" y="-12"/>
+    <use href="#an-bank" x="178" y="-12"/>
+    <g class="ana-gilt">
+      <path d="M75 6H176V124H75z" fill="url(#an-tone)"/>
+      <use href="#an-die" x="77" y="0"/>
+      <use href="#an-die" x="127" y="0"/>
+    </g>
+  </g>
+  <g stroke-width=".7" opacity=".8">
+    <path d="M24 95l55-24m17-8 70-30M32 83l4 11m53-36 3 9M125 206l14 7 155-67m-162 64 7-2 2 8M72 62l3 1m-8-4 3 1m-8-4 3 1m-8-4 3 1M180 110 79 64H32" />
+    <circle cx="180" cy="110" r="3.5" class="ana-blank"/>
+    <path d="M180 109v2m-1-1h2"/>
+  </g>
+  <text x="32" y="58" font-size="14" fill="currentColor" stroke="none" font-style="italic">GPU</text>
+</svg>

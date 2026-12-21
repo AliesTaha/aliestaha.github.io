@@ -1,0 +1,108 @@
+<svg class="ana-sm" viewBox="0 0 336 245" width="336" height="245" role="img" aria-labelledby="sm-heading sm-schematic" aria-describedby="sm-names" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1">
+  <defs>
+    <pattern id="sm-wall" width="3.3" height="3.3" patternUnits="userSpaceOnUse" patternTransform="rotate(24)"><path d="M1 0v4" stroke-width=".92"/></pattern>
+    <pattern id="sm-etch" width="5" height="4" patternUnits="userSpaceOnUse"><path d="M.1 3.4l3.7-3" stroke-width=".68"/></pattern>
+    <pattern id="sm-fret" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M1 1h4v4H1Z M2 3h2" stroke-width=".66"/></pattern>
+    <g id="sm-post" stroke-width=".9">
+      <circle r="3.1" class="ana-blank"/><circle r="2.1"/>
+      <path d="M-1.2 1.2 1.2-1.2M-3 2l.7.8"/>
+    </g>
+    <g id="sm-leaf">
+      <path d="M0 0v26l-2 2V2ZM0 26h13l-2 2H-2Z" fill="url(#sm-wall)" stroke-width=".76"/>
+      <path d="M0 0h13v26H0Z" class="ana-blank"/>
+      <path d="M2 2h9v22H2Z" fill="url(#sm-etch)" stroke-width=".69"/>
+      <path d="M3 5h7M3 9h7M3 13h7M3 17h7M3 21h7" stroke-width=".9"/>
+      <path d="M1 3v19m10-20v5m0 12v5" stroke-width=".6"/>
+    </g>
+    <g id="sm-core">
+      <path d="M0 0v16l-3 3V3L0 0M0 16H44l-3 3H-3Z" fill="url(#sm-wall)" stroke-width=".86"/>
+      <rect width="44" height="16" class="ana-blank" stroke-width="1.24"/>
+      <path d="M2 2h40v12H2Z" fill="url(#sm-etch)" stroke-width=".83"/>
+      <path d="M3 3H19L7 13H3ZM41 13H25L37 3H41Z" fill="currentColor" stroke="none"/>
+      <path d="M6 4H12M5 7H9M32 12H37M36 9h3" stroke="var(--paper)" stroke-width=".68"/>
+      <path d="M17 4h10v8H17Z" class="ana-blank" stroke-width=".86"/>
+      <path d="M19 6h6m-6 2h6m-6 2h6M22 5v6" stroke-width=".78"/>
+    </g>
+    <g id="sm-comb" stroke-width=".7">
+      <path d="M0 0v2.7m3-2.7v2m3-2v2.7m3-2.7v2m3-2v2.7m3-2.7v2m3-2v2.7m3-2.7v2m3-2v2.7m3-2.7v2m3-2v2.7"/>
+    </g>
+    <g id="sm-strip">
+      <path d="M0 0V18L-2 20V2L0 0M0 18H30l-2 2H-2Z" fill="url(#sm-wall)" stroke-width=".75"/>
+      <rect width="30" height="18" class="ana-blank"/>
+      <path d="M2 2H28V16H2Z" fill="url(#sm-wall)" stroke-width=".65"/>
+      <path d="M3 8H27V10H3Z" class="ana-blank" stroke-width=".65"/>
+      <path d="M6 4h4M5 13h8M23 4h2M18 13h7" stroke-width=".66"/>
+    </g>
+  </defs>
+  <g stroke="none" fill="currentColor" font-style="italic">
+    <text id="sm-heading" x="10" y="21" font-size="19.5">One SM</text>
+    <path d="M85 15.2L240 15 84 16.1Z"/>
+    <text id="sm-schematic" x="326" y="21" text-anchor="end" font-size="16" fill="var(--muted)">Schematic</text>
+  </g>
+  <g stroke-width=".8" opacity=".7">
+    <path d="M6 151h8m2 2h23m12 1h34m13 1h69m13-1h20m43 0h38m4 0h23m-10-4h24M10 146h4M8 143h6M5 141h8M317 59h11m-9-2h10m-9-2h10"/>
+  </g>
+  <g>
+    <path d="M19 60V143l-6 6V66ZM19 143H319l-6 6H13Z" fill="url(#sm-wall)" stroke-width="1.35"/>
+    <path d="M15 146V86M16 74v-7M36 146H268m13 0h22" stroke-width=".7"/>
+    <rect x="19" y="60" width="300" height="83" rx="2" class="ana-blank" stroke-width="1.75"/>
+    <path d="M22 63H316V140H22Z" fill="url(#sm-etch)" stroke-width=".86"/>
+    <path d="M29 65H309V138H29Z" class="ana-blank"/>
+    <use href="#sm-post" x="24" y="65"/><use href="#sm-post" x="314" y="65"/>
+    <use href="#sm-post" x="24" y="138"/><use href="#sm-post" x="314" y="138"/>
+    <path d="M33 109H183M33 111H105m4 0h74M190 67v62m-3-61v41m0 5v21m6-66v66M118 68v39m3-39v39M196 110h110" stroke-width=".8"/>
+  </g>
+  <!-- Registers -->
+  <g>
+    <path d="M33 68H114V105H33Z" fill="url(#sm-etch)"/>
+    <use href="#sm-comb" x="38" y="68"/><use href="#sm-comb" x="79" y="68"/>
+    <use href="#sm-leaf" x="39" y="72"/><use href="#sm-leaf" x="54" y="72"/>
+    <use href="#sm-leaf" x="69" y="72"/><use href="#sm-leaf" x="84" y="72"/>
+    <use href="#sm-leaf" x="99" y="72"/>
+    <path d="M35 102h36m4 0h37" stroke-width=".86"/>
+  </g>
+  <!-- TMA -->
+  <g>
+    <path d="M126 68H183V105H126Z" fill="url(#sm-etch)"/>
+    <path d="M131 74h9l5 5m-15-1h6l8 8m-15-4h4l9 9m-13-5h3l7 7m-10 1h8m-7 4h9l8-8m30-15h-9l-7 7m18-4h-6l-8 8m15-4h-4l-9 9m13-5h-3l-7 7m10 1h-8m8 4h-9l-8-8" stroke-width="1.25"/>
+    <path d="M143 73h25v24l-3 3H140V76Z" fill="url(#sm-wall)"/>
+    <rect x="143" y="73" width="25" height="24" class="ana-blank" stroke-width="1.35"/>
+    <path d="M146 76h19v18H146Z" fill="url(#sm-fret)"/>
+    <path d="M141 80h2m-2 3h2m-2 3h2m-2 3h2m-2 3h2m25-12h3m-3 3h3m-3 3h3m-3 3h3m-3 3h3"/>
+  </g>
+  <!-- Tensor Cores -->
+  <g class="ana-gilt">
+    <path d="M197 66h109v42H197Z" stroke-width="1.2"/>
+    <use href="#sm-core" x="204" y="68"/><use href="#sm-core" x="256" y="68"/>
+    <use href="#sm-core" x="204" y="88"/><use href="#sm-core" x="256" y="88"/>
+  </g>
+  <!-- SMEM / L1 -->
+  <g>
+    <use href="#sm-strip" x="36" y="114"/><use href="#sm-strip" x="72" y="114"/>
+    <use href="#sm-strip" x="108" y="114"/><use href="#sm-strip" x="144" y="114"/>
+    <path d="M68 114v13m2-8v12m34-17v13m2-8v12m34-17v13m2-8v12m36-17v13m2-8v12" stroke-width=".76"/>
+  </g>
+  <!-- Tensor Memory -->
+  <g class="ana-gilt">
+    <rect x="197" y="113" width="109" height="22" fill="url(#sm-wall)" stroke-width="1.25"/>
+    <path d="M199 115H304V133H199Z" class="ana-blank" stroke-width=".72"/>
+    <path d="M201 116H302V132H201Z" fill="url(#sm-fret)" stroke-width=".5"/>
+    <path d="M204 124h95M218 116v16m32-16v16m32-16v16" stroke-width="1.25"/>
+  </g>
+  <g stroke-width=".92">
+    <path d="M60 51v2l12 12m82-14v20m107-20v2l-8 11M85 160v-6l13-14M255 160v-6l-6-16" stroke-width="3" stroke="var(--paper)"/>
+    <path d="M60 51v2l12 12m82-14v20m107-20v2l-8 11M85 160v-6l13-14M255 160v-6l-6-16"/>
+    <g fill="currentColor">
+      <circle cx="72" cy="65" r="1.6"/><circle cx="154" cy="71" r="1.6"/>
+      <circle cx="253" cy="64" r="1.6"/><circle cx="98" cy="140" r="1.6"/>
+      <circle cx="249" cy="138" r="1.6"/>
+    </g>
+  </g>
+  <g id="sm-names" font-size="17.5" text-anchor="middle" stroke="none" fill="currentColor">
+    <text x="60" y="46">Registers</text>
+    <text x="154" y="46">TMA</text>
+    <text x="260" y="46" fill="var(--copper)">4 Tensor Cores</text>
+    <text x="85" y="178">SMEM / L1 Cache</text>
+    <text x="253" y="178" fill="var(--copper)">Tensor Memory</text>
+  </g>
+</svg>

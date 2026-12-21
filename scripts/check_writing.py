@@ -1,6 +1,8 @@
 """Check the compiled archive with python3 scripts/check_writing.py after Jekyll builds."""
 from pathlib import Path
 import sys
+import json
+from map_sections import extract
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -32,6 +34,8 @@ class Check(HTMLParser):
         self.fragments = []
         self.catalog = set()
         self.mind_links = []
+        self.article_links = []
+        self.section_links = []
         self.in_reader = False
         self.in_dialog = False
         self.dialog_image = False
@@ -69,6 +73,11 @@ class Check(HTMLParser):
             assert dest.is_file(), (self.path, src)
             if tag == 'a' and 'data-source' in attr:
                 self.catalog.add(dest)
+            if tag == 'a' and parts.path.startswith('/writing/'):
+                if parts.fragment:
+                    self.section_links.append((dest, parts.fragment))
+                else:
+                    self.article_links.append(dest)
             if 'data-mind-post' in attr:
                 self.mind_links.append(dest)
             if parts.fragment and parts.path.startswith('/writing/'):
@@ -86,6 +95,15 @@ posts = native_pages('blogs/technical')
 expected = posts | native_pages('editions')
 assert posts and set(pages) == expected, set(pages) ^ expected
 home = Check(site / 'index.html')
+chart = Check(site / 'mind/map/index.html')
+index = dict(extract(root))
+assert index == json.loads((root / '_data/map_sections.json').read_text()), (
+    'Refresh section links with python3 scripts/map_sections.py > _data/map_sections.json'
+)
+assert len(chart.section_links) == sum(map(len, index.values())), 'Missing section links on the map'
+assert sorted(chart.article_links) == sorted(posts), 'List each Mind article once in map.html topics'
+for path, anchor in chart.section_links:
+    assert path in posts and anchor in pages[path].ids, (path, anchor)
 assert 'mind-reader' in home.ids
 assert home.catalog == set(pages), home.catalog ^ set(pages)
 assert sorted(home.mind_links) == sorted(posts), 'Each Mind title should link to its article exactly once'

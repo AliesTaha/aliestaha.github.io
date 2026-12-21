@@ -2,6 +2,61 @@
      point of each source also matches antialiased lines in its legend. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
+    <!-- The plots share a #f2f2f2 stock. Darken the fine colour strokes
+         on day paper. At night lift the darkest channel of each sample,
+         retaining the differences between channels that encode the key. -->
+    <filter id="plot-day" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="gamma" amplitude="1.092" exponent="1.65" offset="0"/>
+        <feFuncG type="gamma" amplitude="1.092" exponent="1.65" offset="0"/>
+        <feFuncB type="gamma" amplitude="1.092" exponent="1.65" offset="0"/>
+      </feComponentTransfer>
+    </filter>
+    <filter x="0%" y="0%" width="100%" height="100%" id="plot-night" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values="0 1 0 0 0  0 0 1 0 0  1 0 0 0 0  0 0 0 1 0" result="gbr"/>
+      <feColorMatrix in="SourceGraphic" values="0 0 1 0 0  1 0 0 0 0  0 1 0 0 0  0 0 0 1 0" result="brg"/>
+      <feBlend in="gbr" in2="brg" mode="darken" result="pair"/>
+      <feBlend in="pair" in2="SourceGraphic" mode="darken" result="low"/>
+      <feColorMatrix in="low" values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0"/>
+      <feComposite in2="SourceGraphic" operator="arithmetic" k2="1.89" k3=".92" k4="-.89"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 .17 .32 .46 .58 .69 .80 .91 1"/>
+        <feFuncG type="table" tableValues="0 .14 .27 .41 .54 .66 .775 .875 .945"/>
+        <feFuncB type="table" tableValues="0 .10 .20 .35 .49 .63 .77 .885 .98"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- Keep tile fills below the brightness of the digits. Use the
+         channel range for hue and the brightest channel for ink density. -->
+    <filter x="0%" y="0%" width="100%" height="100%" id="banks-night" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values="0 1 0 0 0  0 0 1 0 0  1 0 0 0 0  0 0 0 1 0" result="gbr"/>
+      <feColorMatrix in="SourceGraphic" values="0 0 1 0 0  1 0 0 0 0  0 1 0 0 0  0 0 0 1 0" result="brg"/>
+      <feBlend in="gbr" in2="brg" mode="darken" result="pair"/>
+      <feBlend in="pair" in2="SourceGraphic" mode="darken" result="low"/>
+      <feBlend in="gbr" in2="brg" mode="lighten" result="bright"/>
+      <feBlend in="bright" in2="SourceGraphic" mode="lighten" result="high"/>
+      <feColorMatrix in="low" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="il"/>
+      <feColorMatrix in="high" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="ih"/>
+      <!-- Boost the indigo axis lettering separately from the blue cells. -->
+      <feColorMatrix in="SourceGraphic" values="2 -4 2 0 0  2 -4 2 0 0  2 -4 2 0 0  0 0 0 1 0" result="blue"/>
+      <feColorMatrix in="SourceGraphic" values="-3 3 0 0 .26  -3 3 0 0 .26  -3 3 0 0 .26  0 0 0 1 0" result="cool"/>
+      <feBlend in="cool" in2="blue" mode="darken" result="indigo"/>
+      <feComposite in="il" in2="SourceGraphic" operator="arithmetic" k2=".49" k3=".42"/>
+      <feComposite in2="ih" operator="arithmetic" k2="1" k3=".65" k4="-.36"/>
+      <feComposite in2="indigo" operator="arithmetic" k2="1" k3=".7"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 .17 .32 .46 .58 .69 .80 .91 1"/>
+        <feFuncG type="table" tableValues="0 .14 .27 .41 .54 .66 .775 .875 .945"/>
+        <feFuncB type="table" tableValues="0 .10 .20 .35 .49 .63 .77 .885 .98"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- Raise faint hatching without washing out saturated paths. -->
+    <filter id="fine-hatch" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
+        <feFuncG type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
+        <feFuncB type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
+      </feComponentTransfer>
+    </filter>
     <filter id="ink-copper" color-interpolation-filters="sRGB">
       <feColorMatrix values=".78 .16 .06 0 0
                              .78 .16 .06 0 0
@@ -98,6 +153,16 @@
         <feFuncG type="gamma" amplitude=".969" exponent="1.86" offset=".125"/>
         <feFuncB type="gamma" amplitude=".996" exponent="1.86" offset=".10"/>
       </feComponentTransfer>
+    </filter>
+    <!-- The color channels of the two series move together. Lift the neutral lettering
+         left over after removing that color. Keep the pale subscript strip unchanged. -->
+    <filter id="ink-logits" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix values="0.0 6.75 -4.05 0 -.04  0.0 6.75 -4.05 0 -.04  0.0 6.75 -4.05 0 -.04  0 0 0 0 1"/>
+      <feComposite operator="arithmetic" in2="SourceGraphic" k2="1" k3="1"/>
+    </filter>
+    <filter id="ink-latents" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feColorMatrix height="96.2%" values="-7.56 7.56 2.7 0 -.04  -7.56 7.56 2.7 0 -.04  -7.56 7.56 2.7 0 -.04  0 0 0 0 1"/>
+      <feComposite operator="arithmetic" in2="SourceGraphic" k2="1" k3="1"/>
     </filter>
     <!-- Preserve the order of the gray series while bringing up quiet ticks. -->
     <filter id="ink-chalk" color-interpolation-filters="sRGB">

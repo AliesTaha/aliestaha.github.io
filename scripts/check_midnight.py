@@ -50,11 +50,11 @@ def check(browser, base, width, height, still):
         settled("day")
         page.locator("[data-mind-post] .mind-sketch").first.wait_for()
         if width >= 940:
-            page.locator(".day-dial .hour[transform]").first.wait_for()
+            page.locator(".city-leaf:not([hidden]) .clock-face .hour[transform]").first.wait_for()
         page.locator(".light-trigger").click()
         settled("night")
         page.locator(".engraving[data-ink=ready]").first.wait_for()
-        page.locator(".harbour .hour" if width >= 940 else ".shore svg").first.wait_for()
+        page.locator(".city-leaf:not([hidden]) .clock-face .hour" if width >= 940 else ".shore svg").first.wait_for()
         if still:
             assert not page.evaluate("document.getAnimations().some(a => a.playState === 'running')")
 
@@ -95,6 +95,14 @@ def check(browser, base, width, height, still):
             }
             requestAnimationFrame(check);
         })""")
+        if still:
+            assert not pullups.locator("canvas").count()
+        else:
+            pullups.locator(".rep-ink").wait_for()
+            assert pullups.locator(".rep-ground").count() == 1
+        page.keyboard.press("Escape")
+        page.locator("#strength-panel").wait_for(state="hidden")
+        assert not page.locator(".gym canvas").count()
         page.locator("#vitals-title").click()
         page.locator("#health-dashboard").wait_for()
         settled("night")
@@ -121,6 +129,39 @@ def check(browser, base, width, height, still):
             if inline:
                 page.keyboard.press("Escape")
                 page.locator(".site-header .light-trigger").wait_for()
+        page.goto(base + "writing/nibbling-report/", wait_until="networkidle")
+        steps = page.locator(".compact-steps")
+        steps.locator("button").last.press("End")
+        assert steps.locator("output").text_content().startswith("6/6")
+        assert page.locator(".compact-messages .current").count() == 8
+
+        # The VSA stills are cropped from one sheet. Opening the query
+        # should preserve its position and ink through a frame change.
+        path = "fastest-video-kernel-in-the-world"
+        page.goto(base + (f"#mind/{path}/section-5" if still else f"writing/{path}/#section-5"))
+        page.locator(".vsa-clip video").click()
+        dialog = page.locator(".reader dialog[open]")
+        dialog.locator("video").wait_for()
+        dialog.locator("[data-zoom]").click()
+        assert dialog.locator("[data-zoom]").inner_text() == "Fit"
+        page.keyboard.press("Escape")
+        page.locator(".vsa-clip video").wait_for()
+        page.locator(".prose .vsa-full .vsa-shot").nth(1).click()
+        dialog.locator(".vsa-tiles .query").wait_for()
+        assert dialog.locator(".vsa-tiles i").count() == 65
+        dialog.locator("[data-native]").click()
+        stages = dialog.locator(".film-stages button")
+        stages.last.click()
+        dialog.locator(".vsa-local .vsa-tiles .query").wait_for()
+        assert stages.last.get_attribute("aria-pressed") == "true"
+        assert dialog.evaluate("el => el.classList.contains('actual-size')")
+        dialog.locator("[data-zoom]").click()
+        page.keyboard.press("ArrowRight")
+        assert dialog.locator(".film-controls span").inner_text().startswith("Frame 03")
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="detached")
+        assert not errors, errors
+
         # Keep source-specific contrast in both the preview and native zoom.
         page.goto(base + "writing/22580-from-gpt2-to-kimi3-explained/", wait_until="networkidle")
         diagram = page.locator("a.enlarge[data-ink=plot]").first
@@ -142,6 +183,43 @@ def check(browser, base, width, height, still):
             page.wait_for_function("el => el.scrollLeft > 0", arg=equation.element_handle())
             page.keyboard.press("ArrowLeft")
             page.wait_for_function("el => el.scrollLeft <= 1", arg=equation.element_handle())
+        # Check all four active links across the four width/motion cases.
+        # A misplaced pseudo-element rule once put a caption over Contents.
+        part = 1 + 2 * (width > 640) + int(still)
+        page.goto(base + f"writing/matrix-multiplication-on-blackwell-part-{part}/", wait_until="networkidle")
+        settled("night")
+        if part == 2:
+            weave = page.locator("#swizzle")
+            weave.locator("input").last.click()
+            assert weave.locator("[data-lit]").all_text_contents() == ["Bank 15"]
+            weave.locator("[data-layout='1']").click()
+            assert weave.locator("[data-lit]").all_text_contents() == [f"Bank {i}" for i in range(12, 16)]
+        series = page.locator(".series.loom")
+        series.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+        assert series.locator("a[aria-current=page]").get_attribute("href").endswith(f"-{part}/")
+        assert series.locator("a").count() == 4
+        for link in series.locator("a").all():
+            link.hover()
+            assert link.evaluate("""a => {
+              const r = a.getBoundingClientRect();
+              return r.height > 46 && [.22, .8].every(f =>
+                document.elementFromPoint(r.x + r.width / 2, r.y + f * r.height)?.closest('a') === a);
+            }"""), link.get_attribute("href")
+        page.locator(".reader .chapters summary").click()
+        assert page.locator(".reader .chapters[open]").count() == 1
+        assert not errors, errors
+        page.goto(base + "mind/map/", wait_until="networkidle")
+        for name in ("blackwell", "quantization", "systems", "models"):
+            page.locator(f'.chart-plate a[href="#{name}"] svg').evaluate(
+                "svg => svg.scrollIntoView({block:'center'})")
+            page.locator(f'.chart-plate a[href="#{name}"]').click()
+            page.locator(f"#{name} .island-print").wait_for()
+            assert page.locator(".chart-list section:visible").count() == 1
+            assert page.locator(".island-crossing a:visible").count() == 3
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            page.locator("section:target .island-route a").first.click()
+            page.locator(".chart-plate").wait_for()
+        assert not errors, errors
         print(width, height, "still" if still else "motion", "passed")
     finally:
         page.close()

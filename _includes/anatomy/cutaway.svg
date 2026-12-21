@@ -1,0 +1,103 @@
+<svg class="ana-die" viewBox="0 0 580 334" width="580" height="334" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Schematic of kernel 2. From global memory the TMA loads A and B into shared memory on one SM. Tensor cores multiply the inputs and accumulate in TMEM. Warps read into registers and store the result C in global memory.">
+  <defs>
+    <g id="an-sheet">
+      <path d="M-40-3v6l32 13L40 3v-6" class="ana-blank"/>
+      <path d="M-40-3v6l32 13V10M-40 0l32 13L39 0" fill="url(#an-hatch)"/>
+      <path d="M-40-3l50-13L40-3-8 10z" class="ana-blank"/>
+      <path d="M-33-3l42-11L33-3-8 8z" fill="url(#an-tone)" stroke-width=".7"/>
+    </g>
+    <g id="an-book">
+      <use href="#an-sheet" y="18"/><use href="#an-sheet" y="9"/>
+      <use href="#an-sheet"/><use href="#an-sheet" y="-9"/>
+      <use href="#an-sheet" y="-18"/>
+      <path d="M-20-18l40-11M-12-15l40-11M-13-28l24 10m-13-13 24 10" stroke-width=".8"/>
+    </g>
+    <g id="an-wire">
+      <path d="M0-3H67l-6-4 13 5-13 6 6-4H0" stroke-width="1.3"/>
+      <path d="M9-1.5h54" stroke-dasharray="3 2" stroke-width=".7"/>
+      <circle cy="-1.5" r="2.3" class="ana-blank"/>
+    </g>
+    <g id="an-core">
+      <path d="M-16 2v11l13 6 19-5V3" class="ana-blank"/>
+      <path d="M-16 2v11l13 6V8M-3 13l19-5m-19 8 19-5" fill="url(#an-hatch)"/>
+      <path d="M-16 2L3-3l13 6-19 5z" class="ana-blank"/>
+      <path d="M-11 2l13-3 9 4-13 3z" fill="url(#an-tone)"/>
+    </g>
+    <g id="an-register">
+      <path d="M-34-8v6l12 6L34-8v-6z" class="ana-blank"/>
+      <path d="M-34-8v6l12 6V-2M-22 1l54-12" fill="url(#an-hatch)"/>
+      <path d="M-34-8l56-12 12 6-56 12z" class="ana-blank"/>
+      <path d="M-27-9l11 5m-5-7 11 5m-5-6 11 5m-5-6 11 5m-5-6 11 5m-5-7 11 5m-5-6 11 5m-5-6 11 5" stroke-width=".8"/>
+    </g>
+    <g id="an-rails">
+      <path d="M4 0h78M0 4v35m0-69h5l3-3h74M3 6v33m6-70v3H3M-2 9h7" stroke-width=".85"/>
+      <circle cx="9" cy="10" r="1.8"/>
+      <path d="M17 7h20m-20 3h11m3 0h3m8-3h3m8 0h1" stroke-width=".7"/>
+    </g>
+  </defs>
+  <g opacity=".8">
+    <rect x="172" y="23" width="399" height="295" rx="3" stroke-width=".7" stroke-dasharray="1 3"/>
+    <use href="#an-rails" x="172" y="23"/>
+    <use href="#an-rails" transform="translate(571 23)scale(-1 1)"/>
+    <use href="#an-rails" transform="translate(571 318)scale(-1 -1)"/>
+    <use href="#an-rails" transform="translate(172 318)scale(1 -1)"/>
+    <path d="M254 23h48m139 0h48M254 318h235M253 316h235"/>
+    <path d="M62 30V51m0 245v11" stroke-dasharray="1.5 3"/>
+  </g>
+  <g class="ana-labels" text-anchor="middle">
+    <text x="65" y="23">Global</text>
+    <text x="371" y="29" font-style="italic">One SM</text>
+  </g>
+  <g data-phase="1">
+    <path class="ana-draft" pathLength="1" d="M45 132Q64 128 81 135C98 149 73 163 54 160S19 133 57 132"/>
+    <use href="#an-book" x="62" y="86"/>
+    <use href="#an-wire" x="119" y="89"/>
+    <use href="#an-sheet" x="260" y="96"/>
+    <use href="#an-sheet" x="260" y="76"/>
+    <path d="M229 72l29 13m-21-16 30 13m-22-15 30 13m-22-15 30 13m-22-15 30 13" stroke-width=".7"/>
+    <g class="ana-labels" text-anchor="middle">
+      <text x="62" y="153" font-style="italic">A &amp; B</text>
+      <text x="146" y="76" font-size="19">TMA</text>
+      <text x="260" y="153">Shared</text>
+    </g>
+  </g>
+  <g data-phase="2">
+    <path class="ana-draft" pathLength="1" d="M463 131C567 130 546 160 487 160S366 140 461 131L494 132"/>
+    <use href="#an-wire" x="338" y="89"/>
+    <use href="#an-core" transform="translate(480 56)scale(1.32)"/>
+    <use href="#an-core" transform="translate(447 71)scale(1.32)"/>
+    <use href="#an-core" transform="translate(505 71)scale(1.32)"/>
+    <use href="#an-core" transform="translate(472 86)scale(1.32)"/>
+    <path d="M524 89h10l7 7v127l-7 7h-6m-3-145h10l10 10v130l-9 9h-7" stroke-width="1.2"/>
+    <path d="M531 227l-8 5 8 5"/>
+    <use href="#an-book" x="472" y="229"/>
+    <g class="ana-labels" text-anchor="middle">
+      <text x="375" y="76" font-size="19">MMA</text>
+      <text x="472" y="153">Tensor cores</text>
+      <text x="472" y="294">TMEM</text>
+    </g>
+  </g>
+  <g data-phase="3">
+    <path class="ana-draft" pathLength="1" d="M244 273C304 262 346 300 256 301S201 271 261 272"/>
+    <use href="#an-wire" transform="translate(412 229)rotate(180)"/>
+    <use href="#an-register" x="260" y="256"/>
+    <use href="#an-register" x="260" y="242"/>
+    <use href="#an-register" x="260" y="228"/>
+    <use href="#an-register" x="260" y="214"/>
+    <g class="ana-labels" text-anchor="middle">
+      <text x="375" y="217" font-size="19">Read</text>
+      <text x="260" y="294">Registers</text>
+    </g>
+  </g>
+  <g data-phase="4">
+    <path class="ana-draft" pathLength="1" d="M60 270C81 269 92 299 63 302S34 277 57 271L69 270"/>
+    <use href="#an-wire" transform="translate(193 229)rotate(180)"/>
+    <use href="#an-sheet" x="62" y="238"/>
+    <use href="#an-sheet" x="62" y="229"/>
+    <use href="#an-sheet" x="62" y="220"/>
+    <g class="ana-labels" text-anchor="middle">
+      <text x="155" y="217" font-size="19">Store</text>
+      <text x="62" y="294" font-style="italic">C</text>
+    </g>
+  </g>
+</svg>

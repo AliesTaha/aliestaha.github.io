@@ -1,0 +1,26 @@
+---
+layout: default
+permalink: /colophon/
+title: Colophon
+description: A walk along the Embarcadero and a look at how the illustrations on alibytes.com work.
+colophon: true
+---
+<main class="press">
+  <header>
+    <div class="seal">{% include press-mark.svg %}</div>
+    <h1>Colophon</h1>
+    <p>San Francisco in miniature</p>
+  </header>
+  <figure id="walk" hidden>
+    <canvas width="1440" height="480" role="img" aria-label="A dog stops to sniff a lamppost on the Embarcadero. Its companion stops a moment later and the lead slackens."></canvas>
+    <figcaption>
+      <button type="button" id="play-walk">Watch the walk</button>
+      <input id="walk-position" type="range" min="0" max="800" value="390" aria-label="Position in the walk">
+      <output aria-live="off" for="walk-position">3.9 s</output>
+    </figcaption>
+  </figure>
+  <p>Set in Alegreya. Built with Jekyll.</p>
+  <p>Illustrations made with OpenAI image generation and Codex. Motion drawn in Canvas and SVG.</p>
+  <p>Clock · San Francisco<br>CRT · <a href="{{ '/writing/matrix-multiplication-on-blackwell-part-4/#section-8' | relative_url }}">Blackwell benchmarks</a><br>Training · Hevy &amp; WHOOP</p>
+  <p class="return"><a href="{{ '/' | relative_url }}">Back to the bay</a></p>
+</main>

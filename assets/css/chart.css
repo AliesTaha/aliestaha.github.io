@@ -1,0 +1,379 @@
+.site-shell:has(.chart) { --content: 960px; }
+.chart {
+  --metal: var(--gold, #90451e);
+  --ghost: color-mix(in srgb, currentColor 26%, transparent);
+  line-height: 1.28;
+  color: var(--ink);
+}
+.chart ~ .city-view { display:none; }
+.chart svg { display:block; fill: none; stroke: currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+.chart .chart-dies { position:absolute; }
+.chart-plate {
+  margin: 12px 0 0;
+  position: relative;
+  aspect-ratio: 1120/410;
+  color: var(--accent);
+  border-block: 1px solid var(--line);
+  isolation:isolate;
+  background:linear-gradient(90deg,transparent 0 45.5%,#67350d07 49.89%,#8b5b2f17 50%,#fff8ee36 50.12%,transparent 54%);
+}
+.chart-plate::before,.chart-plate::after {
+  content:"";
+  position:absolute;
+  inset:3px 0 auto;
+  height: 3px;
+  background: repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 12px);
+  opacity:.39;
+}
+.chart-plate::after { inset:auto 0 3px; }
+.chart-title, .chart-date, .chart-plate svg, .chart-plate nav a { position:absolute; }
+.chart-title { top:9%; left:7%; text-align:center; z-index:1; }
+.chart h1 {
+  font-size:clamp(39px, 5vw, 52px);
+  font-weight:400;
+  letter-spacing:-.025em;
+  line-height:1;
+  margin:0;
+  color:var(--ink);
+}
+.chart-title a,.chart footer a { font-style:italic; text-decoration:none; font-size:17px; display:inline-flex; min-height:39px; align-items:center; }
+.chart-title a:hover,.chart footer a:hover { text-decoration:underline; }
+.chart-date { right:6%; bottom:6%; width:10%; font-variant-numeric:tabular-nums; white-space:nowrap; font-size:15px; text-align:center; font-style:italic; color:var(--muted); }
+.chart svg.chart-water, .chart svg.chart-bay { inset:0; width:100%; height:100%; z-index:-1; overflow:hidden; }
+.chart svg.chart-bay { display:none; }
+.chart-rhumb { stroke-width:.75; opacity:.32; }
+.chart-sail { stroke-width:1.65; stroke-dasharray:2 5; color:var(--metal); stroke:currentColor; opacity:.78; }
+.chart-ports { color:var(--metal); }
+.chart-rose { width:10%; right:6%; bottom:13%; color:var(--muted); }
+.chart-whale { width:11.5%; top:12%; left:54%; }
+.chart-ship { width:4.9%; left:32%; bottom:9%; }
+.chart-plate nav a {
+  display: flex;
+  width: 24%;
+  align-items:center;
+  flex-direction:column;
+  text-decoration: none;
+  color:inherit;
+  font-size:clamp(19px,2.45vw,25px);
+  line-height:1.14;
+}
+.chart-plate nav svg { width:100%; position:static; }
+.chart-plate nav span { color:var(--ink); padding:0 5px 3px; position:relative; }
+.chart-plate nav i { color:var(--metal); margin-right:.06em; font-size:.88em; }
+.chart-plate nav a span::after {
+  content:"";
+  position:absolute;
+  bottom:0;
+  left:6%;
+  right:4%;
+  height:4px;
+  border-bottom:1px solid var(--ghost);
+  transform:rotate(-1.5deg);
+}
+.chart-mill {left:1%; top:42%;}
+.chart-sphere {left:26%; top:5%;}
+.chart-bridge {left:50%; top:42%;}
+.chart-oak {left:75%; top:5%;}
+.chart-plate nav a:is(:hover,:focus-visible), .chart-plate nav a:is(:hover,:focus-visible) span {color:var(--metal);}
+.chart-plate nav a:is(:hover,:focus-visible) span::after {border-color:currentColor;}
+.chart-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:7%; row-gap:34px; margin-top:35px; padding:0 2%; }
+.chart-list section {scroll-margin-top:24px; position:relative;}
+.chart-list section:focus {outline:none;}
+.chart-list h2 {
+  display:flex;
+  align-items:baseline;
+  font-size:clamp(24px,2.45vw,27px);
+  line-height:1.1;
+  font-weight:400;
+  letter-spacing:-.01em;
+  margin:0;
+  padding-bottom:10px;
+  border-bottom:1px solid var(--line);
+  text-wrap:balance;
+}
+.chart-list h2 i { font-size:.9em; color:var(--metal); margin-right:.42em; }
+.chart-list :target h2, .chart-list section:focus-visible h2 { color:var(--metal); border-color:currentColor; }
+.chart-list ol {margin:4px 0 0; padding:0; list-style:none;}
+.chart-list li { position:relative; }
+.chart-list li > a {
+  display:block;
+  padding:10px 0;
+  min-height:44px;
+  margin-right:118px;
+  overflow-wrap:anywhere;
+  font-size:19px;
+  text-wrap:pretty;
+  text-decoration:none;
+}
+.chart-list summary,.chart-list li > time {
+  position:absolute;
+  top:0;
+  right:0;
+  min-height:44px;
+  padding:10px 0;
+  display:flex;
+  align-items:baseline;
+  gap:13px;
+  color:var(--metal);
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  list-style:none;
+}
+.chart-list summary::-webkit-details-marker { display:none; }
+.chart-list li > time { cursor:inherit; }
+.chart-list summary span { display:flex; align-items:center; gap:6px; font-size:19px; line-height:1.2; }
+.chart-list summary svg { width:10px; }
+.chart-list details[open] summary svg { transform:rotate(180deg); }
+.chart-list time { font-variant-numeric:tabular-nums; font-size:15px; font-style:italic; color:var(--muted); white-space:nowrap; }
+.chart-list li:has(details[open]) > a,.chart-list summary:is(:hover,:focus-visible) time,
+.chart-list details[open] time { color:var(--metal); }
+.chart-stops { --mid:19px; padding:3px 0 13px; }
+.chart-stops a {
+  position:relative;
+  display:block;
+  font-size:17px;
+  line-height:1.29;
+  padding:8px 0 8px 25px;
+  color:var(--ink);
+  text-decoration:none;
+  text-wrap:pretty;
+  overflow-wrap:anywhere;
+}
+.chart-stops .stop-1 { padding-left:40px; color:var(--accent); }
+.chart-stops .stop-2 { padding-left:55px; color:var(--accent); font-style:italic; }
+.chart-stops a::before,.chart-stops a::after {
+  content:"";
+  position:absolute;
+  color:var(--metal);
+}
+.chart-stops a::before {
+  left:8px;
+  inset-block:0;
+  border-left:1px dotted;
+  opacity:.65;
+}
+.chart-stops a:first-child::before { top:var(--mid); }
+.chart-stops a:last-child::before { bottom:calc(100% - var(--mid)); }
+.chart-stops a::after {
+  top:calc(var(--mid) - 3px);
+  left:5px;
+  width:5px;
+  height:5px;
+  border:1px solid;
+  border-radius:50%;
+  background:var(--paper);
+}
+.chart-stops .stop-1::after,.chart-stops .stop-2::after {
+  left:9px;
+  top:var(--mid);
+  width:19px;
+  height:0;
+  border:0;
+  border-top:1px solid;
+  border-radius:0;
+  opacity:.56;
+}
+.chart-stops .stop-2::after { width:34px; }
+.chart-stops a:first-child::after {
+  top:calc(var(--mid) - 7px);
+  left:1px;
+  width:15px;
+  height:15px;
+  border:0;
+  clip-path:polygon(50% 0,59% 36%,81% 19%,64% 41%,100% 50%,64% 59%,81% 81%,59% 64%,50% 100%,41% 64%,19% 81%,36% 59%,0 50%,36% 41%,19% 19%,41% 36%);
+  background:currentColor;
+}
+.chart-stops .stop-0:is(:hover,:focus-visible)::after { background:currentColor; }
+.chart-list a:is(:hover,:focus-visible) { text-decoration:underline; color:var(--metal); }
+@media (pointer:coarse) {
+  .chart-stops { --mid:22px; }
+  .chart-stops a { padding-block:11px; min-height:44px; }
+}
+html:has(.chart) { scroll-behavior:auto; }
+.chart-list a[data-return] {
+  color:var(--metal);
+  text-decoration:underline;
+  text-decoration-color:color-mix(in srgb,currentColor 52%,transparent);
+}
+.chart-list .chart-stops a[data-return]::after {
+  top:calc(var(--mid) - 7px);
+  left:0;
+  width:20px;
+  height:14px;
+  border:0;
+  border-radius:0;
+  opacity:1;
+  clip-path:polygon(0 29%,72% 44%,58% 4%,100% 50%,58% 96%,72% 57%,0 70%,18% 50%);
+  background:currentColor;
+}
+.chart-list a:target { scroll-margin-top:min(35svh,300px); }
+.chart footer { display:flex; align-items:baseline; justify-content:space-between; margin-top:32px; }
+@media (max-width:800px) {
+ .chart-list { column-gap:5%; padding:0; }
+ .chart-list h2 { font-size:23px; }
+ .chart-list li > a { font-size:18px; }
+}
+@media screen and (max-width:690px) {
+ .chart-plate { aspect-ratio:440/525; max-width:470px; margin-inline:auto; }
+ .chart .chart-water { display:none; }
+ .chart svg.chart-bay { display:block; }
+ .chart-title { left:12%; top:5%; }
+ .chart h1 { font-size:clamp(34px,9vw,43px); }
+ .chart-title a { font-size:16px; min-height:36px; }
+ .chart-date { bottom:auto; right:11%; top:18%; width:21%; font-size:14px; }
+ .chart-rose { width:16%; right:13%; top:3%; }
+ .chart-whale { width:17%; left:13%; top:55%; }
+ .chart-ship { width:8%; left:42%; top:48%; }
+ .chart-plate nav a { width:49%; font-size:clamp(17px,4.5vw,23px); }
+ .chart-mill {left:0%; top:21%;}
+ .chart-sphere {left:51%; top:24%;}
+ .chart-bridge {left:0%; top:61%;}
+ .chart-oak {left:51%; top:59%;}
+ .chart-list { display:block; margin:0 auto; max-width:500px; }
+ .chart-list section { margin-top:34px; }
+ .chart-list h2 { font-size:25px; }
+ .chart footer { max-width:500px; margin-inline:auto; }
+}
+
+
+.chart-title h1 { position:relative; }
+.chart-title h1 svg { width:46%; top:16%; left:-50%; color:var(--muted); }
+.chart-title h1 svg:last-child { left:104%; transform:scaleX(-1); }
+@media screen and (max-width:690px) { .chart-title h1 svg { width:34%; left:-38%; } .chart-title h1 svg:last-child { left:104%; } }
+
+[data-tone=night] .chart-plate {
+  background:linear-gradient(90deg,transparent 0 47%,#fff5dc06 49.89%,#fff8d416 50%,#08080844 50.12%,transparent 53%);
+}
+.chart:has(#blackwell:target) .chart-mill span, .chart:has(#quantization:target) .chart-sphere span,
+.chart:has(#systems:target) .chart-bridge span, .chart:has(#models:target) .chart-oak span {
+  color: var(--metal);
+}
+.chart:has(.chart-mill:is(:hover,:focus-visible)) #blackwell h2,
+.chart:has(.chart-sphere:is(:hover,:focus-visible)) #quantization h2,
+.chart:has(.chart-bridge:is(:hover,:focus-visible)) #systems h2,
+.chart:has(.chart-oak:is(:hover,:focus-visible)) #models h2 { color:var(--metal); }
+@media (forced-colors:active) {
+ .chart-plate nav span, .chart-list li a, .chart-title a, .chart footer a { text-decoration:underline; }
+ .chart svg { forced-color-adjust:none; --metal:LinkText; color:CanvasText; --paper:Canvas; }
+ .chart-list :target h2 { color:Highlight; }
+}
+@media print {
+ .site-shell:has(.chart) { width:100%; }
+ .site-shell:has(.chart) .site-header { padding:0 0 9pt; }
+ .chart-title a,.chart footer,.chart-list summary span,.chart-stops { display:none; }
+ .chart-list summary { min-height:0; padding:3.5pt 0; }
+ .chart-list time { font-size:9pt; }
+ .chart-plate,.chart-list section { break-inside:avoid; }
+ .chart-plate { margin-top:6pt; }
+ .chart-list { margin-top:15pt; row-gap:16pt; padding:0; }
+ .chart-list h2 { font-size:16pt; padding-bottom:6pt; }
+ .chart-list li > a { min-height:0; font-size:12pt; padding:3.5pt 0; }
+}
+@media screen and (max-width:450px) {
+ .chart-title { top:3.5%; }
+ .chart-title a { min-height:30px; }
+ .chart-mill { top:22.5%; }
+}
+
+/* A bearing from the rose to each island, in the two arrangements of the print. */
+.chart-rose .bearing { color:var(--metal); opacity:0; transform:rotate(var(--course,0deg)); }
+.chart-plate { --mill:-87deg; --sphere:-71.1deg; --bridge:-81.6deg; --oak:-6.5deg; }
+@media screen and (max-width:690px) {
+  .chart-plate { --mill:-117.3deg; --sphere:-173deg; --bridge:-144deg; --oak:-177deg; }
+}
+.chart-plate:has(nav a:is(:hover,:focus-visible)) .bearing { opacity:1; }
+.chart-plate:has(.chart-mill:is(:hover,:focus-visible)) { --course:var(--mill); }
+.chart-plate:has(.chart-sphere:is(:hover,:focus-visible)) { --course:var(--sphere); }
+.chart-plate:has(.chart-bridge:is(:hover,:focus-visible)) { --course:var(--bridge); }
+.chart-plate:has(.chart-oak:is(:hover,:focus-visible)) { --course:var(--oak); }
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root:not([data-still]) .chart-rose .bearing {
+    transition:transform .55s cubic-bezier(.29,1.35,.36,1),opacity .18s ease-out;
+  }
+}
+
+/* The hash is the itinerary. Keep the same article and section links in
+   the overview, the single-island view, print and browser history. */
+.island-print, .island-route, .island-crossing { display: none; }
+@media screen {
+  .chart:has(.chart-list :target) {
+    .chart-plate, .chart-list > section:not(:target, :has(a:target)) { display: none; }
+    .chart-list { display: block; margin: 0 auto; padding: 0; }
+    section:is(:target, :has(a:target)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(370px, 1.1fr);
+      column-gap: 5%;
+      grid-template-rows: auto auto 1fr;
+      margin: 0;
+      scroll-margin-top: 110px;
+    }
+    .island-route {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 clamp(22px, 6vh, 64px);
+      border-bottom: 1px solid var(--line);
+      font-style: italic;
+    }
+    .island-route a {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      min-height: 46px;
+    }
+    .island-route a:hover { text-decoration: underline; }
+    .island-print {
+      display: block;
+      grid-row: 2 / 4;
+      align-self: start;
+      position: sticky;
+      top: 10vh;
+      color: var(--accent);
+    }
+    .island-print svg { width: 100%; }
+    h2 { font-size: clamp(30px, 3.3vw, 40px); color: var(--ink); border-color: var(--line); }
+    li { border-bottom: 1px solid var(--line); }
+    li > a, summary, li > time { padding-block: 15px; }
+    @media (max-width: 790px) {
+      .chart-list { max-width: 510px; }
+      section:is(:target, :has(a:target)) { display: block; }
+      .island-route { margin-bottom: 12px; }
+      .island-print { position: static; width: min(95%, 42svh, 360px); margin: 0 auto 20px; }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-still]) .chart-list section:target .island-print svg {
+      animation: make-landfall .56s cubic-bezier(.2,.68,.18,1);
+    }
+  }
+}
+@keyframes make-landfall {
+  from { opacity: .35; transform: translateY(6px) scale(.88); }
+}
+
+@media screen {
+  .chart:has(.chart-list :target) .island-crossing {
+    display: flex;
+    justify-content: space-evenly;
+    margin-top: clamp(28px, 7vh, 74px);
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    font-size: clamp(15px, 3.8vw, 20px);
+  }
+  .island-crossing a {
+    width: 33.333%;
+    text-decoration: none;
+    color: var(--accent);
+  }
+  .island-crossing svg { width: min(90%, 144px); margin: 0 auto 7px; }
+  .island-crossing a:is(:hover, :focus-visible) { color: var(--metal); text-decoration: underline; }
+  .chart:has(#blackwell:target, #blackwell a:target) .island-crossing [href="#blackwell"],
+  .chart:has(#quantization:target, #quantization a:target) .island-crossing [href="#quantization"],
+  .chart:has(#systems:target, #systems a:target) .island-crossing [href="#systems"],
+  .chart:has(#models:target, #models a:target) .island-crossing [href="#models"] { display: none; }
+}
+/* A moving stroke inside <use> can replace the pointer target between
+   press and release. Keep the entire plate a single native link. */
+.chart nav a > svg { pointer-events: none; }

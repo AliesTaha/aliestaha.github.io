@@ -1,0 +1,149 @@
+.reader .measure {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(12px, 3vw, 24px);
+  border-block: 1px solid var(--line);
+  font: italic 17px/1.25 var(--book);
+  color: var(--muted);
+}
+.reader .measure > * { white-space: nowrap; }
+.reader .measure button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 10px 0;
+  border: none;
+  background: none;
+}
+.reader .measure button:is(:hover,[aria-pressed=true]) {
+  color: var(--gold, #88411f);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.reader .measure span { margin-left: auto; padding-block: .18em; font-variant-numeric: tabular-nums; }
+.reader #high-effort {
+  --gap: clamp(3px, 1.25vw, 9px);
+  font-variant-numeric: tabular-nums lining-nums;
+  scroll-margin-top: max(120px, var(--pin) + var(--running, 62px) + var(--axis, 0px));
+}
+.reader #high-effort table { width: 100%; }
+.reader #high-effort :is(th, td) {
+  padding: 9px var(--gap);
+  line-height: 1.22;
+  vertical-align: middle;
+}
+.reader #high-effort :is(th, td):first-child { padding-left: 0; }
+.reader #high-effort td:first-child { overflow-wrap: anywhere; }
+.reader #high-effort :nth-child(2):is(th,td) { white-space: nowrap; }
+.reader #high-effort :is(th, td):nth-child(n+3) { width: 24%; }
+.reader #high-effort[data-metric] td:nth-child(n+3) {
+  position: relative;
+  padding-bottom: 16px;
+  --amount: var(--score);
+  --pigment: var(--muted);
+}
+.reader #high-effort[data-metric] td:nth-child(4) { --pigment: var(--gold, #92441d); }
+.reader #high-effort[data-metric=tokens] td:nth-child(n+3) {
+  --amount: var(--length);
+  color: var(--muted);
+}
+.reader #high-effort[data-metric=score] td span { color: var(--muted); }
+.reader #high-effort[data-metric=tokens] td span { color: var(--ink); }
+.reader #high-effort[data-metric] td:nth-child(n+3)::after {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: var(--gap);
+  right: var(--gap);
+  height: 4px;
+  opacity: .8;
+  background: linear-gradient(to right,var(--pigment) 1px,transparent 1px), repeating-linear-gradient(118deg, var(--pigment) 0 1px, transparent 1px 3px);
+  border-block: .8px solid var(--pigment);
+  clip-path: inset(0 calc(100% - var(--amount)) 0 0);
+}
+@media (max-width: 540px) {
+  .reader #high-effort table { font-size: clamp(14px, 4vw, 17px); }
+  .reader #high-effort td span { display:block; }
+  .reader #high-effort :is(th,td):nth-child(n+3) { width: 22%; }
+  .reader #high-effort :is(th,td):last-child { padding-right: 0; }
+  .reader .measure { font-size: 16px; }
+}
+@media (forced-colors: active) {
+  .reader #high-effort[data-metric] td:nth-child(n+3)::after {
+    --pigment: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+@media print {
+  .reader .measure, .reader #high-effort td::after { display:none; }
+}
+
+.reader .katex-display { --compaction-ink: var(--gold, #88411f); }
+.reader .compact-messages { position: relative; }
+.reader .compact-messages > math[display=block] { padding-block: 1.04em .58em; }
+.reader .compact-messages .pending { color: var(--muted); }
+.reader .compact-messages .current { color: var(--compaction-ink); }
+.reader .compact-messages > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--compaction-ink);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.reader .compact-steps {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  max-width: 19em;
+  margin: 0 auto;
+  min-height: 2.36em;
+  color: var(--muted);
+}
+.reader .compact-steps button {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0;
+  color: var(--gold, #88411f);
+}
+.reader .compact-steps button:is(:hover,:focus-visible) { color: var(--ink); }
+.reader .compact-steps svg { width: 34px; fill: currentColor; }
+.reader .compact-steps button:first-child svg { transform: scaleX(-1); }
+.reader .compact-steps output {
+  font: italic .95em/1.21 var(--book);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.reader .compact-steps output span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.reader .compact-steps output span:first-child {
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+  margin-right: .28em;
+  font-size: .82em;
+}
+@media (forced-colors: active) {
+  .reader .compact-messages > svg { stroke: CanvasText; }
+  .reader .compact-steps svg { fill: ButtonText; }
+}
+@media print {
+  .reader .compact-steps, .reader .compact-messages > svg { display:none; }
+  .reader .compact-messages :is(.pending,.current) { color: inherit; }
+}

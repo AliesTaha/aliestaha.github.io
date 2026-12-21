@@ -20,6 +20,10 @@
   size-adjust: 90%;
 }
 
+/* Direct links can span tens of thousands of pixels. Arrive at the
+   destination before the browser starts loading intervening figures. */
+html:has(main.reader :target, .reader :focus-visible) { scroll-behavior: auto; }
+
 .reader {
   --pin: 0px;
   --book: "Alegreya", "Reader fallback", Georgia, "Times New Roman", serif;
@@ -37,7 +41,7 @@
   font-style: italic;
 }
 .reader :is([tabindex="-1"], .reader-status):focus { outline: none; }
-.reader :is([id], h1, a, summary, button) { scroll-margin-top: calc(var(--pin) + 62px); }
+.reader :is([id], h1, a, summary, button, input, select, [tabindex="0"]) { scroll-margin-top: calc(var(--pin) + var(--running, 62px)); }
 
 .reader .running, .reader .sources, .reader .series, .reader form {
   display: flex;
@@ -112,12 +116,162 @@
 @media (min-width: 820px) {
   .reader .enlarge[data-size="wide"] { margin-inline: -36px; }
 }
+/* Thin swizzle rows can use the figure margin for touch. */
+@media (any-pointer: coarse) {
+  .reader .enlarge[data-size="wide"] { position: relative; }
+  .reader .enlarge[data-size="wide"]::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 22px) 0 auto;
+    height: 44px;
+  }
+}
+
+/* Four windows onto the same lossless Excalidraw export. Coordinates are
+   measured in source pixels. Each window shows 13 × 5 cells of 201px. */
+.reader .vsa-strip { break-inside: avoid; }
+.vsa-heading, .vsa-film { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; }
+.vsa-heading {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: baseline;
+  border-block: 1px solid var(--line);
+  padding: .35em 0;
+  margin-bottom: .5em;
+  line-height: 1.25;
+}
+.vsa-heading i { text-align: right; font-size: .85em; color: var(--accent); }
+.vsa-shot > span { display: block; font-size: 14px; color: var(--muted); margin-bottom: .25em; }
+.vsa-shot:nth-child(1) { --sx: 60; --sy: 3860; }
+.vsa-shot:nth-child(2) { --sx: 1030; --sy: 2548; }
+.vsa-shot:nth-child(3) { --sx: 2025; --sy: 1310; }
+.vsa-shot:nth-child(4) { --sx: 3066; --sy: 124; }
+.vsa-crop {
+  box-sizing: content-box;
+  position: relative;
+  aspect-ratio: 13/5;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  background: #201915;
+  print-color-adjust: exact;
+}
+.reader .vsa-crop img {
+  position: absolute;
+  max-width: none;
+  width: calc(5716 / 2613 * 100%);
+  left: calc(var(--sx) / -2613 * 100%);
+  top: calc(var(--sy) / -1005 * 100%);
+}
+.vsa-clip {
+  position:relative;
+  max-width:640px;
+  margin: .8em auto 1.1em;
+  background:#181511;
+}
+.reader .vsa-clip video { width:100%; aspect-ratio:640/266; }
+.reader .vsa-clip button {
+  position:absolute;
+  bottom:8px;
+  right:8px;
+  background:#171411d9;
+  color:#fff6e6;
+  border:1px solid #ffefd77a;
+  border-radius:3px;
+  padding:6px 12px;
+  font:italic 15px/1.2 var(--book);
+}
+.vsa-clip button:focus-visible { outline:2px solid white; outline-offset:2px; }
+/* Keep each four-frame diagram together while scrolling. Otherwise
+   WebKit resamples the large source sheet as each row comes into view. */
+@media screen {
+  .vsa-strip:not(.vsa-scene) .vsa-film { transform: translateZ(0); }
+}
+/* Clip the original frame sheet at each 201px square. Paint as a replaced
+   image so the browser can reuse the scaled decode from the four frames. */
+.vsa-tiles {
+  --gap:clamp(1.8px,.22vw,2.6px);
+  display:grid;
+  grid-template-columns:repeat(13,minmax(0,1fr));
+  gap:var(--gap);
+  print-color-adjust:exact;
+}
+@supports (height: 1cqi) {
+  .vsa-shot { container-type:inline-size; }
+  .vsa-tiles {
+    /* Five rows of cells and four gaps. Use the same height before and
+       after painting so WebKit cannot accumulate rounded row fractions. */
+    height:calc((500cqi - 8 * var(--gap)) / 13);
+  }
+}
+.vsa-tiles i {
+  position:relative;
+  aspect-ratio:1;
+  overflow:hidden;
+  border-radius:2px;
+  forced-color-adjust:none;
+}
+.vsa-tiles i span {
+  position:absolute;
+  content:var(--sheet,none);
+  width:calc(5716 / 201 * 100%);
+  height:calc(5316 / 201 * 100%);
+  left:calc((var(--sx) / 201 + var(--x)) * -100%);
+  top:calc((var(--sy) / 201 + var(--y)) * -100%);
+}
+@media (scripting:none), print {
+  .vsa-tiles { --sheet:url('../writing/vsa-frames.webp'); }
+}
+.vsa-tiles i::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  box-shadow:inset 0 0 0 1px #e23332;
+}
+.vsa-local .vsa-tiles i:not(.near)::after {
+  box-shadow:inset 0 0 0 1px #706a62,inset 0 0 0 3em #100e0d99;
+}
+.vsa-full .vsa-tiles i::after, .vsa-local .vsa-tiles .near::after {
+  background:#ff151528;
+}
+.vsa-full .vsa-tiles i::before, .vsa-local .vsa-tiles .near::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  margin:auto;
+  /* Whole pixels keep the ring circular even on fractional grid tracks. */
+  width:5px;
+  width:round(22%, 1px);
+  aspect-ratio:1;
+  border-radius:50%;
+  z-index:1;
+  background:#ed1616;
+  box-sizing:border-box;
+  border:1px solid white;
+}
+.vsa-tiles .query::after {
+  box-shadow:inset 0 0 0 2.5px #ffe547,inset 0 0 0 3.5px #291509;
+}
+@media (min-width: 820px) {
+  .reader .vsa-strip { margin-inline: -36px; }
+}
+@media (max-width: 560px) {
+  .vsa-film { grid-template-columns: 1fr; }
+  .vsa-heading { display: block; }
+  .vsa-heading i { display: block; text-align: left; }
+  .vsa-shot span { line-height: 1.1; }
+}
 
 /* Only illustrations marked as ink print onto the page. Photo samples keep their
    original colors. Use identical curves in the viewer. */
+/* The diagram tint belongs only to the article. Opening a diagram
+   always shows the original palette, including the source paper. */
+.reader .enlarge[data-diagram] { mix-blend-mode: multiply; }
 .reader [data-ink] { mix-blend-mode: multiply; }
 .reader [data-ink]:not(.figure-window),
 .reader .figure-window[data-ink] .enlargement { filter: url(#ink-press); }
+.reader [data-ink="series"]:not(.figure-window),
+.reader .figure-window[data-ink="series"] .enlargement { filter: url(#plot-day); }
 .reader [data-ink="throughput"] img { filter: url(#ink-throughput); }
 .reader [data-ink="histogram"] img { filter: grayscale(1) contrast(.68) brightness(1.19); }
 .reader [data-ink="sketch"] img { filter: url(#ink-sketch) url(#ink-pencil); }
@@ -177,6 +331,8 @@
   left: calc(-100% * var(--x) / var(--w));
   top: calc(-100% * var(--y) / var(--h));
 }
+.reader .plate-art.logits img { filter: url(#ink-logits); }
+.reader .plate-art.latents img { filter: url(#ink-latents); }
 .reader .photo-windows {
   --panels: linear-gradient(to right, black var(--panel), transparent var(--panel) calc(100% - var(--panel)), black calc(100% - var(--panel)));
   -webkit-mask-image: var(--panels);
@@ -234,9 +390,16 @@
 .reader [data-key="ochre"] { --swatch: #c49e64; }
 .reader [data-key="teal"] { --swatch: #806648; }
 .reader [data-key="purple"] { --swatch: #715439; }
+/* The key belongs to the source slide and travels with its palette. */
+.reader .plate-key.source-key [data-key="rose"] { --swatch: #e7a0be; }
+.reader .plate-key.source-key [data-key="blue"] { --swatch: #94b5e8; }
+.reader .plate-key.source-key [data-key="ochre"] { --swatch: #c4a881; }
+.reader .plate-key.source-key [data-key="green"] { --swatch: #c6f6c6; }
+.reader .plate-key.source-key [data-key="teal"] { --swatch: #72dccc; }
+.reader .plate-key.source-key li::before { outline: 1px solid var(--line); }
 .reader [data-key="plain"]::before { display: none; }
 .reader .plate-key li:only-child { justify-self: center; }
-.reader .long-key .plate-key span { white-space: nowrap; display: inline-block; margin-right: .6em; }
+.reader .long-key .plate-key span { display: inline-block; width: max-content; max-width: calc(100% - .6em); margin-right: .6em; }
 @media (min-width: 670px) {
   .reader .side-key {
     display: grid;
@@ -361,7 +524,7 @@
 .reader .postmark { font-size: 21px; letter-spacing: .16em; }
 .reader .mail-grid {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 1.4em;
   margin-top: .8em;
 }
@@ -412,7 +575,7 @@
 }
 @media (max-width: 490px) {
   .reader .image-record { grid-template-columns: auto 1fr; gap: .3em .72em; }
-  .reader .image-record em { display: none; }
+  .reader .image-record em { grid-column: 2; margin: -.22em 0 .35em; }
   .reader .postmark { font-size: 18px; letter-spacing: .11em; }
   .reader .mail-route, .reader .mail-rate { font-size: clamp(13px, 3.7vw, 15px); }
 }
@@ -440,7 +603,7 @@
 .reader pre { background: var(--soft); padding: 18px; margin: 0; }
 .reader .code-tools {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
   background: var(--soft);
   border-bottom: 1px solid var(--line);
@@ -448,6 +611,18 @@
   margin-top: 1.4em;
   color: var(--muted);
   font: italic 16px var(--book);
+}
+.reader .code-tools button:first-of-type,
+.reader .code-tools button[hidden] + button { margin-inline-start: auto; }
+.reader .code-tools button { min-height: 44px; }
+.reader .code-tools button[aria-pressed=true] {
+  color: var(--gold, #883e19);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.reader pre.wrapped, .reader pre.wrapped code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .reader button { background: none; border: 0; color: inherit; font: inherit; padding: 9px 0 9px 12px; }
 /* The viewer uses real scrollable pixels. It works with touch, a mouse and
@@ -488,6 +663,8 @@ html:has(.reader dialog[open]) { overflow: hidden; }
   -webkit-user-select: none;
 }
 .reader .enlargement > img { width: 100%; }
+.reader dialog:has(.photo-labels) { --fit: min(var(--native), (var(--room) - 1.6em) * var(--ratio)); }
+.reader .enlargement .photo-labels { line-height: 1.2; }
 .reader dialog.zoomed { width: 1460px; }
 .reader .zoomed .enlargement { width: clamp(200%, var(--native), 320%); cursor: grab; }
 .reader .zoomed.actual-size .enlargement { width: var(--native); }
@@ -498,7 +675,7 @@ html:has(.reader dialog[open]) { overflow: hidden; }
 .reader .hljs-number { color: #59371c; }
 
 .article-page { isolation: isolate; --stop: 0; }
-.reader .authors span { display: inline-block; }
+.reader .authors span { white-space: nowrap; }
 @media (max-width: 939px) {
   .article-page .city-margin, .writing:has(#mind-posts.reading) .city-margin { opacity: .055; }
 }
@@ -573,6 +750,21 @@ html:has(.reader dialog[open]) { overflow: hidden; }
   background: #b58b5233;
   box-shadow: 0 1px #99734e;
 }
+/* Keep the implementation choice in reach at the final state update. */
+@media screen and (min-height: 440px) {
+  .reader .delta-comparison fieldset {
+    position: sticky;
+    top: calc(var(--pin) + var(--running-height, 42px));
+    z-index: 2;
+    background: var(--paper);
+  }
+  .reader .delta-comparison input {
+    scroll-margin-top: calc(var(--pin) + var(--running-height, 42px));
+  }
+  .reader .delta-comparison .code-tools button {
+    scroll-margin-top: calc(var(--pin) + var(--running, 62px) + var(--choices-height, 50px));
+  }
+}
 @media screen {
   .reader .delta-comparison:has([value="delta"]:checked) > div:not([data-rule="delta"]),
   .reader .delta-comparison:has([value="gated"]:checked) > div:not([data-rule="gated"]),
@@ -626,4 +818,130 @@ html:has(.reader dialog[open]) { overflow: hidden; }
 }
 @media screen and (max-width: 359px) {
   .reader .running.top { font-size: 14px; column-gap: 4px; }
+}
+
+.reader .prose .diagram-motion {
+  display: block;
+  min-height: 40px;
+  padding: 0 8px;
+  margin: .35em auto -.5em;
+  color: var(--accent);
+  font: italic 16px/1.25 var(--book);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.reader .prose .diagram-motion:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+@media (max-width: 370px) {
+  .reader dialog form:has(.diagram-motion:not([hidden])) { gap: 10px; font-size: 15px; }
+}
+@media print { .reader .prose .diagram-motion { display: none; } }
+
+.reader .crossing { margin: 2em auto 0; text-align: center; font: italic 18px/1.45 var(--book); }
+.reader .crossing a { display: block; color: var(--accent); text-decoration: none; }
+.reader .crossing span { color: var(--muted); padding-right: .6em; margin-right: .5em; border-right: 1px solid var(--line); }
+.reader .crossing a:hover { text-decoration: underline; }
+.reader .crossing canvas { width: 100%; height: auto; display: block; margin: 0 auto 4px; mask-image: linear-gradient(to right, transparent, black 15% 85%, transparent); }
+.reader .crossing + .end { margin-top: 24px; }
+@media print { .reader .crossing { display: none; } }
+
+/* VSA work log. Preserve the printed values alongside the same zero-based scale. */
+.reader table.iterations {
+  --pad: clamp(2px, 1vw, 9px);
+  width: 100%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.reader .iterations :is(td,th) {
+  padding: 7px var(--pad);
+  line-height: 1.25;
+  vertical-align: middle;
+}
+.reader .iterations th { font-weight: normal; font-style: italic; }
+.reader .iterations :is(td,th):first-child { text-align: right; width: 7%; color: var(--muted); }
+.reader .iterations :is(td,th):nth-child(3) { width: 32%; }
+.reader .iterations :is(td,th):last-child { width: 21%; text-align: right; }
+.reader .iterations td:nth-child(2) { padding-block: 0; }
+.reader .iterations td a { display: block; padding: 10px 0; }
+.reader .iterations.measured td:nth-child(3) {
+  position: relative;
+  padding-bottom: 17px;
+  --bar: var(--muted);
+}
+.reader .iterations.measured td.faster { --bar: var(--gold, #8c3b18); }
+.reader .iterations.measured td:nth-child(3)::before,
+.reader .iterations.measured td:nth-child(3)::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--pad);
+  bottom: 6px;
+  height: 5px;
+  border-block: 1px solid var(--bar);
+  background: repeating-linear-gradient(121deg, var(--bar) 0 1px, transparent 1px 3px);
+  clip-path: inset(0 calc(100% - var(--elapsed)) 0 0);
+}
+.reader .iterations.measured td:nth-child(3)::after {
+  border: 0;
+  bottom: 3px;
+  height: 13px;
+  background: var(--ink);
+  clip-path: inset(0 calc(100% - var(--baseline) - .7px) 0 calc(var(--baseline) - .7px));
+}
+@media (max-width: 540px) {
+  .reader table.iterations { font-size: clamp(14px,4vw,17px); }
+  .reader .iterations :is(td,th):nth-child(3) { width: 27%; }
+  .reader .iterations :is(td,th):last-child { width: 23%; }
+}
+
+.reader .vsa-clip { aspect-ratio:640/266; }
+.reader .prose :is(.vsa-shot, video)[aria-haspopup] { cursor:zoom-in; }
+.reader .prose :is(.vsa-shot, video)[aria-haspopup]:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+.reader dialog:has(.film-controls) { --room:calc(100dvh - 164px); }
+.reader dialog.film-video { --fit:calc(var(--room) * var(--ratio)); }
+.reader .enlargement > video { width:100%; pointer-events:none; }
+.reader .enlargement .vsa-tiles { --sheet:url('../writing/vsa-frames.webp'); }
+.reader .enlargement .vsa-local .vsa-tiles i:not(.near)::after {
+  background:#100e0d99;
+  box-shadow:inset 0 0 0 1px #706a62;
+}
+.reader .film-controls {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1em;
+  font-style:italic;
+  font-variant-numeric:tabular-nums;
+}
+.reader .film-controls span { min-width:9em; text-align:center; }
+.reader .film-controls button { min-width:44px; justify-content:center; }
+.reader .film-controls:has(.film-stages) {
+  flex-wrap:wrap;
+  gap:0 .5em;
+  font-size:clamp(14px, 1.4vw, 17px);
+}
+.reader .film-stages {
+  display:flex;
+  justify-content:center;
+  gap:clamp(12px, 2vw, 20px);
+  margin-left:1em;
+  font-style:normal;
+  color:var(--muted);
+}
+.reader .film-stages [aria-pressed=true] {
+  color:var(--ink);
+  text-decoration:underline;
+  text-underline-offset:.27em;
+  text-decoration-color:var(--accent);
+}
+@media (min-width: 560px) and (max-height: 440px) {
+  .reader .film-controls:has(.film-stages) { font-size:14px; column-gap:.25em; }
+  .reader .film-controls:has(.film-stages) span { min-width:7.25em; }
+  .reader .film-stages { gap:12px; }
+}
+@media (max-width: 559px) {
+  .reader .film-controls:has(.film-stages) { font-size:clamp(14px, 4.5vw, 16px); }
+  .reader dialog:has(.film-stages) { --room:calc(100dvh - 208px); }
+  .reader .film-stages { flex-basis:100%; margin:0; }
 }

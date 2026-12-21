@@ -339,3 +339,47 @@
   .soul-sketch { display: none; }
   #soul-posts:not(.reading) h3:has(.soul-sketch) { padding-right: 0; }
 }
+
+/* A single gesture for each drawing. The quiet page needs no timers. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) #soul-posts:not(.reading) a:is(:hover, :focus-visible) {
+    .climb { opacity: 1; }
+    .trail-shade { animation: clear-trail 1.6s ease-in-out; }
+    .climb path {
+      stroke-opacity: 0;
+      animation: hill-step .86s ease-out calc(90ms * var(--mark, 0));
+    }
+    .moon-track path {
+      transform-origin: 119px 74px;
+      animation: moon-wake 1.22s ease-in-out calc(106ms * var(--mark, 0));
+    }
+    .little-sloop {
+      transform-origin: 110px 74px;
+      animation: passing-swell 1.96s ease-in-out;
+    }
+  }
+  .soul-sketch :is(.climb, .moon-track) > :nth-child(2) { --mark: 1; }
+  .soul-sketch :is(.climb, .moon-track) > :nth-child(3) { --mark: 2; }
+  .soul-sketch :is(.climb, .moon-track) > :nth-child(4) { --mark: 3; }
+  .soul-sketch :is(.climb, .moon-track) > :nth-child(5) { --mark: 4; }
+  .climb :nth-child(6) { --mark: 5; }
+  .climb :nth-child(7) { --mark: 6; }
+  .climb :nth-child(8) { --mark: 7; }
+  .climb :nth-child(9) { --mark: 8; }
+  @keyframes clear-trail {
+    15%, 70% { stroke-opacity: .24; }
+  }
+  @keyframes hill-step {
+    0%, 100% { stroke-opacity: 0; }
+    12%, 50% { stroke-opacity: 1; }
+  }
+  @keyframes moon-wake {
+    30% { transform: translate(-3px, -1px) scaleX(.68); opacity: .45; }
+    62% { transform: translate(2px, .5px) scaleX(1.18); stroke-width: 2; }
+  }
+  @keyframes passing-swell {
+    23% { transform: translate(-1px, -2.2px) rotate(-4deg); }
+    52% { transform: translate(1.4px, .6px) rotate(2.8deg); }
+    78% { transform: translate(.4px, -.65px) rotate(-.92deg); }
+  }
+}

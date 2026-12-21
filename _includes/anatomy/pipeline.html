@@ -1,0 +1,37 @@
+<section class="ana-plate" id="pipeline" aria-labelledby="pipeline-title">
+  <header>
+    <h2 id="pipeline-title"><i>III</i> Keeping the cores busy</h2>
+  </header>
+  <div class="ana-trace">
+    <div class="ana-choices" role="group" aria-label="Schedule" data-enhance hidden>
+      <button type="button" data-mode="0" aria-pressed="false">Serial</button>
+      <button type="button" data-mode="1" aria-pressed="false">Overlap loads</button>
+      <button type="button" data-mode="2" aria-pressed="true">Overlap both</button>
+    </div>
+    <p class="ana-rule" aria-live="polite">Shared memory × 2 · TMEM × 2</p>
+    <table class="ana-clock">
+      <caption>Illustration · <span>Pair 4 runs at step 5 of 8</span></caption>
+      {% assign bands = 'Step|1 2 3 4 5 6 7 8,Load|1 2 3 4 5 6 – –,MMA|– 1 2 3 4 5 6 –,Store|– – – – X – – Y' | split: ',' %}
+      <tbody>
+      {% for band in bands %}
+        {% assign lane = band | split: '|' %}
+        {% assign tasks = lane[1] | split: ' ' %}
+        <tr><th scope="row">{{ lane[0] }}</th>
+          {% for task in tasks %}<td{% if forloop.index == 5 %} class="ana-now"{% endif %}>{% if task == '–' %}<span aria-label="idle">·</span>{% else %}{{ task }}{% endif %}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="ana-step" data-enhance hidden>
+      <button type="button" data-run>Run</button>
+      <button type="button" data-back aria-label="Previous pipeline step">←</button>
+      <label>Step <output>5 / 8</output>
+        <input type="range" min="1" max="8" value="5" aria-label="Pipeline step">
+      </label>
+      <button type="button" data-next aria-label="Next pipeline step">→</button>
+    </div>
+    <p class="ana-readout" role="status" aria-atomic="true">Step 5. Load pair 5. Multiply pair 4 into Y. Write out X.</p>
+    <p class="ana-help">Illustrative steps · X and Y are output tiles. Each operation takes one step here.</p>
+  </div>
+
+</section>

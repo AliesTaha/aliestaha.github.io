@@ -3,4 +3,16 @@
   <footer class="post-follow-up">
     <a href="{{ follow_up.url | relative_url | escape }}" data-soul-post="{{ follow_up.url | split: '/' | last | escape }}">{{ follow_up.text | escape }}</a>
   </footer>
+{% elsif include.post.permalink == '/writing/on-purpose/' %}
+  <nav class="post-follow-up">
+    <a href="{{ '/' | relative_url }}#strength" data-training>
+      <svg width="42" height="22" viewBox="0 0 42 22" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle">
+        <g transform="rotate(-9 21 11)">
+          <path d="M2 10h3v2H2zm10 0h18v2H12zm25 0h3v2h-3zM5 6l3-1v12l-3-1zM8 3q2-1 4 0v16q-2 1-4 0zM37 6l-3-1v12l3-1zM34 3q-2-1-4 0v16q2 1 4 0z"/>
+          <path stroke-width=".65" d="M10 3v16M6.5 6v10M32 3v16M35.5 6v10M16 10l1 2m1-2 1 2m1-2 1 2m1-2 1 2m1-2 1 2"/>
+        </g>
+      </svg>
+      Training log →
+    </a>
+  </nav>
 {% endif %}

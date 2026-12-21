@@ -1,0 +1,25 @@
+<div class="anatomy">
+  <div class="weave" id="swizzle" role="group" aria-label="Swizzling across four rows" hidden>
+    <div class="ana-choices" role="group" aria-label="Bank layout">
+      <button type="button" data-layout="0" aria-pressed="true">Unswizzled</button>
+      <button type="button" data-layout="1" aria-pressed="false">Swizzled</button>
+    </div>
+    <div class="weave-loom">
+      <div class="weave-sources">
+        {% for row in (0..3) %}<div>Row {{ row }} <i></i></div>{% endfor %}
+      </div>
+      <svg viewBox="0 0 320 192" preserveAspectRatio="none" aria-hidden="true">
+        {% for row in (0..3) %}<g>
+          <path stroke="var(--paper)" stroke-width="7"/>
+          <path stroke="currentColor" stroke-width="1.6"/>
+          <path stroke="currentColor" stroke-width=".65" transform="translate(0 2.6)"/>
+        </g>{% endfor %}
+      </svg>
+      <div class="weave-banks">{% for row in (0..3) %}<div></div>{% endfor %}</div>
+    </div>
+    <div class="weave-count" role="status"></div>
+    <div class="weave-index" role="radiogroup" aria-label="Element number in each row">
+      {% for n in (1..16) %}<label><input type="radio" name="weave-index" value="{{ n }}"/><span>{{ n }}</span></label>{% endfor %}
+    </div>
+  </div>
+</div>

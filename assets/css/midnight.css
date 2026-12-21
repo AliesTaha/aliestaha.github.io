@@ -120,9 +120,23 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 }
 
 [data-ink=loading] { visibility: hidden; }
-/* Tiny details registered to each 420-unit square. A single stroke on
+.engraving[data-ink=loading] > svg { display: none; }
+/* Tiny details registered to each individual print. A single stroke on
    arrival. The apartment and bridge lights stay on even in still mode. */
 .filter-button .engraving { position: relative; }
+/* Register the taller third arch to the same sill as the two desks. */
+[data-filter=body] .engraving {
+  background-size: 96.5%;
+  background-position: 67% 28%;
+}
+[data-filter=body] .pen-work {
+  inset: .98% auto auto 2.345%;
+  width: 96.5%;
+  height: 96.5%;
+}
+[data-tone=night] :is([data-filter=body], [data-filter=soul]) .engraving {
+  filter: saturate(.73);
+}
 .pen-work {
   position: absolute;
   inset: 0;
@@ -136,23 +150,19 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 :root:not([data-tone=night]) .pinholes,
 :root:not([data-tone=night]) .on-charcoal,
 [data-tone=night] .on-cream { display: none; }
-.pen-work :is(.steam, .inscription, .gulls) { opacity: 0; }
+.pen-work :is(.steam, .gulls) { opacity: 0; }
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:not([data-still]) [aria-pressed=true] .inscription path {
-    opacity: 0;
+  :root:not([data-still]) [aria-pressed=true] [data-ink=ready] .trace {
     stroke-dasharray: 1;
-    animation: write-curve 1400ms 140ms ease-in-out backwards;
+    animation: write-curve 1550ms 160ms ease-in-out backwards;
   }
-  :root:not([data-still]) [aria-pressed=true] .inscription { opacity: 1; }
   :root:not([data-still]) [aria-pressed=true] .steam { animation: steam 3100ms 90ms ease-out backwards; }
   :root:not([data-still]) [aria-pressed=true] .gulls {
     animation: homing 3800ms 190ms ease-in-out backwards;
   }
   @keyframes write-curve {
-    from { stroke-dashoffset: 1; opacity: 0; }
-    25% { opacity: .84; }
-    70% { stroke-dashoffset: 0; opacity: 1; }
-    to { opacity: 0; stroke-dashoffset: 0; }
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
   }
   @keyframes steam {
     from { transform: translateY(6px); opacity: 0; }
@@ -170,11 +180,11 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 }
 
 /* A wide print for the screens where the two margins would meet. */
-.shore, .shore svg { display: none; }
+.shore { display: none; }
 @media (max-width: 939px) {
   .portfolio .city-margin, [data-tone=night] .city-margin { display: none; }
 }
-@media (max-width: 939px) and (min-height: 441px) {
+@media (max-width: 939px) and (min-height: 441px) and (forced-colors: none) {
   .shore {
     display: block;
     grid-column: 1 / -1;
@@ -182,28 +192,23 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
     position: relative;
     overflow: hidden;
     order: 3;
-    height: 23vw;
+    height: 31.5vw;
     margin-block: -20px -5px;
     margin-inline: calc(50% - min(50vw, 470px));
-    background: url('../images/bay-bridge.webp') center 49% / 100% auto no-repeat;
     mix-blend-mode: multiply;
-    mask-image: linear-gradient(transparent, black 18% 74%, transparent);
+    mask-image: linear-gradient(transparent, black 13% 94%, transparent);
   }
-  [data-tone=night] .shore {
-    background-image: url('../images/midnight/shore.webp');
-    mix-blend-mode: lighten;
-  }
-  [data-tone=night] .shore svg {
-    display: block;
+  [data-tone=night] .shore { mix-blend-mode: lighten; }
+  .strand {
     position: absolute;
     width: 100%;
-    top: 49%;
-    transform: translateY(-49%);
+    bottom: 0;
+    aspect-ratio: 3;
+    background: center / 100% 100% no-repeat;
   }
-  [data-tone=night] .shore.away svg { display: none; }
-}
-@media (max-width: 640px) and (max-resolution: 1.5dppx) and (min-height: 441px) {
-  [data-tone=night] .shore { background-image: url('../images/midnight/shore-small.webp'); }
+  .strand:not([data-stock]) { visibility: hidden; }
+  .strand > :is(svg, canvas) { position: absolute; left: 0; width: 100%; }
+  .strand > svg { top: 0; }
 }
 @media (max-width: 640px) and (min-height: 441px) {
   .intro { display: contents; }
@@ -214,7 +219,6 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   .portfolio .site-header nav { font-size: clamp(15px, 4.2vw, 17px); }
   .shore {
     order: 0;
-    height: 23vw;
     margin: -5px -15px 4px;
   }
   .intro-copy {
@@ -324,12 +328,12 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 [data-tone=night] .gym-architecture { color: var(--gold); opacity: .85; }
 [data-tone=night] .gym-view { opacity: 1; }
 [data-tone=night] .health-body-map::before {
-  background-image: url('..//images/midnight/shore.webp');
+  background-image: url('../images/midnight/shore.webp');
   mix-blend-mode: lighten;
   opacity: .56;
 }
 [data-tone=night] .health-body-figure { mix-blend-mode: normal; }
-[data-tone=night] .health-body-portrait {
+.health-body-portrait[data-night-ink] {
   mix-blend-mode: normal;
   clip-path: none;
   filter: url(#lift-ink);
@@ -346,29 +350,41 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 [data-tone=night] .health-heart-pulse { fill: var(--paper); }
 /* The station is transformed as a unit. Cut the paper out at the
    image itself so a new compositing layer never reveals a square. */
-[data-tone=night] .gym-station picture {
+.gym-station picture {
   position: absolute;
   bottom: 0;
   left: -5%;
   width: 110%;
   aspect-ratio: 1;
 }
-[data-tone=night] :is([data-gym-station=pullups], [data-gym-station=overhead]) picture {
+:is([data-gym-station=pullups], [data-gym-station=overhead]) picture {
   left: -10%;
   width: 120%;
 }
-[data-tone=night] .gym-station picture::before {
+.gym-station picture::before {
   content: "";
   position: absolute;
   inset: 0;
   background: var(--paper);
   clip-path: var(--ground);
 }
-[data-tone=night] .gym-station picture img {
+.gym .gym-station picture img {
   left: 0;
   width: 100%;
   height: 100%;
+}
+.gym-station picture:has(source[data-sketch][media=all]) img {
   filter: url(#lift-ink) brightness(1.13);
+}
+/* Only while a different edition is loading. Match ink to the paper. */
+[data-tone=night] .gym-station picture:has(source[data-sketch][media="not all"]) img,
+[data-tone=night] .health-body-portrait:not([data-night-ink]) {
+  filter: invert(.87) grayscale(1) sepia(.65) brightness(.85);
+  mix-blend-mode: normal;
+}
+[data-tone=day] .gym-station picture:has(source[data-sketch][media=all]) img,
+[data-tone=day] .health-body-portrait[data-night-ink] {
+  filter: url(#lift-ink) invert(.9) grayscale(1) sepia(.45);
 }
 .gym .lift {
   -webkit-tap-highlight-color: transparent;
@@ -445,7 +461,15 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   [data-tone=night] .reader [data-ink] { mix-blend-mode: lighten; }
   [data-tone=night] .reader [data-ink]:not(.figure-window),
   [data-tone=night] .reader .figure-window[data-ink] .enlargement { filter: url(#ink-copper); }
-  [data-tone=night] .reader .enlarge[data-ink] img { outline: none; }
+  [data-tone=night] .reader [data-ink="series"]:not(.figure-window),
+  [data-tone=night] .reader .figure-window[data-ink="series"] .enlargement { filter: url(#plot-night); }
+  [data-tone=night] .reader .enlarge:is([data-ink], [data-diagram]) img { outline: none; }
+  [data-tone=night] .reader [data-diagram] { mix-blend-mode: lighten; }
+  [data-tone=night] .reader [data-diagram="lines"] { filter: url(#plot-night) saturate(1.3); }
+  [data-tone=night] .reader [data-diagram="fine"] { filter: url(#plot-night) url(#fine-hatch) saturate(1.3); }
+  [data-tone=night] .reader [data-diagram="banks"] { filter: url(#banks-night); }
+  /* These tables already alternate white and black lettering. */
+  [data-tone=night] .reader [data-diagram="table"] { mix-blend-mode: normal; filter: sepia(.18) brightness(.82); }
   /* Only the graph layer changes. Its photo cutouts stay in color. */
   [data-tone=night] .reader .ink-detail:has(.noise-samples) img:first-child {
     mix-blend-mode: normal;
@@ -695,7 +719,7 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   .not-found { grid-template-columns: 1fr; }
 }
 
-/* Keep the pen drawings at the outside edge of each column. */
+/* Keep the pen drawings beside the central timeline. */
 .mind-sketch { display: none; }
 @media screen and (forced-colors: none) {
   #mind-posts {
@@ -708,21 +732,249 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
     top: 50%;
     transform: translateY(-50%);
     color: var(--ink);
-    opacity: .69;
+    opacity: .88;
   }
-  .mind-sketch .solid { fill: var(--paper); }
-  .mind-sketch .brass { color: var(--accent); }
-  [data-tone=night] .mind-sketch .brass { color: var(--gold); }
   a:is(:hover, :focus-visible) .mind-sketch { opacity: 1; }
   @media (min-width: 641px) {
-    #mind-posts [data-side=left]:has(.mind-sketch) { padding-left: calc(var(--sketch) + 6px); }
-    #mind-posts [data-side=right]:has(.mind-sketch) { padding-right: calc(var(--sketch) + 6px); }
-    [data-side=left] .mind-sketch { left: 0; }
-    [data-side=right] .mind-sketch { right: 0; }
+    /* A print sits between its branch and the title it illustrates. */
+    #mind-posts .post-list { grid-auto-rows: minmax(36px, auto); row-gap: 6px; }
+    #mind-posts .post-row:has(.mind-sketch):not([hidden]) {
+      /* Keep each 300 × 216 cut inside its own half-step, even when a
+         one-line title follows three lines on the same side. */
+      min-height: calc(.72 * var(--sketch));
+      align-self: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    #mind-posts .post-row:has(.mind-sketch)::before { top: calc(50% - 6px); }
+    #mind-posts .post-row:has(.mind-sketch)::after { top: 50%; }
+    #mind-posts [data-side=left]:has(.mind-sketch) { padding-right: calc(var(--sketch) + 38px); }
+    #mind-posts [data-side=right]:has(.mind-sketch) { padding-left: calc(var(--sketch) + 38px); }
+    [data-side=left] .mind-sketch { right: 24px; }
+    [data-side=right] .mind-sketch { left: 24px; }
   }
   @media (max-width: 640px) {
     #mind-posts { --sketch: clamp(50px, 16vw, 74px); }
     #mind-posts .post-row:has(.mind-sketch) { padding-right: calc(var(--sketch) + 5px); }
     .mind-sketch { right: 0; stroke-width: 1.55; }
   }
+}
+
+/* One plate per landmark. The extra paper between stops fades the two
+   facing edges as they pass each other on the journey across the bay. */
+@media screen and (min-width: 940px) {
+  :root[data-tone] .city-track {
+    width: 100%;
+    background: none;
+    transform: translate3d(calc(-112% * var(--stop, 0)), 0, 0);
+  }
+  .city-leaf {
+    position: absolute;
+    inset: 0 -6%;
+    overflow: hidden;
+    transform: translateX(calc(100% * var(--index)));
+    mask-image: linear-gradient(to right, transparent, black 5.35% 94.65%, transparent);
+  }
+  .city-print {
+    position: absolute;
+    width: max(112cqw, 50cqh);
+    aspect-ratio: 1 / 2;
+    top: 66%;
+    left: var(--anchor);
+    transform: translate(calc(-1 * var(--anchor)), -66%);
+    background-color: var(--paper);
+    background-size: cover;
+    background-blend-mode: multiply;
+  }
+  [data-tone=night] .city-print { background-blend-mode: normal; }
+  .city-print > svg { display: block; width: 100%; position: absolute; inset: 0; }
+  .clock-face { fill: #442916; }
+  .clock-face .porcelain { fill: var(--paper); stroke: #8c6040; }
+  [data-tone=night] .clock-face { fill: #281d14; }
+  [data-tone=night] .clock-face .porcelain { fill: #f3cf95; stroke: #805232; }
+}
+
+/* A transparent wash beneath the printed strokes. Stop short of tinting
+   the reader's paper. The brush follows the real height of the sun. */
+@media screen and (min-width: 940px) and (forced-colors: none) {
+  [data-low-sun] .city-print::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: var(--sun-wash);
+    background: linear-gradient(transparent 12%, #d9795126 41%, #ffae4480 61%, #ffa1348a 65%, #dd834c45 69%, transparent 86%);
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  /* The far ridge, deck and waterline are traced in the 887 × 1774
+     bridge plate. Keep these two layers behind the moving ferry. */
+  @container (min-aspect-ratio: 1/5) {
+    [data-low-sun=dawn] .city-print[data-place=bridge][data-stock=day]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        url('../images/bay/low-sun.svg') 55.88% calc(56.45% + 5.47% * var(--sun-wash)) / 14.66% auto no-repeat,
+        url('../images/bay/morning-water.svg') 55.8% 74.68% / 13.53% auto no-repeat;
+      clip-path: polygon(46% 54.55%, 63% 57.5%, 63% 60.55%, 60% 60.75%,
+        58% 61%, 55.8% 61.25%, 53% 61%, 50% 61.25%, 46% 61.4%,
+        46% 64.95%, 63% 64.95%, 63% 79%, 46% 79%);
+      opacity: min(1, calc(4 * var(--sun-wash)));
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+  }
+  [data-low-sun=dawn] .city-print::before {
+    background: linear-gradient(transparent 16%, #b1644d23 37%, #ee936872 56%, #ffdc8872 64%, #ecaf7c32 70%, transparent 85%);
+  }
+  [data-tone=night][data-low-sun] .city-print::before {
+    mix-blend-mode: screen;
+    opacity: calc(.41 * var(--sun-wash));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) .light-trigger[aria-busy=true] svg {
+    animation: turn-light 1.15s ease-in-out both;
+  }
+  @keyframes turn-light {
+    60% { transform: rotate(28deg); opacity: .58; }
+  }
+  /* Wait for the snapshot to lift. Animating under it used to hide
+     most of the sequence, then switch the last few lamps on at once. */
+  :root[data-twilight=night]:not([data-still]) :is(.lantern, .rooms) {
+    opacity: 0;
+  }
+  :root[data-tone=night]:not([data-twilight], [data-still]) .rooms {
+    transition: opacity 480ms ease-out;
+  }
+  :root[data-tone=night]:not([data-twilight], [data-still]) .lantern {
+    transition: opacity 360ms ease-out calc(65ms + var(--lamp) * 52ms);
+  }
+}
+
+/* The short waterfront has its own horizon. Keep the sky above the
+   promenade and clip the sun to the East Bay hills in the day print. */
+@media screen and (max-width:939px) and (min-height:441px) and (forced-colors:none) {
+  [data-low-sun] .strand::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(transparent 11%, #b965461a 28%, #ee945b57 44%, #ffcc674d 58%, #e486461f 69%, transparent 81%);
+    mix-blend-mode:multiply;
+    opacity:var(--sun-wash);
+  }
+  [data-low-sun=evening] .strand::before {
+    background:linear-gradient(transparent 8%, #d9764a2b 30%, #e172365c 43%, #ffac4a74 60%, #de783f33 70%, transparent 83%);
+  }
+  [data-low-sun][data-tone=night] .strand::before {
+    mix-blend-mode:screen;
+    opacity:calc(.39 * var(--sun-wash));
+  }
+  [data-low-sun] .strand[data-stock=day]::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:url('../images/bay/low-sun.svg') 20.3% calc(5% + 39% * var(--sun-wash)) / 8.2873% auto no-repeat;
+    clip-path:polygon(17% 0, 27% 0, 27% 41%, 24.2% 40.4%, 23% 40.1%, 22.6% 39.7%, 21.7% 40.3%, 20.4% 41.2%, 17% 40.6%);
+    opacity:min(1, calc(4 * var(--sun-wash)));
+    mix-blend-mode:multiply;
+  }
+  [data-low-sun=evening] .strand[data-stock=day]::after {
+    background-position-x:45%;
+    clip-path:polygon(40% 0, 51% 0, 51% 41%, 48% 42%, 45% 39.5%, 43% 41%, 40% 41%);
+  }
+}
+
+/* Leave a little unprinted paper behind the two names where the skyline
+   crosses them. Follow the text width when the longer lifts wrap. */
+[data-tone=night] .lift-step {
+  color: var(--ink);
+  text-shadow: none;
+  background: radial-gradient(ellipse closest-side,
+    color-mix(in srgb, var(--paper) 90%, transparent) 30%, transparent);
+}
+/* The rising sun is across the bay. In the evening the western skyline
+   cuts into the disc first. Trace the roofs in the clock plate itself. */
+@media screen and (min-width: 940px) and (forced-colors: none) {
+  @container (min-aspect-ratio: 1/4) {
+    [data-low-sun=evening] .city-print[data-place=clock][data-stock=day]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      opacity: min(1, calc(4 * var(--sun-wash)));
+      background: url('../images/bay/low-sun.svg') calc(73% + 3.5% * var(--sun-wash)) calc(35.5% + 12.6% * var(--sun-wash)) / 14.66% auto no-repeat;
+      clip-path: polygon(63.9% 30%, 81% 30%, 81% 42.25%, 80.15% 42.45%,
+        80.15% 47.9%, 79% 47.82%, 79% 47.5%, 75.6% 47.32%, 74.7% 47.32%, 74.7% 45.05%, 73.55% 45%,
+        73.3% 44.78%, 72% 44.78%, 71.4% 44.93%, 70% 44.93%,
+        69.65% 45.18%, 69.65% 46.92%, 68.4% 46.92%, 68.4% 47.36%,
+        66.4% 47.25%, 65.2% 47.47%, 65.2% 48.95%, 63.9% 49.15%);
+    }
+  }
+}
+@media screen and (min-width: 940px) and (forced-colors: none) {
+  [data-low-sun=evening] .city-print[data-place=clock][data-stock=day]::before {
+    background-image: url('../images/bay/western-light.svg'), linear-gradient(transparent 12%, #d9795126 41%, #ffae4480 61%, #ffa1348a 65%, #dd834c45 69%, transparent 86%);
+    background-size: 100% 100%;
+  }
+}
+
+.gym-station[data-rep] picture::before, .gym-station[data-rep] picture img { visibility: hidden; }
+.gym-station picture canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+[data-tone=night] .gym-station .rep-ink { filter: url(#lift-ink) brightness(1.13); }
+
+/* Let the bay run through the empty half-lines of the indexes.
+   Protect the letters locally so the scenery can stay fixed on scroll. */
+@media screen and (min-width: 940px) and (forced-colors: none) {
+  .portfolio:not(:has(.writing-page.reading:not([hidden]))) {
+    isolation: isolate;
+    .city-margin {
+      z-index: -1;
+      width: max(50% - 235px, min(40vw, 49svh));
+      mask-image: linear-gradient(to var(--inside), black 10%, #000c 32%, #0006 57%, #0003 79%, transparent);
+    }
+    /* When the plate is taller than its window is wide, use the
+       spare ink outside the crop to move both landmarks out of the type. */
+    .city-print {
+      --shift: min(4vw, max(0px, 25cqh - 45cqw), max(0px, 59cqw - 142px));
+    }
+    .west .city-print[data-place=bridge] { left: calc(var(--anchor) - var(--shift)); }
+    .east .city-print[data-place=clock] { left: calc(var(--anchor) + var(--shift)); }
+    .masthead, .site-footer {
+      position: relative;
+      isolation: isolate;
+    }
+    .masthead::before, .site-footer::before {
+      content: "";
+      position: absolute;
+      inset: 0 -6px;
+      z-index: -1;
+      background: var(--paper);
+      box-shadow: 0 0 28px 9px var(--paper);
+      filter: blur(11px);
+      pointer-events: none;
+    }
+    [data-section=body] .city-margin {
+      /* The heatmap needs an uninterrupted scale along both edges. */
+      mask-image: linear-gradient(to var(--inside), black, #000b calc(50vw - var(--content) / 2 - 64px), #0002 calc(50vw - var(--content) / 2), transparent);
+    }
+    .post-meta { color: color-mix(in srgb, var(--muted) 84%, var(--ink)); }
+    .post-row :is(.post-meta, h3, p), .masthead, .site-footer {
+      text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper),
+                   0 0 9px var(--paper), 0 0 13px var(--paper);
+    }
+  }
+}
+@media screen and (min-width: 940px) and (max-width: 1190px) and (forced-colors: none) {
+  .portfolio:not(:has(.writing-page.reading:not([hidden]))) { --content: clamp(700px, 70vw, 824px); }
 }

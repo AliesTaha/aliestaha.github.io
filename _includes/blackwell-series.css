@@ -1,0 +1,72 @@
+/* One viewBox keeps the shuttle thread continuous, even at fractional widths.
+   Anchors span both the cuts and their letterpress captions. */
+.reader .folio:has(.loom)::before { display: none; }
+.reader .series.loom {
+  --mind-metal: var(--gold, #88441e);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  position: relative;
+  align-items: stretch;
+  gap: 0;
+  max-width: 510px;
+  margin: 20px auto 0;
+}
+.reader .loom svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  position: absolute;
+  inset: 0 0 auto;
+  color: var(--accent);
+  pointer-events: none;
+}
+.reader .loom .loom-here { color: var(--mind-metal); }
+.reader .series.loom a {
+  display: flex;
+  flex-direction: column;
+  justify-content: start;
+  text-decoration: none;
+  position: relative;
+  min-width: 0;
+  padding: 0 0 10px;
+  font-size: clamp(15px, 3.8vw, 18px);
+  color: var(--accent);
+  line-height: 1.18;
+}
+.reader .series.loom a::before {
+  content: "";
+  width: 100%;
+  aspect-ratio: 17 / 12;
+}
+.reader .loom a span {
+  display: block;
+  margin-top: 5px;
+  font-size: .86em;
+  font-style: italic;
+  color: var(--muted);
+}
+.reader .series.loom a:is(:hover, :focus-visible, [aria-current]),
+.reader .series.loom a:is(:hover, :focus-visible, [aria-current]) span { color: var(--mind-metal); }
+.reader .loom a[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  height: 2px;
+  bottom: 1px;
+  border-block: 1px solid;
+  transform: rotate(-1.5deg);
+}
+.reader .series.loom a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+@media (max-width: 640px) {
+  .reader .series.loom { margin-top: 16px; }
+  .reader .folio:has(.loom) { margin-block: 16px; }
+}
+@media (forced-colors: active) {
+  .reader .series.loom { --mind-metal: LinkText; }
+  .reader .loom svg, .reader .series.loom a::before { display: none; }
+  .reader .series.loom a { text-decoration: underline; }
+}
+@media print {
+  .reader .series.loom { display: none; }
+}

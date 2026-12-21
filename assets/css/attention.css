@@ -1,0 +1,226 @@
+.reader .prose {
+.botany {
+  --nut: var(--gold, #844122);
+  --rind: color-mix(in srgb, var(--ink) 42%, transparent);
+  --grain: repeating-linear-gradient(120deg, currentColor 0 1px, transparent 1px 4px);
+  font-size: 20px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.botany :where(h1, h2, h3, p, dl, dd, ol, li, input, button, select) { margin: 0; padding: 0; font: inherit; }
+.botany button, .botany select {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--nut);
+  cursor: pointer;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.botany button { min-width: 44px; font-size: 22px; }
+.botany button[aria-disabled=true] { opacity: .43; cursor: default; }
+.bot-crown {
+  position: relative;
+  max-width: 680px;
+  margin: 20px auto 10px;
+  height: clamp(340px, 64vw, 404px);
+}
+.bot-oak {
+  position: absolute;
+  inset: 0 25%;
+  width: 50%;
+  height: 100%;
+  overflow: visible;
+  color: var(--ink);
+}
+.bot-oak .bot-current, .bot-oak:not(:has(.bot-current)) .bot-chosen { color: var(--nut); stroke: currentColor; }
+.bot-leader { stroke-width: 1; }
+.bot-crown ol { list-style: none; }
+.bot-crown li {
+  position: absolute;
+  width: 24%;
+  top: calc(86% - var(--node) * 12%);
+  transform: translateY(-50%);
+  text-align: right;
+}
+.bot-crown li:nth-child(even) { right: 0; text-align: left; }
+.bot-crown a {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 48px;
+  text-decoration: none;
+  font-size: 20px;
+  line-height: 1.05;
+  padding: 3px;
+  text-wrap: balance;
+}
+.bot-crown a small { font-size: .8em; color: var(--muted); font-style: italic; margin-top: 4px; }
+.bot-crown a:hover { color: var(--nut); }
+.bot-crown a.bot-current, .bot-crown:not(:has(.bot-current)) a[aria-current] {
+  color: var(--nut);
+  span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .15em; }
+}
+@container (width >= 11lh) {
+  .bot-crown a { position: relative; }
+  .bot-crown a::before { content: ""; position: absolute; inset: 0 -24px 0 0; }
+  .bot-crown li:nth-child(even) a::before { inset: 0 0 0 -24px; }
+}
+.botany input { cursor: pointer; color: var(--nut); appearance: none; min-width: 0; width: 100%; height: 44px; background: transparent; }
+.botany .bot-note { margin: 8px auto 0; max-width: 62ch; font-size: 16px; line-height: 1.38; color: var(--muted); text-align: center; text-wrap: balance; }
+.botany h2 { font-size: 30px; line-height: 1.14; letter-spacing: -.015em; margin-bottom: 10px; }
+.botany h2 i { font-size: .76em; color: var(--nut); margin-left: .45em; }
+.bot-pair { border-top: 1px solid var(--rind); margin: 32px auto 40px; padding-top: 20px; max-width: 62ch; }
+.bot-choose { display: flex; gap: 15px; align-items: center; justify-content: center; margin-top: 18px; }
+.bot-choose em { flex: none; }
+.bot-choose select { border-block: 1px solid var(--line); min-width: 0; width: 140px; padding: 3px 6px; }
+.bot-choose select option { color: var(--ink); background: var(--paper); }
+.bot-key span { display: inline-block; }
+.bot-key span::before {
+  content: '';
+  display: inline-block;
+  margin-right: 5px;
+  width: 9px;
+  height: .8em;
+  vertical-align: -.04em;
+  background: var(--grain);
+  color: var(--nut);
+}
+.bot-key span + span::before { background: currentColor; color: var(--ink); }
+.bot-models .bot-model { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
+.bot-models header, .bot-models dl, .bot-layer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.bot-models h3 { font-size: 28px; line-height: 1.1; letter-spacing: -.015em; }
+.bot-models dl { text-align: right; font-size: 18px; gap: clamp(10px, 5vw, 52px); }
+.bot-models dt { font-size: 15px; font-style: italic; color: var(--muted); }
+.bot-section {
+  position: relative;
+  margin: 11px 2px;
+  height: 44px;
+  container-type: inline-size;
+  --space: min(.4vw, 2px);
+}
+.bot-rings { display: flex; gap: var(--space); padding-block: 7px; height: 100%; }
+[data-model=gpt] .bot-section { --space: 4px; }
+.bot-rings span { flex: 1; min-width: 0; background: var(--ink); }
+.bot-rings .bot-full { background: var(--grain); color: var(--nut); }
+.bot-rings .bot-position { position: relative; }
+.bot-rings .bot-position::before, .bot-rings .bot-position::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+}
+.bot-rings .bot-position::before { bottom: 100%; border-top-color: var(--nut); }
+.bot-rings .bot-position::after { top: 100%; border-bottom-color: var(--nut); }
+/* Native range endpoints sit half a thumb inside the track. Match
+   the thumb to a layer so each notch lands in the middle of its bar. */
+.bot-section input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  border: 0;
+  --bar: calc((100cqw + var(--space)) / var(--layers) - var(--space));
+}
+.bot-section:has(input:focus-visible) { outline: 2px solid var(--nut); outline-offset: 3px; }
+.bot-section input::-webkit-slider-thumb { appearance: none; width: var(--bar); height: 44px; border: 0; }
+.bot-section input::-moz-range-thumb { width: var(--bar); height: 44px; border: 0; }
+.bot-models .bot-layer { align-items: center; margin: -8px 0 2px; color: var(--nut); gap: 0; }
+.bot-layer span { margin-right: auto; font-size: 18px; }
+.bot-models p:last-child { color: var(--accent); font-size: 18px; text-wrap: pretty; }
+.bot-models p a { white-space: nowrap; }
+.bot-difference { margin: 27px 0 16px; font-style: italic; font-size: 23px; color: var(--nut); text-wrap: pretty; }
+.bot-pair details { font-size: 18px; }
+.bot-pair summary { cursor: pointer; padding-block: 8px; color: var(--accent); }
+.bot-pair details p { margin-top: .5em; }
+.botany footer { padding-top: 8px; border-top: 1px solid var(--line); }
+.botany footer a:last-child { white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) & .bot-oak [data-wood] { transition: opacity .24s, color .24s; }
+}
+@media (max-width: 590px) {
+  .botany { font-size: 18px; }
+  .botany :is(nav, footer), .botany .bot-note { font-size: 15px; }
+  .bot-crown { height: clamp(298px, 75vw, 350px); }
+  .bot-crown li { width: 25%; }
+  .bot-crown a { font-size: clamp(16px, 4vw, 19px); line-height: 1.08; padding: 0; }
+  .bot-crown a small { font-size: max(14px, .86em); }
+  .bot-oak { inset-inline: 26%; width: 48%; }
+  .botany h2 { font-size: 26px; }
+  .botany h2 i { display: block; margin: 4px 0 0; }
+  .bot-choose { gap: 8px; }
+  .bot-choose select { font-size: 17px; padding: 1px; }
+  .bot-models header { align-items: flex-end; }
+  .bot-models h3 { font-size: 22px; }
+  .bot-models dl { font-size: 16px; gap: 12px; }
+  .bot-section { --space: 1px; }
+  [data-model=gpt] .bot-section { --space: 3px; }
+  .bot-models dd { white-space: nowrap; }
+  .bot-layer span { font-size: 16px; }
+  .bot-models p:last-child { font-size: 17px; }
+}
+/* Keep the densest strip on whole pixels on the smallest phones.
+   Each layer gets two pixels of ink plus one gap between neighbors. */
+@media (max-width: 340px) {
+  .bot-section { max-width: calc(93 * 3px - 1px); margin-inline: auto; }
+}
+/* Give enlarged labels room. On narrow columns the same links follow
+   the drawing in reading order. */
+.bot-plant, .bot-pair { container-type: inline-size; }
+.bot-crown { min-height: 10.9lh; }
+.bot-models header, .bot-models dl { flex-wrap: wrap; }
+.bot-models dl { margin-inline-start: auto; }
+@container (width < 11lh) {
+  .bot-crown { height: auto; }
+  .bot-oak { display: block; position: static; margin: auto; width: min(72%, 240px); height: auto; }
+  .bot-crown li:nth-child(n) { width: auto; position: static; transform: none; text-align: start; }
+  .bot-crown a {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .bot-crown a small { flex: none; }
+  .bot-choose { flex-direction: column; }
+  .bot-choose select { width: 100%; }
+}
+@media (forced-colors: active) {
+  .botany { --paper: Canvas; --ink: CanvasText; --nut: LinkText; }
+  .bot-rings, .bot-key span::before { forced-color-adjust: none; }
+  .bot-key span + span::before { background: linear-gradient(CanvasText, CanvasText); }
+  .bot-section:has(input:focus-visible) { outline-color: Highlight; }
+}
+@media print {
+  .botany { --paper: white; --ink: black; --nut: #874719; --muted: #444; --accent: #333; color: black; font-size: 13pt; }
+  .botany :is(.bot-layer, .bot-choose, .bot-section input), .botany + .city-view { display: none; }
+  .botany .bot-models .bot-model[hidden] { display: block !important; }
+  .botany :is(.bot-model, .bot-plant .bot-crown) { break-inside: avoid; }
+  .bot-oak [data-wood] { opacity: 1; color: black; }
+  .bot-rings { print-color-adjust: exact; }
+  .bot-position::before, .bot-position::after { visibility: hidden; }
+}
+
+}
+
+.reader .branch-links, .reader .bot-guide { display:flex; gap:1em; justify-content:center; font-size: .83em; font-style:italic; color:var(--gold, #88411f); }
+.reader .branch-links { justify-content:space-between; align-items:baseline; margin-bottom:1em; }
+.reader .branch-links a:first-child { white-space:nowrap; }
+.reader .branch-links a + a { text-align:right; text-wrap:balance; }
+.reader .bot-model h3 a { white-space:nowrap; }
+.reader .bot-model h3 a::after { content:"↑"; display:inline-block; margin-left:.3em; font-size:.85em; color:var(--nut); }
+@media (any-pointer: coarse) {
+  .reader :is(.branch-links, .bot-guide) a, .reader .bot-model h3 a { position:relative; }
+  .reader :is(.branch-links, .bot-guide) a::before, .reader .bot-model h3 a::before {
+    content:"";
+    position:absolute;
+    inset:calc(50% - 22px) 0 auto;
+    min-width:44px;
+    height:44px;
+  }
+}
+.reader .bot-crown a { text-decoration:none; }
+.reader .bot-crown [data-wood] { cursor:pointer; }
+.reader .prose .botany p { margin: .5em 0; white-space:normal; }
