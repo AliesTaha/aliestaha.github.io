@@ -1,0 +1,728 @@
+/* Light belongs to the page, independent of the boat's position. */
+/* Reserve the switch as the deferred scripts load, without a dead button. */
+@media screen {
+  :root[data-tone] .site-header .light-control[hidden] {
+    display: block !important;
+    visibility: hidden;
+  }
+}
+.light-control {
+  position: relative;
+  align-self: center;
+  width: 24px;
+  height: 20px;
+  color: var(--accent);
+  font-style: normal;
+  z-index: 12;
+}
+.light-trigger {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  position: absolute;
+  inset: -9px -7px;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.site-footer { position: relative; align-items: center; gap: 8px; }
+.light-options {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  font: italic 15px/1.3 var(--book);
+  color: inherit;
+  background: none;
+  padding: 8px 3px;
+  margin-block: -8px;
+  cursor: pointer;
+  border: 0;
+}
+.light-options:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--ink); }
+.light-options[aria-expanded=true] svg { transform: rotate(180deg); }
+.light-options svg { margin-left: 2px; }
+#lighting {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  width: min(224px, 100%);
+  max-height: calc(100svh - 92px);
+  overflow: auto;
+  background: var(--paper);
+  padding: 14px 16px 16px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 26px #180d0021;
+  border-radius: 6px;
+}
+#lighting fieldset { border: 0; margin: 0; padding: 0; }
+#lighting legend { font-size: 19px; margin-bottom: 6px; }
+#lighting label { display: flex; align-items: center; cursor: pointer; gap: 10px; min-height: 38px; }
+#lighting input { accent-color: var(--gold, var(--accent)); margin: 0; }
+#lighting small {
+  display: block;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: italic 14px/1.28 var(--book);
+}
+html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
+:root[data-tone=night] {
+  color-scheme: dark;
+  --paper: #201d1a;
+  --ink: #e9dfd1;
+  --muted: #bbb1a4;
+  --line: #514b44;
+  --soft: #2d2925;
+  --accent: #d8ccbc;
+  --gold: #dcb37e;
+}
+[data-tone=night] :is(.light-trigger, .wordmark, .city-boat, .filter-button[aria-pressed=true]) {
+  color: var(--gold);
+}
+[data-tone=night] .post-row::before { background: var(--gold); }
+[data-tone=night] .city-track {
+  background-blend-mode: normal;
+  background-image: url('../images/midnight/bay.webp');
+}
+@media (min-width: 940px) {
+  [data-tone=night] .city-margin {
+    opacity: .61;
+    mask-image: linear-gradient(to var(--inside), black 12%, #000e 45%, #0006 76%, transparent);
+  }
+}
+[data-tone=night] .filter-button .engraving { mix-blend-mode: lighten; opacity: .72; }
+[data-tone=night] .filter-button:is([aria-pressed=true], :focus-visible, :hover) .engraving {
+  opacity: 1;
+}
+[data-tone=night] [data-filter=mind] { --engraving: url('../images/midnight/mind.webp'); }
+[data-tone=night] [data-filter=soul] { --engraving: url('../images/midnight/soul.webp'); }
+[data-tone=night] [data-filter=body] { --engraving: url('../images/midnight/body.webp'); }
+[data-tone=night] .reader .hljs-keyword, [data-tone=night] .reader .hljs-class { color: #f0b883; }
+[data-tone=night] .reader .hljs-string, [data-tone=night] .reader .hljs-comment { color: #b4d29f; }
+[data-tone=night] .reader .hljs-number { color: #a9caff; }
+
+@media (max-width: 640px) {
+  [data-tone=night] [data-filter=mind] { --engraving: url('../images/midnight/small/mind.webp'); }
+  [data-tone=night] [data-filter=soul] { --engraving: url('../images/midnight/small/soul.webp'); }
+  [data-tone=night] [data-filter=body] { --engraving: url('../images/midnight/small/body.webp'); }
+}
+
+/* No loose clock face, lights or reflections while the drawings load. */
+:root[data-tone] :is(.city-track, .city-view, .shore, .engraving):not([data-ink]) > svg {
+  display: none;
+}
+
+[data-ink=loading] { visibility: hidden; }
+/* Tiny details registered to each 420-unit square. A single stroke on
+   arrival. The apartment and bridge lights stay on even in still mode. */
+.filter-button .engraving { position: relative; }
+.pen-work {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #78512e;
+}
+[data-tone=night] .pen-work { color: #fff0cd; }
+.pen-work .pinholes { stroke: #efbf78; opacity: .88; }
+:root:not([data-tone=night]) .pinholes,
+:root:not([data-tone=night]) .on-charcoal,
+[data-tone=night] .on-cream { display: none; }
+.pen-work :is(.steam, .inscription, .gulls) { opacity: 0; }
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root:not([data-still]) [aria-pressed=true] .inscription path {
+    opacity: 0;
+    stroke-dasharray: 1;
+    animation: write-curve 1400ms 140ms ease-in-out backwards;
+  }
+  :root:not([data-still]) [aria-pressed=true] .inscription { opacity: 1; }
+  :root:not([data-still]) [aria-pressed=true] .steam { animation: steam 3100ms 90ms ease-out backwards; }
+  :root:not([data-still]) [aria-pressed=true] .gulls {
+    animation: homing 3800ms 190ms ease-in-out backwards;
+  }
+  @keyframes write-curve {
+    from { stroke-dashoffset: 1; opacity: 0; }
+    25% { opacity: .84; }
+    70% { stroke-dashoffset: 0; opacity: 1; }
+    to { opacity: 0; stroke-dashoffset: 0; }
+  }
+  @keyframes steam {
+    from { transform: translateY(6px); opacity: 0; }
+    28% { opacity: .7; }
+    to { transform: translate(6px, -38px); opacity: 0; }
+  }
+  @keyframes homing {
+    from { transform: translate(-14px, 2px); opacity: 0; }
+    30% { opacity: .78; }
+    to { transform: translate(52px, -25px); opacity: 0; }
+  }
+}
+@media print, (forced-colors: active) {
+  .pen-work { display: none; }
+}
+
+/* A wide print for the screens where the two margins would meet. */
+.shore, .shore svg { display: none; }
+@media (max-width: 939px) {
+  .portfolio .city-margin, [data-tone=night] .city-margin { display: none; }
+}
+@media (max-width: 939px) and (min-height: 441px) {
+  .shore {
+    display: block;
+    grid-column: 1 / -1;
+    pointer-events: none;
+    position: relative;
+    overflow: hidden;
+    order: 3;
+    height: 23vw;
+    margin-block: -20px -5px;
+    margin-inline: calc(50% - min(50vw, 470px));
+    background: url('../images/bay-bridge.webp') center 49% / 100% auto no-repeat;
+    mix-blend-mode: multiply;
+    mask-image: linear-gradient(transparent, black 18% 74%, transparent);
+  }
+  [data-tone=night] .shore {
+    background-image: url('../images/midnight/shore.webp');
+    mix-blend-mode: lighten;
+  }
+  [data-tone=night] .shore svg {
+    display: block;
+    position: absolute;
+    width: 100%;
+    top: 49%;
+    transform: translateY(-49%);
+  }
+  [data-tone=night] .shore.away svg { display: none; }
+}
+@media (max-width: 640px) and (max-resolution: 1.5dppx) and (min-height: 441px) {
+  [data-tone=night] .shore { background-image: url('../images/midnight/shore-small.webp'); }
+}
+@media (max-width: 640px) and (min-height: 441px) {
+  .intro { display: contents; }
+  .portfolio .site-header {
+    order: -1;
+    padding-block: 14px 10px;
+  }
+  .portfolio .site-header nav { font-size: clamp(15px, 4.2vw, 17px); }
+  .shore {
+    order: 0;
+    height: 23vw;
+    margin: -5px -15px 4px;
+  }
+  .intro-copy {
+    padding-bottom: 5px;
+    font-size: clamp(15px, 4.1vw, 18px);
+  }
+  .writing-heading { --window: clamp(62px, min(23vw, 10.9svh), 100px); }
+}
+
+/* Soul: a little warmth in the ink, the headlands at the foot of the page. */
+[data-tone=night] .post-journal { color: #e9dfd1; }
+[data-tone=night] .post-journal :is(.back-link, .post-byline) { color: var(--muted); }
+[data-tone=night] .post-journal :is(h1, h2),
+[data-tone=night] .post-journal .post-body > p:first-child:not(:only-child)::first-letter {
+  color: var(--gold);
+}
+[data-tone=night] .post-journal del { text-decoration-color: var(--gold); }
+[data-tone=night] .city-view {
+  background: url('../images/midnight/shore.webp') center / cover no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent),
+              linear-gradient(transparent, black 16% 77%, transparent);
+  mask-composite: intersect;
+  filter: none;
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+[data-tone=night] [data-section=soul] .city-view {
+  background-image: url('../images/midnight/gate.webp');
+  position: relative;
+  overflow: hidden;
+  background-position: center 64%;
+  opacity: .9;
+  mix-blend-mode: lighten;
+}
+.city-view svg { display: none; }
+[data-tone=night] .city-view:not(.away) svg {
+  display: block;
+  width: 100%;
+  position: absolute;
+  top: 64%;
+  transform: translateY(-64%);
+}
+
+.day-dial, .harbour { display: none; }
+@media (min-width: 940px) {
+  .harbour .fine-lines { opacity: .72; }
+  /* The track always fills at least 1.5 times its own height. The top
+     offset is the same focal point as the underlying cover image. */
+  [data-tone=day] .day-dial,
+  [data-tone=night] .harbour {
+    display: block;
+    position: absolute;
+    width: 100%;
+    height: auto;
+    top: 42%;
+    transform: translateY(-42%);
+  }
+}
+
+#lighting .motion-setting { font-size: 15px; margin-bottom: -8px; }
+:is(.harbour, .shore, .city-view) .tide { opacity: .46; }
+:is(.harbour, .shore, .city-view) .stars { opacity: .65; }
+@media (prefers-reduced-motion: reduce) {
+  #lighting .motion-setting { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tone=night]:not([data-still]) .tide {
+    animation: ripple 5.2s ease-in-out infinite alternate;
+  }
+  [data-tone=night]:not([data-still]) .tide.ebb { animation-duration: 3.3s; animation-delay: -4.5s; }
+  [data-tone=night]:not([data-still]) .tide.return { animation-duration: 4.3s; animation-delay: -2.7s; }
+  [data-tone=night]:not([data-still]) .stars { animation: pinlight 11s ease-in-out infinite; }
+  [data-tone=night]:not([data-still]) .stars.late { animation-delay: -7s; animation-duration: 15s; }
+  @keyframes ripple {
+    0% { transform: translate(-3px, -1px); opacity: .05; }
+    28% { opacity: .72; }
+    57% { opacity: .25; }
+    86% { opacity: .65; }
+    100% { transform: translate(4px, 1.4px); opacity: .22; }
+  }
+  @keyframes pinlight {
+    0%, 100% { opacity: .38; }
+    38% { opacity: .85; }
+    72% { opacity: .2; }
+  }
+}
+
+/* A dark ledger. Training marks are warm, skipped days are quiet and
+   missing intervals keep their pen hatching. */
+[data-tone=night] .health-page {
+  --health-accent: #e2b779;
+  --health-muted-accent: #a8967f;
+}
+[data-tone=night] .log-key span:not([class]),
+[data-tone=night] .log-day:not(.trained, .unknown, [data-gap]) { --cell: #48423c; }
+[data-tone=night] .trained { --cell: #d2ae7d; }
+[data-tone=night] :is(.log-key .gap, .log-day[data-gap]) {
+  --cell: repeating-linear-gradient(135deg, transparent 0 2px, #978269 2.25px 3px, transparent 3.25px 3.5px) var(--wash, #352f29);
+}
+[data-tone=night] .log-day.in-gap { --wash: #645240; }
+[data-tone=night] .log-day.trained.linked:not(.published)::before {
+  background: radial-gradient(circle, var(--paper) 0 1.5px, transparent 2px), var(--cell);
+}
+[data-tone=night] .post-preview { --surface: var(--soft); box-shadow: 0 4px 16px #08060455; }
+[data-tone=night] :is(.lifting-axis-label, .lifting-empty) { fill: var(--muted); }
+[data-tone=night] .strength-ema { stroke: var(--health-muted-accent); }
+[data-tone=night] .gym-architecture { color: var(--gold); opacity: .85; }
+[data-tone=night] .gym-view { opacity: 1; }
+[data-tone=night] .health-body-map::before {
+  background-image: url('..//images/midnight/shore.webp');
+  mix-blend-mode: lighten;
+  opacity: .56;
+}
+[data-tone=night] .health-body-figure { mix-blend-mode: normal; }
+[data-tone=night] .health-body-portrait {
+  mix-blend-mode: normal;
+  clip-path: none;
+  filter: url(#lift-ink);
+}
+[data-tone=night] .health-figure .gym-architecture { opacity: .52; }
+[data-tone=night] .gym.examining .gym-view { opacity: 0; }
+[data-tone=night] .gym.examining::before {
+  background-image: url('../images/midnight/shore.webp');
+  mix-blend-mode: lighten;
+  opacity: .65;
+  mask-image: linear-gradient(to right, transparent, #0006 12%, black 27%, #0004 47% 53%, black 73%, #0006 88%, transparent);
+}
+[data-tone=night] .health-body-points { stroke: var(--paper); stroke-width: 3; }
+[data-tone=night] .health-heart-pulse { fill: var(--paper); }
+/* The station is transformed as a unit. Cut the paper out at the
+   image itself so a new compositing layer never reveals a square. */
+[data-tone=night] .gym-station picture {
+  position: absolute;
+  bottom: 0;
+  left: -5%;
+  width: 110%;
+  aspect-ratio: 1;
+}
+[data-tone=night] :is([data-gym-station=pullups], [data-gym-station=overhead]) picture {
+  left: -10%;
+  width: 120%;
+}
+[data-tone=night] .gym-station picture::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  clip-path: var(--ground);
+}
+[data-tone=night] .gym-station picture img {
+  left: 0;
+  width: 100%;
+  height: 100%;
+  filter: url(#lift-ink) brightness(1.13);
+}
+.gym .lift {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gym .lift:focus { outline: none; }
+.gym .lift:focus-visible .gym-station::after {
+  content: "";
+  position: absolute;
+  inset: 1% 2% 20%;
+  border-radius: 50% 50% 4px 4px / 42% 42% 4px 4px;
+  border: 2px solid var(--accent);
+  mask-image: linear-gradient(black 34%, transparent 88%);
+}
+@media (forced-colors: active) {
+  .gym .lift:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+[data-tone=night] .gym-architecture {
+  mask-image: linear-gradient(black 13%, #0007 31%, #0003 45%, transparent 75%);
+}
+
+/* Dusk lays down an ink wash from the sky to the water. The same edge
+   draws back at dawn. Static artwork, no per-frame canvas or filters. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-twilight] {
+    --wash-edge: url('../images/midnight/twilight.webp');
+  }
+  @media (max-width: 640px) {
+    :root[data-twilight] { --wash-edge: url('../images/midnight/twilight-compact.webp'); }
+  }
+  :root[data-twilight]::view-transition-group(root),
+  :root[data-twilight]::view-transition-old(root),
+  :root[data-twilight]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root[data-twilight=night]::view-transition-new(root),
+  :root[data-twilight=day]::view-transition-old(root) {
+    z-index: 1;
+    mask: var(--wash-edge) center bottom / 100% 260% no-repeat;
+    animation: twilight 740ms cubic-bezier(.36,.21,.36,.91) both;
+  }
+  :root[data-twilight=day]::view-transition-old(root) {
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(.64,.09,.64,.79);
+  }
+  @keyframes twilight {
+    from { mask-position: 50% 90%; }
+    to { mask-position: 50% 10%; }
+  }
+}
+
+[data-tone=night] .reader {
+  color: #e3d9cb;
+  --rule: #494139;
+}
+[data-tone=night] .reader :is(h1,h2,h3,h4) { color: var(--ink); }
+[data-tone=night] .reader :is(.running a, .chapters summary, .series [aria-current]) { color: var(--gold); }
+[data-tone=night] .reader :is(.running, .chapters) { border-color: var(--rule); }
+.reader .chapters summary::marker { font-size: .72em; }
+[data-tone=night] .reader .prose a:not(.enlarge) { text-decoration-color: #ae855b; }
+[data-tone=night] .reader .paper-edge { background: var(--gold); }
+[data-tone=night] .reader code { color: #eddbc4; }
+[data-tone=night] .reader blockquote { border-left-color: var(--gold); }
+[data-tone=night] .reader :is(.enlarge, .figure-window):not([data-ink]) img { background-color: var(--paper); }
+[data-tone=night] .reader :is(.enlarge img, video) {
+  outline: 1px solid var(--line);
+  outline-offset: 4px;
+}
+/* Match the chart inks after the per-source correction in reader.css.
+   The final stop matches the darkest paper. Keep true photos separate. */
+@media screen and (forced-colors: none) {
+  [data-tone=night] .reader [data-ink] { mix-blend-mode: lighten; }
+  [data-tone=night] .reader [data-ink]:not(.figure-window),
+  [data-tone=night] .reader .figure-window[data-ink] .enlargement { filter: url(#ink-copper); }
+  [data-tone=night] .reader .enlarge[data-ink] img { outline: none; }
+  /* Only the graph layer changes. Its photo cutouts stay in color. */
+  [data-tone=night] .reader .ink-detail:has(.noise-samples) img:first-child {
+    mix-blend-mode: normal;
+    filter: url(#ink-chalk) url(#ink-copper);
+  }
+  [data-tone=night] .reader .hljs-keyword,
+  [data-tone=night] .reader .hljs-class { color: #f0bc7a; }
+  [data-tone=night] .reader .hljs-string { color: #dbba8f; }
+  [data-tone=night] .reader .hljs-number { color: #ffdaaf; }
+  [data-tone=night] .reader .hljs-comment { color: #b9aa96; }
+  [data-tone=night] .reader .delta-comparison mark { color: #f7daa8; }
+  [data-tone=night] .reader .coach { color: var(--gold); }
+  [data-tone=night] .reader .seats .marked { background: var(--gold); }
+  [data-tone=night] .reader [data-key=blue] { --swatch: #e4bd86; }
+  [data-tone=night] .reader [data-key=rose] { --swatch: #996239; }
+  [data-tone=night] .reader [data-key=green] { --swatch: #a47d56; }
+  [data-tone=night] .reader [data-key=ochre] { --swatch: #80573d; }
+  [data-tone=night] .reader [data-key=teal] { --swatch: #c19467; }
+  [data-tone=night] .reader [data-key=purple] { --swatch: #dab47e; }
+}
+
+/* Preserve line positions when the reader changes lighting mid-article. */
+.reader figcaption { margin-top: 15px; }
+[data-tone=night] .reader dialog { color: var(--ink); border: 1px solid var(--line); }
+[data-tone=night] .reader dialog::backdrop { background: #120f0ded; }
+[data-tone=night] .reader dialog a { color: var(--gold); }
+.article-page .folio::before {
+  content: "";
+  display: block;
+  height: 58px;
+  margin: -4px auto 14px;
+  background: url('../images/mobile/window-mind.webp') center / contain no-repeat;
+  mix-blend-mode: multiply;
+}
+[data-tone=night] .article-page .folio::before {
+  background-image: url('../images/midnight/small/mind.webp');
+  mix-blend-mode: lighten;
+}
+@media (min-width: 940px) {
+  [data-tone=night] :is(.article-page, .writing:has(#mind-posts.reading)) .city-margin { opacity: .39; }
+}
+/* Shield the outside edge of the plate as it passes under the reading bar. */
+[data-tone=night] .reader .running.top {
+  box-shadow: -7px 0 var(--paper), 7px 0 var(--paper);
+}
+
+/* Use the print's coordinates here so the outlines travel with it. */
+.harbour .headlands {
+  clip-path: view-box polygon(954px 425px, 1490px 425px, 1464px 490px, 1358px 710px, 955px 702px);
+}
+.harbour .over-bay {
+  clip-path: view-box polygon(0 0, 624px 0, 621px 200px, 575px 211px, 547px 289px, 215px 305px, 211px 183px, 112px 190px, 111px 360px, 0 360px);
+}
+.harbour .at-pier {
+  clip-path: view-box polygon(0 508px, 91px 518px, 89px 646px, 0 654px);
+}
+.marine { opacity: .31; }
+.marine.high { opacity: .22; }
+.marine.low { opacity: .39; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-tone=night]:not([data-still]) .marine {
+    animation: rolling 76s ease-in-out infinite alternate;
+  }
+  [data-tone=night]:not([data-still]) .marine.high { animation-duration: 118s; animation-delay: -34s; }
+  [data-tone=night]:not([data-still]) .marine.low { animation-duration: 69s; animation-delay: -85s; }
+  @keyframes rolling {
+    0% { transform: translate(-112px, 12px); opacity: .07; }
+    34% { opacity: .32; }
+    68% { opacity: .21; }
+    100% { transform: translate(91px, -3px); opacity: .36; }
+  }
+}
+
+/* When the wash lifts, light the bridge first and then the length of the pier. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-twilight=night]:not([data-still]) .harbour :is(.cable-lights, .glass, .market, .quay) {
+    opacity: 0;
+  }
+  :root[data-tone=night]:not([data-twilight], [data-still]) .harbour :is(.cable-lights, .glass, .market, .quay) {
+    transition: opacity 620ms ease-out var(--arrival, 0ms);
+  }
+  .harbour .market { --arrival: 100ms; }
+  .harbour .glass { --arrival: 210ms; }
+  .harbour .quay { --arrival: 330ms; }
+}
+
+/* A sparse scattering of short fibres on both stocks. Keep the grain
+   underneath the content so it never touches diagrams or photographs. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  body {
+    --fibres: url('../images/midnight/paper.webp');
+    background-image: var(--fibres);
+  }
+  @media (max-width: 640px) {
+    .writing-heading { background-image: var(--fibres); }
+  }
+}
+
+/* Two broken lines behind the stern. The outer wake stays inside the rail. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) .city-boat[data-course] svg { overflow: visible; }
+  :root:not([data-still]) .city-boat[data-course] .wake {
+    transform-origin: 22px 22px;
+    animation: crossing 640ms ease-in-out both;
+  }
+  .city-boat[data-course=west] .wake { --direction: -1; }
+  @keyframes crossing {
+    from { opacity: 0; transform: scaleX(var(--direction, 1)) translateX(8px); }
+    28% { opacity: .95; }
+    68% { opacity: .52; }
+    to { opacity: 0; transform: scaleX(var(--direction, 1)) translateX(-9px); }
+  }
+}
+
+/* Honour the reader's own system inks. Encode training days by shape too. */
+@media (forced-colors: active) {
+  .city-margin, .shore, .city-view, .gym-architecture, .gym.examining::before,
+  .health-body-map::before,
+  .article-page .folio::before { display: none !important; }
+  .filter-button[aria-pressed=true], .log-periods [aria-pressed=true] {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  :root .filter-button .engraving {
+    --engraving: none;
+    background: none;
+    height: 1px;
+    width: 1px;
+  }
+  .portfolio .writing-heading { --window: 1px; }
+  .filter-button { min-height: 32px; }
+  .city-line::before { border-top: 1px solid CanvasText; }
+  :root .gym-station img, :root .health-body-figure {
+    mix-blend-mode: normal;
+    filter: none;
+  }
+  .log-key span::before, .log-day:not(.unknown)::before {
+    forced-color-adjust: none;
+    box-sizing: border-box;
+    border: 1px solid CanvasText;
+    background: Canvas !important;
+  }
+  .log-key .trained::before, .log-day.trained::before { background: CanvasText !important; }
+  .log-key .gap::before, .log-day[data-gap]::before {
+    background: repeating-linear-gradient(135deg, Canvas 0 2px, CanvasText 2px 3px) !important;
+  }
+  .log-day.published::after, .log-key .post-key::before {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border: 1px solid Canvas;
+    outline: 1px solid CanvasText;
+  }
+}
+
+/* Printing from the night edition still uses dark ink on a clean sheet.
+   Leave the original pixels in graphs, math illustrations and photographs. */
+@media print {
+  :root, :root[data-tone=night] {
+    color-scheme: light;
+    --paper: white;
+    --ink: #171410;
+    --accent: #241e18;
+    --gold: #433425;
+    --muted: #47423d;
+    --line: #b8b2ac;
+    --soft: #f3f1ef;
+  }
+  .city-margin, .city-view, .shore, .light-control, .light-settings, .site-header nav,
+  .site-footer, .article-page .folio::before, .post-journal .back-link,
+  .soul-back, .post-follow-up, .portfolio:has(.soul-reader:not([hidden])) .masthead {
+    display: none !important;
+  }
+  :root .reader, :root .post-journal, :root .reader :is(code, pre, [class*="hljs-"]) {
+    color: var(--ink) !important;
+  }
+  .reader :is(h1,h2,h3,h4), .post-journal .post-header { break-after: avoid; }
+  .reader :is(figure, img, video, table) { break-inside: avoid; }
+  .reader :is(pre,code) { overflow-wrap: anywhere; }
+  .reader :is(.scroll,pre) { overflow: visible; }
+  .reader table { width: 100%; overflow-wrap: anywhere; }
+}
+
+@media screen and (prefers-contrast: more) {
+  :root[data-tone=night] {
+    --ink: #fff9ed;
+    --muted: #e5dace;
+    --accent: #f8eee1;
+    --line: #9b9084;
+    --gold: #ffdda8;
+  }
+  [data-tone=night] :is(.reader, .post-journal) { color: var(--ink); }
+  [data-tone=night] .reader { --rule: var(--line); }
+  [data-tone=night] .post-summary h3 a { text-decoration: underline; }
+  [data-tone=night] .city-margin { opacity: .4; }
+}
+
+/* Give the towers a little more paper in portrait. The inner edge fades
+   out before the first letter, with the same measure in both lights. */
+@media (min-width: 940px) and (max-width: 1128px) and (max-aspect-ratio: 1/1) {
+  .portfolio { --content: clamp(720px, 73vw, 824px); }
+  .portfolio .city-margin {
+    width: calc((100% - var(--content)) / 2 + 12px);
+    mask-image: linear-gradient(to var(--inside), black 18%, #000d 47%, #0003 78%, transparent 94%);
+  }
+}
+
+/* A gull at the last numbered mooring. The brass plate carries the
+   visible number. Leave its text equivalent in the reading order. */
+.site-shell:has(> .not-found) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.not-found {
+  flex: 1;
+  max-width: none;
+  min-height: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  padding: clamp(18px, 5svh, 54px) 0;
+}
+.not-found .piling { width: min(94%, 345px, 48svh); color: var(--accent); }
+.not-found .eyebrow { position: absolute; clip-path: inset(50%); }
+.not-found h1 { font: italic clamp(35px, 6vw, 50px)/1.14 var(--book); margin: 14px 0 6px; }
+.not-found p:not(.eyebrow) { text-wrap: balance; margin: .25em 0 .9em; line-height: 1.35; }
+.not-found a { text-underline-offset: .23em; color: var(--gold, var(--accent)); }
+.not-found + .city-view { width: 100%; }
+@media (max-height: 790px) {
+  .site-shell:has(> .not-found) .site-header { padding-block: 17px; }
+  .not-found { padding-block: 18px; }
+  .not-found ~ .site-footer { padding-block: 15px calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 360px) and (max-width: 479px) {
+  .not-found .piling { width: 33svh; }
+  .not-found h1 { margin-top: 4px; font-size: 28px; }
+}
+@media (min-width: 480px) and (max-height: 440px) {
+  .not-found { grid-template-columns: 39% 61%; text-align: left; justify-items: start; }
+  .not-found .piling { grid-area: 1 / 1 / 4 / 2; align-self: center; width: 94%; }
+  .not-found h1 { margin-top: 0; }
+}
+@media (forced-colors: active) {
+  .not-found .eyebrow { position: static; clip-path: none; }
+  .not-found .piling { display: none; }
+  .not-found { grid-template-columns: 1fr; }
+}
+
+/* Keep the pen drawings at the outside edge of each column. */
+.mind-sketch { display: none; }
+@media screen and (forced-colors: none) {
+  #mind-posts {
+    --sketch: clamp(56px, 9vw, 82px);
+  }
+  .mind-sketch {
+    display: block;
+    position: absolute;
+    width: var(--sketch);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink);
+    opacity: .69;
+  }
+  .mind-sketch .solid { fill: var(--paper); }
+  .mind-sketch .brass { color: var(--accent); }
+  [data-tone=night] .mind-sketch .brass { color: var(--gold); }
+  a:is(:hover, :focus-visible) .mind-sketch { opacity: 1; }
+  @media (min-width: 641px) {
+    #mind-posts [data-side=left]:has(.mind-sketch) { padding-left: calc(var(--sketch) + 6px); }
+    #mind-posts [data-side=right]:has(.mind-sketch) { padding-right: calc(var(--sketch) + 6px); }
+    [data-side=left] .mind-sketch { left: 0; }
+    [data-side=right] .mind-sketch { right: 0; }
+  }
+  @media (max-width: 640px) {
+    #mind-posts { --sketch: clamp(50px, 16vw, 74px); }
+    #mind-posts .post-row:has(.mind-sketch) { padding-right: calc(var(--sketch) + 5px); }
+    .mind-sketch { right: 0; stroke-width: 1.55; }
+  }
+}

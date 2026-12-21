@@ -87,7 +87,7 @@
               {% assign station = lift[0] %}
               {% assign offset = forloop.index0 | modulo: 5 | times: -200 %}
               <button type="button" class="lift" id="strength-tab-{{ station }}" data-strength-tab="{{ station }}" aria-controls="strength-panel" aria-expanded="false">
-                <span class="gym-station" data-gym-station="{{ station }}" aria-hidden="true">
+                <span class="gym-station" style="--ground: url(#ground-{{ station }})" data-gym-station="{{ station }}" aria-hidden="true">
                   <svg class="gym-architecture" viewBox="0 0 200 300" fill="none" focusable="false">
                     <g clip-path="url(#gym-opening)">
                       <use class="gym-view" href="#gym-{% if forloop.index <= 5 %}bay{% else %}bridge{% endif %}" x="{{ offset }}"/>
@@ -95,8 +95,9 @@
                     <use href="#gym-frame"/>
                   </svg>
                   <picture>
-                    <source media="(max-width: 640px)" srcset="{{ '/assets/images/mobile/ink/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}">
-                    <img src="{{ '/assets/images/ink/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async" draggable="false">
+                    <source data-sketch media="not all" srcset="{{ '/assets/images/midnight/' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}">
+                    <source media="(max-width: 640px)" data-srcset="{{ '/assets/images/mobile/ink/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}">
+                    <img data-day="{{ '/assets/images/ink/strength-' | append: station | append: '.webp' | relative_url }}?v={{ site.asset_version }}" width="724" height="724" alt="" loading="lazy" decoding="async" draggable="false">
                   </picture>
                 </span>
                 <span class="lift-label">{{ lift[1] }}</span>

@@ -97,6 +97,11 @@
 
 /* Soul uses one full-width row per note. Its dot, stem and date share
    an axis even when the title wraps or the two sides alternate. */
+/* The short journal index and its entries should take their height from
+   their own content, including on portrait tablets. */
+[data-section="soul"] .writing :is(.health-page, .writing-page)[hidden] {
+  display: none !important;
+}
 #soul-posts {
   --axis: 50%;
   --branch: 28px;
@@ -209,8 +214,8 @@
   text-wrap: pretty;
 }
 .soul-reader .post-body p { margin-bottom: .8em; }
-:is(.soul-reader, .post-journal:has(.post-follow-up)) .post-body > p:only-child { text-align: center; text-wrap: balance; }
-:is(.soul-reader, .post-journal:has(.post-follow-up)) .post-body > p:only-child::first-letter {
+.post-journal .post-body > p:only-child { text-align: center; text-wrap: balance; }
+.post-journal .post-body > p:only-child::first-letter {
   float: none;
   font-size: inherit;
   line-height: inherit;
@@ -260,4 +265,77 @@
 @media (prefers-reduced-motion: no-preference) {
   .soul-reader article:not([hidden]) { animation: open-note .34s ease-out; }
   @keyframes open-note { from { opacity: 0; transform: translateY(5px); } }
+}
+
+
+/* A short standalone note sits between its return link and the headlands.
+   Let longer essays push the engraving down in normal reading order. */
+@media screen {
+  .site-shell:has(> main.post-journal) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+  main.post-journal {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    width: 100%;
+    padding-block: clamp(20px, 4svh, 44px) clamp(32px, 6svh, 64px);
+  }
+  main.post-journal .back-link {
+    align-self: flex-start;
+    margin-bottom: clamp(20px, 5svh, 43px);
+  }
+  main.post-journal article { margin-block: auto; }
+  main.post-journal:has(.post-body > p:only-child) article {
+    padding-bottom: clamp(18px, 6svh, 68px);
+  }
+  main.post-journal .post-header { margin-bottom: clamp(20px, 4svh, 38px); }
+  main.post-journal .post-byline { margin-bottom: 10px; }
+  main.post-journal .post-header h1 {
+    font-size: clamp(33px, 9.3vw, 52px);
+    text-wrap: balance;
+  }
+  main.post-journal .post-body { text-wrap: pretty; }
+  main.post-journal ~ .city-view { width: 100%; }
+}
+@media screen and (max-height: 660px) {
+  .site-shell:has(> main.post-journal) .site-header { padding-block: 18px; }
+  .site-shell:has(> main.post-journal) .site-footer { padding-block: 16px 22px; }
+  main.post-journal:has(.post-body > p:only-child) article { padding-bottom: 10px; }
+}
+
+/* Small drawings share the title link. Keep the links under an open
+   entry spare, and let new entries work with or without a drawing. */
+.soul-sketch {
+  position: absolute;
+  top: -28px;
+  width: min(68%, clamp(146px, 20svh, 211px));
+  color: var(--ink);
+  opacity: .61;
+  pointer-events: bounding-box;
+}
+.soul-sketch .leaf { color: var(--accent); }
+[data-tone=night] .soul-sketch .leaf { color: var(--gold); }
+#soul-posts a:is(:hover, :focus-visible) .soul-sketch { opacity: .94; }
+#soul-posts.reading .soul-sketch { display: none; }
+@media (min-width: 641px) {
+  [data-side=left] .soul-sketch { left: calc(100% + var(--branch) * 2 + 14px); }
+  [data-side=right] .soul-sketch { right: calc(100% + var(--branch) * 2 + 14px); }
+}
+@media (max-width: 640px) {
+  #soul-posts { --miniature: clamp(62px, 100vw - 293px, 98px); }
+  #soul-posts:not(.reading) h3:has(.soul-sketch) { padding-right: calc(var(--miniature) + 8px); }
+  .soul-sketch {
+    top: -22px;
+    right: 0;
+    width: var(--miniature);
+    opacity: .83;
+    stroke-width: 1.55;
+  }
+}
+@media (forced-colors: active), print {
+  .soul-sketch { display: none; }
+  #soul-posts:not(.reading) h3:has(.soul-sketch) { padding-right: 0; }
 }

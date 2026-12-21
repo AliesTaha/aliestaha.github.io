@@ -1,0 +1,99 @@
+{%- capture drawing -%}
+{%- case include.slug -%}
+{%- when 'nibbling-report' -%}
+  <!-- Crumbs on the manuscript -->
+  <path d="M11 48 37 22 90 41 64 65Z M13 51l51 17 24-23 M20 55l-1 3 40 4M75 40l7 3M71 43l7 2M65 46l9 3M60 49l7 2M29 47l22 8M27 50l24 8"/>
+  <path class="solid" d="M59 12q-5 9 4 10-4 10 7 10C68 53 36 57 28 39S41 1 59 12Z"/>
+  <path d="M27 33C30 52 62 48 69 32M30 38l1-4m2 7 2-4m1 6 2-4m2 5 1-3m3 4 1-3m3 3 2-4m2 4 2-4m1 3 3-5m1 3 3-5"/>
+  <path class="brass" fill="currentColor" d="M39 21l3-3 2 4-4 1ZM50 30l3-3 2 4-4 1ZM36 32l2-3 2 3-2 2ZM51 16l2 1-2 2ZM67 13l3-3 2 4-3 2ZM76 23l2-3 2 3-3 2ZM84 30l1-1 1 2Z"/>
+{%- when 'inside-glm-5-4-largest-looping-model' -%}
+  <!-- A ribbon with a half twist -->
+  <g transform="rotate(-18 50 36)">
+    <path d="M12 45C1 15 30 3 55 27S85 56 89 31C99 67 68 70 44 45S16 22 12 45ZM12 45Q22 73 50 51M56 45Q71 26 82 44M89 31Q81 3 50 23M44 29Q25 50 18 28"/>
+    <path d="M12 38C10 17 30 9 52 31S85 61 89 37M14 46Q26 64 47 47M87 28Q74 13 54 26M19 31Q23 46 41 27M58 47Q75 32 81 46"/>
+    <path class="brass" d="M17 22C38-4 64 81 85 50"/>
+    <path d="M16 48l5-5m-2 8 6-7m-3 9 8-10m-4 11 11-12m-6 12 13-13m-6 12 8-9m12-14 10-10m-6 12 12-12m-7 11 10-10m-5 11 9-9m-4 10 6-7m-3 9 5-6"/>
+  </g>
+{%- when '22580-from-gpt2-to-kimi3-explained' -%}
+  <!-- Models at three scales -->
+  {%- for i in (1..3) %}
+  <g transform="{% cycle 'translate(10 53) scale(.34)', 'translate(27 44) scale(.63)', 'translate(57 28)' %}">
+    <path d="M0 0 15-16 39-10 24 6ZM0 0v28l24 7 15-16v-29M24 6v29M0 9l24 6 15-16M0 18l24 7L39 9"/>
+    <path class="brass" d="M5-1l11-11 17 3L23 2ZM10-2l16 4M14-7l15 5M20-11 10 0M26-10 15 1"/>
+    <path d="M27 6v24m3-27v24m3-27v24m3-27v23M3 5l5 1M3 14l5 1M3 23l5 1"/>
+  </g>
+  {%- endfor %}
+  <path d="M10 40Q34 35 54 8l-9 4m9-4-1 9M8 64h44m-9 3h33"/>
+{%- when 'fastest-video-kernel-in-the-world' -%}
+  <path d="M39 56Q49 65 66 55T94 55M43 49Q53 57 66 47T94 47l-1 9M47 52q10 4 21-5t24-1M51 58q6 3 18-5t23-1" stroke-dasharray="3 2"/>
+  <circle cx="39" cy="35" r="25"/><circle cx="39" cy="35" r="22"/><circle cx="39" cy="35" r="4"/>
+  <path d="M37 10C1 6 0 59 36 60M14 23l4-3m-6 9 4-4m-5 9 4-4m-4 9 3-3m-2 7 3-3m-1 7 3-3m-1 6 3-3M7 63h47m-30 3h12"/>
+  {% for i in (1..5) %}<g transform="rotate({{ i | times: 72 }} 39 35)"><circle cx="39" cy="21" r="6"/><path class="brass" d="M34 23q0-7 8-6"/></g>{% endfor %}
+{%- when 'waterloo-intern-head-of-infra' -%}
+  <path d="M22 34v24l40 6 18-10V30M62 40v24M22 47l40 6 18-10M23 37l39 6 17-10M28 42l12 2m-12 9 12 2M66 44v5m3-7v5m3-7v5m3-7v5m-9 12v5m3-7v5m3-7v5m3-7v5"/>
+  <path d="M10 20 49 6l41 12-39 15ZM27 26v10q23-7 46-1v-11M29 28l1 6m3-5v4m3-3v3m3-2v2M14 66l38 1"/>
+  <path class="brass" d="M50 19 16 24v17l-4 11 7 1-3-12m0 3-1 8M45 45l11 2m-11 9 11 2"/>
+{%- when 'turboquant' -%}
+  <g transform="rotate(19 50 36)">
+    <path d="M45 22V8q5-4 10 0v14M45 9q5 3 10 0M48 12v8M19 31Q50 6 81 31Q78 41 55 55L50 65 45 55Q22 40 19 31Z"/>
+    <ellipse cx="50" cy="31" rx="31" ry="8"/><ellipse cx="50" cy="29" rx="19" ry="4"/>
+    <path d="M21 36Q50 50 79 36M32 45Q50 54 68 45M40 51Q50 55 60 51M54 54l4-5m0 4 6-6m-1 3 6-7m-1 3 7-7M58 42l4-4m1 4 5-5m0 4 5-5"/>
+  </g>
+  <path class="brass" d="M35 25C-8 24 7 42 44 46M69 49c28 0 30-10 19-14M52 52q16 3 24 1M29 62h25m-19 3h32"/>
+{%- when 'quantization-aware-distillation-for-qwen-2512' -%}
+  <path d="M25 9q6-3 15 0v3H25Zm3 4v16C-9 65 66 79 48 39L37 27V13M31 16v15Q13 51 29 58M38 19l33 16v7m4-2v-8L38 14M46 22l-2 5 18 9 3-5M68 49v5l-7 10h26l-8-10v-5ZM65 50h17M11 66h46"/>
+  <path class="brass" d="M16 44q8-5 18 0t15-2M17 48q9-5 17 0t17-2M35 60l8-8m-3 8 9-10m-3 8 4-5M73 40q-6 7 0 7t0-7ZM65 60h17"/>
+  <circle cx="31" cy="38" r="2"/><circle cx="38" cy="33" r="1"/>
+{%- when 'optimizing-flux-2-on-b200' -%}
+  <!-- A bellows camera -->
+  <path d="M12 16l29-7 16 4v38l-30 7-15-5ZM13 17l15 4 29-8M28 21v36M16 21l8 2v29l-8-2ZM28 57l33 7 27-9-30-5M28 60l33 7 27-9M38 22l14-4 22 10-16 6-20-12v28l20 8"/>
+  <path d="M41 24l-1 26 4-24-1 25 5-23-2 24 6-22-2 24 5-22-1 24M41 21l21 11-17-12 21 11-17-12 21 10"/>
+  <path class="solid" d="M58 33l17-6v27l-17 5Z"/>
+  <path d="M68 37q2-2 11-1v14l-9 1q-8-2-2-14Z"/>
+  <ellipse class="solid" cx="79" cy="43" rx="6" ry="8"/><ellipse class="brass" cx="79" cy="43" rx="4" ry="6"/>
+  <path d="M77 43l3-3M7 61h23m-12 3h23M25 12V8l8-2v5"/>
+{%- when 'four-bits' -%}
+  <!-- Four binary beads -->
+  <g transform="rotate(-9 50 36)">
+    <path d="M15 10h69v50H15ZM19 14h61v42H19ZM15 60l3 4h69V13l-3-3M84 60l3 4M19 35h61v3H19Z"/>
+    {% for i in (0..3) %}<g transform="translate({{ i | times: 16 | plus: 26 }} 0)">
+      <path d="M0 14v42M2 14v42"/>
+      <g transform="translate(1 {% if i == 1 %}46{% else %}27{% endif %})"><ellipse class="solid" rx="7" ry="6"/><path class="brass" d="M-6 2Q0 5 6 2M-5 4Q0 7 5 4M-4-2l3-2"/></g>
+    </g>{% endfor %}
+    <path d="M21 61l4 2m1-2 4 2m1-2 4 2m1-2 4 2m1-2 4 2m1-2 4 2"/>
+  </g>
+{%- when 'matrix-multiplication-on-blackwell-part-1', 'matrix-multiplication-on-blackwell-part-2', 'matrix-multiplication-on-blackwell-part-3', 'matrix-multiplication-on-blackwell-part-4' -%}
+  <!-- The same tile becomes a processor, a mechanism and a summit. -->
+  {% assign part = include.slug | split: '-' | last %}
+  <path d="M10 47l40-18 40 18-40 18ZM10 47v4l40 18 40-18v-4M50 65v4M18 51v3m5-1v3m5-1v3m5-1v3m5-1v3m5-1v3"/>
+  {% case part %}
+  {% when '1' %}
+    <path d="M20 43l40 17M30 38l40 18M40 34l40 17M20 51l40-17M30 56l40-18M40 60l40-17"/>
+    <path class="solid" d="M10 30l40-18 40 18-40 18Z"/>
+    <path d="M20 26l40 17M30 21l40 18M40 17l40 17M20 34l40-17M30 39l40-18M40 43l40-17"/>
+    <path class="brass" d="M30 21l40 18 10-5-40-17ZM20 51l11 5 17-8-11-5Z"/>
+  {% when '2' %}
+    <path class="solid" d="M17 32l33-16 33 16v8L50 56 17 40ZM17 32l33 16 33-16M50 48v8"/>
+    <path class="brass" d="M32 31l18-9 18 9v3l-18 9-18-9ZM32 31l18 9 18-9"/>
+    {% for i in (0..5) %}<path transform="translate({{ i | times: 5 }} {{ i | times: 2.4 }})" d="M22 37l-5 3v7l-4 2M53 15l6-3v5"/><path transform="translate({{ i | times: -5 }} {{ i | times: 2.4 }})" d="M78 37l5 3v7l4 2M47 15l-6-3v5"/>{% endfor %}
+  {% when '3' %}
+    <g transform="translate(49 31) rotate(-15) scale(1 .91)">
+      <circle class="solid" r="22"/>
+      {% for i in (0..11) %}<path transform="rotate({{ i | times: 30 }})" class="solid" d="M-5-21l1-7h8l1 7M-2-17v9h4v-9"/>{% endfor %}
+      <circle r="17"/><circle r="8"/><circle class="brass" r="4"/>
+      <path d="M-20 4l3 6m-3-2 5 7m-2-1 4 3m18 3 6-3"/>
+    </g>
+  {% when '4' %}
+    <path class="solid" d="M16 44l19-17 6 5 15-14 28 26-32 15Z"/>
+    <path d="M31 43l10-11m-6-5-4 10M56 18l-8 17 5-2-11 17 13-9-4 14m4-24 6-5 3 8 5-3M56 18L55 3"/>
+    <path class="brass" d="M55 4q10-5 20 1l-5 3 6 4q-8-5-20 0Z"/>
+    <path d="M56 53l12-17M61 53l10-15M67 50l7-10M73 47l4-5M28 42l-4 4m13-5-7 7m11-7-7 8"/>
+  {% endcase %}
+{%- endcase -%}
+{%- endcapture -%}
+{%- if drawing != blank -%}
+<svg class="mind-sketch" viewBox="0 0 100 72" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" stroke-linecap="round">
+  <rect width="100" height="72" fill="transparent" stroke="none"/>
+  {{ drawing }}
+</svg>
+{%- endif -%}

@@ -1,0 +1,10 @@
+<svg class="pen-work" viewBox="0 0 420 420" fill="none" stroke-linecap="round" focusable="false">
+  <g class="pinholes" stroke-width="4">
+    <path d="M92 149v3m9-3v2m19 43v1m14-39v4m38-26v3m11 22v3m34 10v2m72-20v3m19 10v1.5m55 8v3m-5 46v3M74 202v2m42 14v2m8-3v2m24 42v4"/>
+    <path stroke-width="2" d="M249 83l6 1m1-1 5-.5M241 127h14m3 0h3m-26 44h9"/>
+  </g>
+  <g class="inscription" stroke="#5b3d23">
+    <path class="on-cream" pathLength="1" stroke-width="4" d="M259 268C275 267 275 243 285 245S297 258 304 257 312 234 323 234"/>
+    <path class="on-charcoal" pathLength="1" stroke-width="4" d="M255 270C266 269 273 246 282 246S296 260 303 257 312 235 320 235"/>
+  </g>
+</svg>

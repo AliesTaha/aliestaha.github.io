@@ -476,7 +476,9 @@
     const sections = new Set(posts.map(post => post.section));
     $("[data-post-date]").textContent = [...sections].join(" & ") + " · " + dateLabel(date, true);
     $("[data-post-links]").replaceChildren(...posts.map(post => {
-      const link = post.link.cloneNode(true);
+      // Leave the margin sketches on the journal page.
+      const link = post.link.cloneNode(false);
+      link.textContent = post.link.textContent.trim();
       if (posts.length === 1) link.tabIndex = -1;
       return link;
     }));
@@ -520,7 +522,13 @@
       if (selectedDay !== null && !preview.contains(event.target) && !calendar.contains(event.target)) inspectLog(null);
     }, { passive: true });
   }
+  // Scrolling a focused date under a stationary cursor can send WebKit
+  // a mouse leave. Keep the preview available for the keyboard.
+  function previewFocused() {
+    return document.activeElement === cells[selectedDay] || preview.contains(document.activeElement);
+  }
   preview.addEventListener("pointerleave", event => {
+    if (previewFocused()) return;
     if (event.pointerType === "mouse" && !calendar.contains(event.relatedTarget)) inspectLog(null);
   });
   document.addEventListener("keydown", event => {
@@ -790,7 +798,7 @@
   calendar.addEventListener("pointerover", event => { if (mouseHover(event)) inspectTarget(event); });
   calendar.addEventListener("focusin", inspectTarget);
   calendar.addEventListener("pointerleave", event => {
-    if (mouseHover(event) && !preview.contains(event.relatedTarget)) inspectLog(null);
+    if (mouseHover(event) && !previewFocused() && !preview.contains(event.relatedTarget)) inspectLog(null);
   });
   calendar.addEventListener("keydown", event => {
     if (event.key === "Escape") return inspectLog(null);
@@ -890,7 +898,8 @@
       ? `${item.variant}. ${dateLabel(point.date, true)}. ${measured ? `${item.metric_label}: ${number(point.value, 2)} ${item.unit}.${set ? ` Logged set: ${set}.` : ""}${aggregation ? ` ${aggregation}.` : ""}` : `${missing}.`}`
       : date ? dateLabel(date, true) + ". " + detail : description;
     svg.setAttribute("aria-label", accessible);
-    strengthChart.setAttribute("aria-label", `${accessible} Use left and right arrows to inspect workout days, Home and End to jump, and Escape to return to all lifts.`);
+    const stops = points.length ? "workout days" : "dates in this range";
+    strengthChart.setAttribute("aria-label", `${accessible} Use left and right arrows to inspect ${stops}, Home and End to jump, and Escape to return to all lifts.`);
   }
   // One observation per measured lift day. Compute before cropping the date
   // range so switching from All to Month never changes an overlapping EMA.
@@ -1045,7 +1054,7 @@
     // A first-row tap on a phone can leave the chart below the fold.
     // Bring it just into view once, never on lift or tab changes.
     if (expanded && !wasOpen && progress.getBoundingClientRect().bottom + (compactLog.matches ? 60 : 0) > window.innerHeight) {
-      progress.scrollIntoView({ block: "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
+      progress.scrollIntoView({ block: compactLog.matches ? "end" : "nearest", behavior: reducedMotion.matches ? "instant" : "smooth" });
     }
     if (reducedMotion.matches) return;
 
@@ -1176,10 +1185,20 @@
     });
     strengthChart.addEventListener("blur", () => inspectStrength(null));
     strengthChart.addEventListener("keydown", event => {
-      const points = strengthGeometry?.points;
-      if (!points?.length || !["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(event.key)) return;
+      if (!strengthGeometry || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!["ArrowLeft", "ArrowRight", "Home", "End", "Escape"].includes(event.key)) return;
       event.preventDefault();
       if (event.key === "Escape") return inspectStrength(null);
+      const { points, window: range } = strengthGeometry;
+      // With no lift days, let the keyboard inspect the same daily log
+      // as the pointer. Home and End still belong to the focused chart.
+      if (!points.length) {
+        if (event.key === "Home") return inspectStrength(range.start);
+        if (event.key === "End") return inspectStrength(range.end);
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        const next = stamp(strengthSelected || range.end) + direction * DAY;
+        return inspectStrength(day(Math.max(stamp(range.start), Math.min(next, stamp(range.end)))));
+      }
       let index = points.length - 1;
       if (strengthSelected) {
         index = points.findLastIndex(point => point.date <= strengthSelected);

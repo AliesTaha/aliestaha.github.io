@@ -104,7 +104,35 @@
   }
 
   // Use the very same article for its permalink and the in-page reader.
+  // Carry the one lighting button into the running head when the masthead
+  // scrolls out of view. Neither slot changes size as the button travels.
+  function readingLight(reader) {
+    const home = document.querySelector(".site-header .light-control");
+    const light = home?.querySelector("button");
+    if (!light || !("IntersectionObserver" in window)) return;
+    const slot = reader.querySelector(".running.top .light-control");
+    if (!slot) return;
+
+    function move(to) {
+      if (light.parentNode === to) return;
+      const focused = document.activeElement === light;
+      to.append(light);
+      if (focused) light.focus({ preventScroll: true });
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!slot.isConnected) return;
+      const rect = entry.boundingClientRect;
+      move(rect.height && rect.bottom <= 0 ? slot : home);
+    });
+    observer.observe(home.closest(".site-header"));
+    return () => {
+      observer.disconnect();
+      move(home);
+    };
+  }
+
   function enhance(reader) {
+    const restoreLight = readingLight(reader);
     const chapters = reader.querySelector(".chapters");
     for (const heading of reader.querySelectorAll(".prose h2, .prose h3")) {
       if (!heading.id || !heading.textContent.trim()) continue;
@@ -117,7 +145,8 @@
       li.append(link);
       chapters.querySelector("ol").append(li);
     }
-    chapters.hidden = chapters.querySelectorAll("li").length < 2;
+    if (chapters.querySelectorAll("li").length < 2) chapters.remove();
+    else chapters.hidden = false;
 
     setupFigures(reader);
     for (const pre of reader.querySelectorAll("pre")) {
@@ -139,6 +168,29 @@
       tools.append(button);
       pre.before(tools);
     }
+    // Keyboard readers only need a tab stop when a line exceeds the page.
+    // An equation inside an HTML frame uses the frame's single tab stop.
+    const wideLines = reader.querySelectorAll(
+      'pre, .scroll, .katex-display, math[display="block"]:not(.scroll > math, .katex-display > math)'
+    );
+    function updateLines() {
+      for (const line of wideLines) {
+        if (line.scrollWidth > line.clientWidth + 1) line.tabIndex = 0;
+        else line.removeAttribute("tabindex");
+      }
+    }
+    // WebKit can focus an overflowing MathML element without scrolling it.
+    function panLine(event) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.target !== event.currentTarget || event.target.tabIndex !== 0) return;
+      event.preventDefault();
+      event.currentTarget.scrollLeft += event.key === "ArrowRight" ? 48 : -48;
+    }
+    for (const line of wideLines) line.addEventListener("keydown", panLine);
+    const observer = window.ResizeObserver && new ResizeObserver(updateLines);
+    observer?.observe(reader);
+    updateLines();
     const bar = reader.querySelector(".paper-edge");
     function progress() {
       const length = document.documentElement.scrollHeight - innerHeight;
@@ -148,6 +200,8 @@
     addEventListener("resize", progress);
     progress();
     return () => {
+      restoreLight?.();
+      observer?.disconnect();
       removeEventListener("scroll", progress);
       removeEventListener("resize", progress);
     };

@@ -1,8 +1,11 @@
 <header class="site-header">
+  {% if page.health_dashboard %}<h1 class="site-title">{% endif %}
   <a class="wordmark" href="{{ '/' | relative_url }}">Ali Taha</a>
+  {% if page.health_dashboard %}</h1>{% endif %}
   <nav aria-label="Primary">
     <a href="https://github.com/AliesTaha" target="_blank" rel="me noopener noreferrer">GitHub</a>
     <a href="https://x.com/ali_taha" target="_blank" rel="me noopener noreferrer" aria-label="Twitter (@ali_taha)" title="@ali_taha">Twitter</a>
     <a href="mailto:aliestaha04@gmail.com">Email</a>
+    {% include light.html %}
   </nav>
 </header>

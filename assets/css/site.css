@@ -105,6 +105,8 @@ a {
   text-decoration-color: var(--line);
 }
 
+.site-title { margin: 0; font: inherit; }
+
 .wordmark {
   font-size: 19px;
   line-height: 1;
@@ -201,10 +203,21 @@ h1 {
   letter-spacing: .01em;
 }
 
-.filter-button picture { display: block; }
+/* Decorative plates have no intrinsic layout. The browser requests
+   just one engraving for the selected light and screen size. */
+[data-filter=mind] { --engraving: url("../images/window-mind.webp"); }
+[data-filter=soul] { --engraving: url("../images/window-soul.webp"); }
+[data-filter=body] { --engraving: url("../images/window-body.webp"); }
+@media (max-width: 640px) {
+  [data-filter=mind] { --engraving: url("../images/mobile/window-mind.webp"); }
+  [data-filter=soul] { --engraving: url("../images/mobile/window-soul.webp"); }
+  [data-filter=body] { --engraving: url("../images/mobile/window-body.webp"); }
+}
 
-.filter-button img {
+.filter-button .engraving {
   display: block;
+  aspect-ratio: 1;
+  background: var(--engraving) center / contain no-repeat;
   width: min(98%, clamp(70px, 17svh - 61px, 128px));
   height: auto;
   opacity: .66;
@@ -214,11 +227,11 @@ h1 {
 }
 
 .filter-button:is([aria-pressed="true"], :focus-visible) { color: var(--ink); }
-.filter-button:is([aria-pressed="true"], :focus-visible) img { opacity: 1; transform: none; }
+.filter-button:is([aria-pressed="true"], :focus-visible) .engraving { opacity: 1; transform: none; }
 
 @media (hover: hover) {
   .filter-button:hover { color: var(--ink); }
-  .filter-button:hover img { opacity: 1; transform: translateY(-2px); }
+  .filter-button:hover .engraving { opacity: 1; transform: translateY(-2px); }
 }
 
 /* The boat travels between the centres of the three illustrated buttons. */
@@ -267,7 +280,7 @@ h1 {
   .ready:not(.scrubbing) :is(.city-boat, .city-track) {
     transition: transform var(--journey);
   }
-  .ready .filter-button img { transition: transform 440ms ease, opacity 420ms ease; }
+  .ready .filter-button .engraving { transition: transform 440ms ease, opacity 420ms ease; }
   .ready .filter-button { transition: color 240ms ease; }
 }
 
@@ -626,14 +639,13 @@ h1 {
     top: calc(-1 * var(--window) - 5px);
     z-index: 6;
     margin-inline: -15px;
-    padding: 5px 15px 2px;
+    padding: 5px 15px 0;
     background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
   .filter-button { font-size: 18px; gap: 6px; }
   .filter-button span { line-height: 19px; }
-  .filter-button img { width: var(--window); height: var(--window); }
-  .city-line { height: 22px; }
+  .filter-button .engraving { width: var(--window); height: var(--window); }
   .city-boat svg { width: 31px; }
   .writing { border: 0; align-content: start; padding: 12px 0 26px; }
   .writing :focus-visible { scroll-margin-top: 60px; }
@@ -675,7 +687,6 @@ h1 {
 @media (min-width: 800px) and (max-height: 756px) {
   .masthead { padding-block: 4px; }
   .intro-copy { font-size: 15px; line-height: 1.22; }
-  .filter-button img { width: 58px; }
+  .filter-button .engraving { width: 58px; }
   .filter-button { font-size: 18px; }
-  .city-line { height: 22px; }
 }

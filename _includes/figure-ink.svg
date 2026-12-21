@@ -2,6 +2,17 @@
      point of each source also matches antialiased lines in its legend. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
+    <filter id="ink-copper" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             0 0 0 1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues="1 .98 .94 .87 .79 .68 .56 .39 .096"/>
+        <feFuncG type="table" tableValues=".935 .89 .82 .73 .63 .50 .385 .26 .08"/>
+        <feFuncB type="table" tableValues=".82 .75 .65 .54 .43 .32 .23 .17 .06"/>
+      </feComponentTransfer>
+    </filter>
     <!-- Apply the paper palette after the source-specific contrast correction.
          Weight red more heavily to separate warm and cool series by value. -->
     <filter id="ink-press" color-interpolation-filters="sRGB">

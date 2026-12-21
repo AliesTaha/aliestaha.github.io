@@ -11,6 +11,7 @@
 
   const tabs = Array.from(bodyPanel.querySelectorAll(".body-switch [role=tab]"));
   const toolbar = bodyPanel.querySelector(".body-toolbar");
+  const views = bodyPanel.querySelector(".body-views");
   const currentView = () => tabs.find(tab => tab.getAttribute("aria-selected") === "true").getAttribute("aria-controls");
   const soul = document.getElementById("soul-posts");
   const reader = soul.querySelector(".soul-reader");
@@ -44,9 +45,14 @@
   }
 
   function revealTraining() {
-    // Bring the choice into view when the switch is near the bottom.
-    // Once the visitor is looking at the charts, leave their scroll alone.
-    if (getComputedStyle(nav).position === "sticky" && toolbar.getBoundingClientRect().top > window.innerHeight / 2) {
+    if (getComputedStyle(nav).position !== "sticky") return;
+    const controls = toolbar.getBoundingClientRect();
+    const top = views.getBoundingClientRect().top;
+    if (top < controls.bottom) {
+      // The old chart was scrolled underneath the pinned controls. Reveal
+      // the first row of the new one without moving an already visible row.
+      window.scrollBy({ top: Math.floor(top - controls.bottom - 8), behavior: "instant" });
+    } else if (controls.top > window.innerHeight / 2) {
       toolbar.scrollIntoView({ block: "start" });
     }
   }
@@ -62,6 +68,7 @@
       const next = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs.at(-1) : tabs[1 - index];
       selectView(next.getAttribute("aria-controls"));
       next.focus({ preventScroll: true });
+      revealTraining();
     });
   });
 
@@ -87,6 +94,33 @@
     document.title = entry ? entry.querySelector("h2").textContent + " · " + siteTitle : siteTitle;
   }
 
+  // The gym paintings and anatomy plate share the existing lazy load.
+  function lightStudio() {
+    const compact = matchMedia("(max-width: 640px)").matches;
+    const night = document.documentElement.dataset.tone === "night";
+    bodyPanel.querySelectorAll("source[data-sketch]").forEach(source => {
+      const media = night ? "all" : "not all";
+      if (source.media !== media) source.media = media;
+      // Desktop retains the gym in a hidden grid for sizing. A lazy img
+      // there can still fetch its day drawing on the very first page.
+      const mobile = source.nextElementSibling;
+      const figure = mobile.nextElementSibling;
+      if (!night && !figure.hasAttribute("src")) {
+        mobile.srcset = mobile.dataset.srcset;
+        figure.src = figure.dataset.day;
+      }
+    });
+    bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
+      const day = image.dataset.src;
+      const source = night && image.dataset.night ? image.dataset.night :
+        compact ? day.replace("/images/", "/images/mobile/") : day;
+      if (image.getAttribute("href") !== source) image.setAttribute("href", source);
+    });
+  }
+  document.addEventListener("site:lighting", () => {
+    if (shell.dataset.section === "body") lightStudio();
+  });
+
   function applySection(section, view, entry = null, article = false) {
     if (mind?.active && !article) mind.close();
     showEntry(entry);
@@ -98,12 +132,7 @@
     pages.forEach(page => show(page, page.dataset.page === section));
     if (section === "body") {
       setBodyView(view);
-      const compact = matchMedia("(max-width: 640px)").matches;
-      bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
-        const url = image.dataset.src;
-        image.setAttribute("href", compact ? url.replace("/images/", "/images/mobile/") : url);
-        image.removeAttribute("data-src");
-      });
+      lightStudio();
     }
     show(bodyPanel, section === "body");
     document.dispatchEvent(new CustomEvent("site:sectionchange", { detail: { section } }));

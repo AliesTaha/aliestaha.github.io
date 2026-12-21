@@ -19,6 +19,7 @@ permalink: /
 
 <main>
   <div class="masthead">
+    <div class="shore" aria-hidden="true">{% include inlet.svg %}</div>
     <div class="intro">
       {% include site-header.html %}
       <div class="intro-copy">
@@ -30,24 +31,15 @@ permalink: /
     <div class="writing-heading">
       <div class="filters" role="group" aria-label="Choose a section">
         <button class="filter-button" type="button" data-filter="mind" aria-pressed="true" aria-controls="mind-posts" aria-label="Mind: technical posts">
-          <picture>
-            <source media="(max-width: 640px)" srcset="{{ '/assets/images/mobile/window-mind.webp' | relative_url }}">
-            <img src="{{ '/assets/images/window-mind.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
-          </picture>
+          <span class="engraving" aria-hidden="true">{% include window-mind.svg %}</span>
           <span>Mind</span>
         </button>
         <button class="filter-button" type="button" data-filter="soul" aria-pressed="false" aria-controls="soul-posts" aria-label="Soul: personal posts">
-          <picture>
-            <source media="(max-width: 640px)" srcset="{{ '/assets/images/mobile/window-soul.webp' | relative_url }}">
-            <img src="{{ '/assets/images/window-soul.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
-          </picture>
+          <span class="engraving" aria-hidden="true">{% include window-soul.svg %}</span>
           <span>Soul</span>
         </button>
         <button class="filter-button" type="button" data-filter="body" aria-pressed="false" aria-controls="body-panel" aria-label="Body: health">
-          <picture>
-            <source media="(max-width: 640px)" srcset="{{ '/assets/images/mobile/window-body.webp' | relative_url }}">
-            <img src="{{ '/assets/images/window-body.webp' | relative_url }}" alt="" width="540" height="540" draggable="false">
-          </picture>
+          <span class="engraving" aria-hidden="true">{% include window-body.svg %}</span>
           <span>Body</span>
         </button>
         {% include waterline.html %}
@@ -65,7 +57,7 @@ permalink: /
         {% assign section = 'mind' %}
         {% if category == 'personal' %}{% assign section = 'soul' %}{% endif %}
         <div class="writing-page" id="{{ section }}-posts" data-page="{{ section }}"{% unless forloop.first %} hidden{% endunless %}>
-          <p class="filter-status">{{ entries | size }} posts</p>
+          <h2 class="filter-status"><span class="health-visually-hidden">{{ section | capitalize }} · </span>{{ entries | size }} posts</h2>
           {% if category == 'technical' %}
             <div class="reader" id="mind-reader" hidden></div>
             <template id="mind-catalog">
@@ -103,9 +95,6 @@ permalink: /
                   <time datetime="{{ post.date | date: '%Y-%m-%d' }}"{% if post.original_date %} title="Originally published {{ post.original_date | date: '%B %-d, %Y' }}"{% endif %}>
                     {% if post.original_date %}Updated {% endif %}{{ post.date | date: "%b %-d, %Y" }}
                   </time>
-                  {% if post.views %}
-                    <span>{{ post.views }}</span>
-                  {% endif %}
                 </div>
                 <div class="post-summary">
                   <h3>
@@ -113,9 +102,10 @@ permalink: /
                     {% if post.external_url %}
                       <a href="{{ post.external_url | escape }}" target="_blank" rel="external noopener noreferrer">{{ display_title }}</a>
                     {% elsif category == 'personal' %}
-                      <a href="{{ post.url | relative_url }}" data-soul-post="{{ post.url | split: '/' | last | escape }}">{{ display_title }}</a>
+                      {% assign note = post.url | split: '/' | last %}
+                      <a href="{{ post.url | relative_url }}" data-soul-post="{{ note | escape }}">{{ display_title }}{% include note-sketch.html slug=note %}</a>
                     {% else %}
-                      <a href="{{ post.url | relative_url }}" data-mind-post>{{ display_title }}</a>
+                      <a href="{{ post.url | relative_url }}" data-mind-post>{{ display_title }}{% assign subject = post.url | split: '/' | last %}{% include mind-sketch.html slug=subject %}</a>
                     {% endif %}
                   </h3>
                   {% if category == 'personal' and post.description %}

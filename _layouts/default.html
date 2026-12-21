@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#f3eee4">
+    <script src="{{ '/assets/js/lighting.js' | relative_url }}?v={{ site.asset_version }}"></script>
     <meta name="description" content="{{ page.description | default: site.description | escape }}">
     {% if page.external_url %}
       <meta name="robots" content="noindex, follow">
@@ -28,11 +29,11 @@
     <meta property="og:image" content="{{ '/assets/og.png' | absolute_url }}">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="Ali Taha">
+    <meta property="og:image:alt" content="Ali Taha — Technical notes and personal essays. The Bay Bridge and Ferry Building at midnight.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="{{ '/assets/og.png' | absolute_url }}">
 
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="{{ '/assets/sloop.svg' | relative_url }}">
     <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ '/feed.xml' | absolute_url }}">
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-normal.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="{{ '/assets/fonts/alegreya/alegreya-latin-400-italic.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
@@ -49,6 +50,10 @@
       <link rel="stylesheet" href="{{ '/assets/css/reader.css' | relative_url }}?v={{ site.asset_version }}">
       <script src="{{ '/assets/js/reader.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
     {% endif %}
+    <link rel="stylesheet" href="{{ '/assets/css/midnight.css' | relative_url }}?v={{ site.asset_version }}">
+    {% if page.health_dashboard or page.layout == "technical" or page.category == "personal" %}
+      <script defer src="{{ "/assets/js/harbour.js" | relative_url }}?v={{ site.asset_version }}"></script>
+    {% endif %}
   </head>
   <body{% if page.health_dashboard %} class="portfolio"{% elsif page.layout == 'technical' %} class="article-page"{% endif %}>
     <div class="site-shell" data-section="{% if page.category == 'personal' %}soul{% else %}mind{% endif %}">
@@ -57,10 +62,13 @@
       {{ content }}
 
       {% unless page.health_dashboard or page.layout == 'technical' %}
-        <div class="city-view" aria-hidden="true"></div>
+        <div class="city-view" aria-hidden="true">
+          {% if page.category == "personal" %}{% include headlands.svg %}{% endif %}
+        </div>
       {% endunless %}
       <footer class="site-footer">
         <span>© {{ site.time | date: "%Y" }} Ali Taha</span>
+        {% include light-settings.html %}
         <a href="{{ '/feed.xml' | relative_url }}">RSS</a>
       </footer>
     </div>

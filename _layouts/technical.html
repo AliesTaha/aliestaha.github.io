@@ -6,6 +6,7 @@ layout: default
   {% include figure-ink.svg %}
   <nav class="running top" aria-label="Article">
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
+    <div class="light-control"></div>
     <span><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: "%b %-d, %Y" }}</time> · {{ page.minutes }} min read</span>
     <div class="paper-edge" aria-hidden="true"></div>
   </nav>

@@ -1,0 +1,10 @@
+<svg class="pen-work" viewBox="0 0 420 420" fill="none" stroke-linecap="round" focusable="false">
+  <g class="pinholes" stroke-width="3.5">
+    <path d="M76 176h1m10 0h1m11 0h1m11 .5h1m11 0h1m11 1h1m12 0h1m13 0h1m14 .5h1m10 0h1m9 0h1m10 0h1m8 .6h1m10 .4h1m9 1h1m9 .5h1m7 .5h1m9 .5h1m9 .4h1m9 .2h1M140 75h1m20-1h1"/>
+    <path stroke-width="2.6" d="M142 230h10m9 3h6m140 17h11m-10 5 6 1"/>
+  </g>
+  <g class="steam" stroke="currentColor">
+    <path stroke-width="3.5" d="M76 298c7-19-20-21-2-43 11-13 2-21 0-25"/>
+    <path stroke-width="2" d="M72 294c-2-9-21-17-5-37m18 20c-7-9 12-20 4-32"/>
+  </g>
+</svg>
