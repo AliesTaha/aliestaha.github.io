@@ -9,7 +9,6 @@
   line-height: 1.46;
   font-size: 20px;
 }
-[data-tone=night] & .anatomy { --copper: var(--gold, #88411f); }
 .anatomy :where(h1, h2, p, table, button) { margin: 0; font: inherit; }
 .anatomy :where(a, button, summary, input) { touch-action: manipulation; }
 .anatomy button {

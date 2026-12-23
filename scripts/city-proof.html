@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>city test</title><style>body{margin:0;background:#f3eee4}div{position:relative;width:100vw;aspect-ratio:3;overflow:hidden}canvas,img{position:absolute;left:0;top:0;width:100%;height:auto}</style><div><canvas></canvas></div>
+<script type="module">
+import { engrave } from '../assets/js/city.js';
+const w = new Worker('../assets/js/city-worker.js'), t0 = performance.now(); w.onmessage = e => { if (e.data.error) { console.error(e.data.error); return; } window.tWorker = performance.now() - t0; const c = document.querySelector('canvas'), q = window.city = engrave(c, e.data); q.resize(Math.round(innerWidth * devicePixelRatio)); q.view.hands = [10.15/12*6.28319, 9/60*6.28319]; try { q.draw(); } catch (x) { console.error(String(x)); } window.ready = true; }; w.postMessage(new URL('../assets/city/city.bin', location.href).href);
+</script>

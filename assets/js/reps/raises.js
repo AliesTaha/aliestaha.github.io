@@ -24,7 +24,10 @@ function sketch(c,img,n,t,mask) {
   }
   if(!mask){
     // The inside edges of the descending arms pass behind the shirt.
-    cut(c,img,'M297 140H399L421 192L402 259L414 333L424 400H270L275 349L281 329L289 260L273 188Z');
+    // Clear what is behind it first, since the highlights of the print are.
+    const chest='M297 140H399L421 192L402 259L414 333L424 400H270L275 349L281 329L289 260L273 188Z';
+    c.save();c.globalCompositeOperation='destination-out';c.fill(new Path2D('M297 140H399L421 192L409 220H283L273 188Z'));c.restore();
+    cut(c,img,chest);
     c.globalAlpha=Math.min(1,4*t);
     for(const dir of [-1,1])seam(c,n,347+dir*55,136,dir,8+t*15);
   }

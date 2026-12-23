@@ -105,14 +105,14 @@
     const job = rep = {station, reason};
     const img = station.querySelector("img");
     const picture = img.parentElement;
+    // Fetch the drawing during the pause so a slow line does not add to it.
+    const load = import(new URL("reps/" + key + ".js" + motionBase.search, motionBase).href);
+    load.catch(() => {});
     job.timer = setTimeout(async () => {
       try {
-        const source = new URL("reps/" + key + ".js" + motionBase.search, motionBase);
-        const [pose] = await Promise.all([import(source.href), img.decode()]);
+        const [pose] = await Promise.all([load, img.decode()]);
         if (rep !== job) return;
         if (!canPlay() || !station.offsetWidth) return finishRep();
-        const night = root.dataset.tone === "night";
-        if (night !== img.currentSrc.includes("/midnight/")) return finishRep();
         const stock = img.currentSrc;
         const paper = getComputedStyle(station).getPropertyValue("--paper");
         const resolution = () => {
@@ -161,9 +161,9 @@
                 size = requested;
                 for (const layer of layers) layer.width = layer.height = size;
               }
-              stroke(base, ctx => pose.ground(ctx,night,t));
+              stroke(base, ctx => pose.ground(ctx,false,t));
               stroke(pen, ctx => {
-                pose.draw(ctx,img,night,t);
+                pose.draw(ctx,img,false,t);
                 // Settle into the exact original engraving at both ends.
                 const blend = Math.min(1, Math.min(u,1-u)*duration/135);
                 if (blend < 1) {
@@ -189,7 +189,7 @@
     }, reason === "select" ? 385 : 210);
   }
   for (const button of exerciseButtons) {
-    // A lighting transition can put the button under a motionless pointer.
+    // A section change can put the button under a motionless pointer.
     let moved = false;
     button.addEventListener("pointermove", e => {
       if (moved || !mouseHover(e)) return;
@@ -207,13 +207,13 @@
       if (progress.hidden && rep?.reason === "key" && button.contains(rep.station)) finishRep();
     });
   }
-  for (const event of ["visibilitychange","site:lighting","site:sectionchange"]) {
+  for (const event of ["visibilitychange","site:sectionchange"]) {
     document.addEventListener(event, finishRep);
   }
   window.addEventListener("pagehide", finishRep);
   quiet.addEventListener("change", finishRep);
   const halt = new MutationObserver(finishRep);
-  halt.observe(root, {attributes:true,attributeFilter:["data-still","data-tone"]});
+  halt.observe(root, {attributes:true,attributeFilter:["data-still"]});
   halt.observe(strengthView, {attributes:true,attributeFilter:["hidden"]});
   const adjacent = step => (EXERCISES.indexOf(exercise) + step + EXERCISES.length) % EXERCISES.length;
   const liftLabel = button => button.querySelector(".lift-label").textContent;
@@ -1411,9 +1411,9 @@
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(() => {
       if (!publication || body.hidden || !rows.length) return;
-      renderStrength();
+      requestAnimationFrame(() => renderStrength());
     });
-    new ResizeObserver(layoutCalendar).observe(scroller);
+    new ResizeObserver(() => requestAnimationFrame(() => layoutCalendar())).observe(scroller);
     const webObserver = new ResizeObserver(queueWeb);
     webObserver.observe(gym);
     webObserver.observe($(".log-footer"));

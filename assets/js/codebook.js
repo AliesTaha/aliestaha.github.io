@@ -144,6 +144,7 @@ const seal = `<svg width="52" height="42" viewBox="0 0 56 45" aria-hidden="true"
 </svg>`;
 
 export function mount(reader, signal) {
+  if (reader.querySelector('figure.angles:not(:has(canvas))')) import('./angles.js' + new URL(import.meta.url).search).then(m => signal.aborted || m.mount(reader, signal)).catch(() => {});
   const figure = reader.querySelector('a.enlarge[href$="/691ab97e0b2a29ce4f.jpeg"]')?.closest('figure');
   if (!figure || reader.querySelector('.polar-key')) return;
   if (!getComputedStyle(reader).getPropertyValue('--pq-ready')) {

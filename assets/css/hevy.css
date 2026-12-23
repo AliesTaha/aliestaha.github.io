@@ -408,23 +408,34 @@
   mask-image: linear-gradient(to bottom, black 18%, #0006 44%, #0003 59%, transparent 79%);
 }
 .gym-view { opacity: .62; }
-.gym-station picture { display: block; }
-
-.gym-station img {
+.gym-station picture {
   position: absolute;
   bottom: 0;
   left: -5%;
   width: 110%;
-  height: 83%;
-  object-fit: contain;
-  object-position: center bottom;
+  aspect-ratio: 1;
+}
+.gym-station:is([data-gym-station="pullups"], [data-gym-station="overhead"]) picture {
+  left: -10%;
+  width: 120%;
+}
+/* The station is transformed as a unit. Cut the paper out behind the
+   drawing so a new compositing layer never reveals a square. */
+.gym-station picture::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  clip-path: var(--ground);
+}
+.gym-station picture :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-
-.gym-station:is([data-gym-station="pullups"], [data-gym-station="overhead"]) img {
-  width: 120%;
-  left: -10%;
-}
+.gym-station[data-rep] picture::before, .gym-station[data-rep] picture img { visibility: hidden; }
 @media (hover: hover) {
   .lift:hover .lift-label {
     color: var(--ink);
@@ -466,7 +477,7 @@
   position: absolute;
   pointer-events: none;
   inset: 0;
-  background: url("../images/ink/bay-bridge.webp") center / contain no-repeat;
+  background: url("../images/ink/bay-bridge.webp?v={{ site.asset_version }}") center / contain no-repeat;
   opacity: .25;
   mask-image: linear-gradient(to right, transparent, black 25%, transparent 48% 52%, black 75%, transparent);
 }
@@ -510,7 +521,7 @@
   .lift-index { justify-self: end; min-height: 34px; }
 }
 @media (max-width: 640px) {
-  .gym.examining::before { background-image: url("../images/mobile/ink/bay-bridge.webp"); }
+  .gym.examining::before { background-image: url("../images/mobile/ink/bay-bridge.webp?v={{ site.asset_version }}"); }
   .gym-room {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     grid-template-rows: 1fr min(32%, 33cqw + 26px) 1fr;

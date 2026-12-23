@@ -36,11 +36,11 @@ export function limb(c,night,a,b,r,s,kind,mask=false) {
   else outline.bezierCurveTo(s,L+s*1.32,-s,L+s*1.32,-s,L);
   outline.bezierCurveTo(-s,L*.7,-r*belly,L*.24,-r,0);
   if(mask) {c.fill(outline);c.restore();return;}
-  const ink=night?'#efd2ae':'#42352a';
+  const ink=night?'#efd2ae':skin?'#64594d':'#42352a';
   const g=c.createLinearGradient(-r,0,r,0);
   const tones=night?['#614c38','#241f19','#201d1a','#302923','#887057']:
     cotton?['#ac9f8e','#e4daca','#f8f3e9','#efe8dc','#b7aa99']:
-    ['#807264','#c4b8a7','#e6dccc','#c5b9a9','#8c7e6e'];
+    ['#aaa093','#d3cbbe','#e8e1d6','#d3cbbe','#afa598'];
   tones.forEach((tone,i)=>g.addColorStop(i/4,tone));
   c.fillStyle=g;
   c.fill(outline);
@@ -64,7 +64,7 @@ export function limb(c,night,a,b,r,s,kind,mask=false) {
   c.clip(outline);
   for(let i=0;i<Math.ceil((L+r+s)/2);i++){
     const y=i*2-r+.48*Math.sin(i*17);
-    c.globalAlpha=(night?.51:.32)*(.65+.35*Math.sin(i*7.65));
+    c.globalAlpha=(night?.51:skin?.2:.32)*(.65+.35*Math.sin(i*7.65));
     c.lineWidth=1+.32*Math.sin(i*44);
     c.beginPath();
     c.moveTo(-r*1.3,y);
@@ -92,16 +92,16 @@ export function seam(c,n,x,y,dir,drop) {
   c.translate(x,y);c.scale(dir,1);
   const g=c.createLinearGradient(0,0,32,16);
   g.addColorStop(0,n?'#211d1a':'#f2ede4');
-  g.addColorStop(1,n?'#322921':'#e3d9c9');
+  g.addColorStop(1,n?'#322921':'#ece5d9');
   const shoulder=new Path2D();
   shoulder.moveTo(0,0);
   shoulder.quadraticCurveTo(26,drop*.07,38,drop);
   shoulder.lineTo(25,drop+9);
   shoulder.lineTo(1,15);
   c.fillStyle=g;c.fill(shoulder);
-  c.strokeStyle=n?'#edcda1':'#55493d';
-  c.lineWidth=1.5;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(26,drop*.07,38,drop);c.stroke();
-  c.lineWidth=.85;c.globalAlpha*=.38;
+  c.strokeStyle=n?'#edcda1':'#6f6558';
+  c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(26,drop*.07,38,drop);c.stroke();
+  c.lineWidth=.85;c.globalAlpha*=n?.38:.2;
   for(let j=1;j<10;j++){
     const a=j*.077;
     const u=52*a*(1-a)+38*a*a,v=drop*(.14*a*(1-a)+a*a);

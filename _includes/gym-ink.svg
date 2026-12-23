@@ -1,11 +1,5 @@
 <!-- Knock out the unprinted paper. These silhouettes sit behind the fine
      hatching so the mullions remain visible only in the negative spaces. -->
-<filter id="lift-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
-  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1 0 0 0 0"/>
-  <feComponentTransfer>
-    <feFuncA type="table" tableValues="0 0 0 .34 1 1 1 1 1 1 1 1 1 1 1 1 1"/>
-  </feComponentTransfer>
-</filter>
 {% assign scale = "scale(.003703704)" %}
 <clipPath id="ground-pullups" clipPathUnits="objectBoundingBox">
   <path transform="{{ scale }}" d="M124 43L124 35Q117 10 134 9Q150 9 144 34L143 44Q163 46 174 63L174 42L169 35Q174 26 182 33L183 71Q179 84 156 69L152 104Q162 156 155 166L142 184Q147 194 140 211Q130 230 127 210Q106 212 124 188L109 166L112 108L110 68Q82 88 83 66L89 40L86 32L97 31L101 37L94 62Q105 45 124 43ZM66 32H204V37H66ZM64 28H72V230H64ZM198 28H205V230H198Z"/>

@@ -9,7 +9,7 @@ const nearEdge=new Path2D('M289 129H395V108H469V127H514V28H699V256H514V155H454L4
 const farForearm=new Path2D('M169 156H201L197 196Q208 246 197 277Q169 296 155 270Q155 224 169 188Z');
 const farSkin=new Path2D('M168 164H202L210 257L197 277Q174 296 150 271L147 217Z');
 const nearForearm=new Path2D('M416 157H446L441 229L429 293Q400 309 386 282Q383 248 406 212Z');
-const nearSkin=new Path2D('M414 164H448L450 238L430 288Q409 308 383 282L379 217Z');
+const nearSkin=new Path2D('M414 164H448L450 238L431 288L426 295Q400 311 384 282L379 217Z');
 const farArm=new Path2D('M154 269L198 264L216 352L236 370L160 393Q147 332 154 269Z');
 const farEdgeArm=new Path2D('M142 269Q180 248 205 270L228 347L230 369H140Z');
 const nearArm=new Path2D('M383 282Q402 268 431 282L416 342Q398 431 362 453Q321 482 305 437Q292 396 345 360Z');
@@ -75,7 +75,7 @@ function press(ctx,image,night,t){
   const fy=163+dy-8*Math.sin(fa)+108*Math.cos(fa);
   const behind=[fx,fy,-.17*t,177,271];
   ctx.save();
-  if(image){ctx.beginPath();ctx.rect(0,0,724,469);ctx.clip();}
+  ctx.beginPath();ctx.rect(0,0,724,469);ctx.clip();
   stamp(ctx,image,image?farEdgeArm:farArm,behind);
   stamp(ctx,image,image?farSkin:farForearm,far);
   block(ctx,image,farBar,bar,farEdge,night);

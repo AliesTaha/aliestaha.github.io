@@ -12,30 +12,6 @@
   // No training code or polling on a writing-only visit. Start on intent
   // and on direct navigation. Both modules also handle an already-open tab.
   const source = new URL(document.currentScript.src);
-  const desk = matchMedia('(min-width: 641px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)');
-  if (matchMedia('(any-hover: hover)').matches && !navigator.connection?.saveData) {
-    for (const svg of document.querySelectorAll('#mind-posts .mind-sketch')) {
-      const slug = svg.querySelector('use')?.href.baseVal.split('#')[1];
-      if (!['turboquant', 'quantization-aware-distillation-for-qwen-2512', 'waterloo-intern-head-of-infra', 'matrix-multiplication-on-blackwell-part-2'].includes(slug)) continue;
-      const link = svg.closest('a');
-      const canMove = () => desk.matches && !document.documentElement.hasAttribute('data-still') && !document.hidden;
-      let run;
-      function intent() {
-        if (!link.matches(':hover, :focus-visible')) { run = null; return; }
-        if (run || !canMove()) return;
-        const ticket = run = {};
-        const active = () => run === ticket && canMove();
-        setTimeout(() => {
-          if (!active()) return;
-          import(new URL('mind-motion.js' + source.search, source).href)
-            .then(({ play }) => play(svg, slug, active))
-            .catch(() => { if (run === ticket) run = null; });
-        }, 70);
-      }
-      for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur']) link.addEventListener(type, intent);
-    }
-  }
-
   const requested = new Set();
   function prepareBody() {
     for (const file of ["hevy.js", "health.js"]) {
@@ -84,6 +60,7 @@
     if (view === currentView()) return;
     history.replaceState(null, "", "#" + view);
     setBodyView(view);
+    hangDrawings(view);
     bodyPanel.dispatchEvent(new Event("bodyviewchange"));
   }
 
@@ -138,87 +115,31 @@
   }
 
   // The gym paintings and anatomy plate share the existing lazy load.
-  // Never apply the night knockout filter to a day drawing or show a
-  // dark square on paper while the other edition is in flight. Keep a
-  // toned copy of the current drawing until its replacement decodes.
-  let lightingVersion = 0;
-  // The transition takes a snapshot as soon as the new tone is painted.
-  // Decode visible foreground art alongside the incoming city so that the
-  // snapshot already contains the right silhouettes. Reuse an in-flight
-  // decode if the lighting deadline expires first.
-  const drawings = new Map();
-  function decodeDrawing(url) {
-    if (!drawings.has(url)) {
-      const image = new Image();
-      image.src = url;
-      const job = image.decode().then(() => image);
-      drawings.set(url, job);
-      job.catch(() => { if (drawings.get(url) === job) drawings.delete(url); });
+  // Desktop retains the gym in a hidden grid for sizing. A lazy img
+  // there can still fetch its drawing on the very first page. Each view
+  // hangs its own, when it opens or its tab is about to be pressed.
+  // The small paintings already cover every pixel of a 1x screen.
+  const small = matchMedia("(max-width: 640px), (max-resolution: 1dppx)");
+  const hung = new Set();
+  function hangDrawings(view) {
+    hung.add(view);
+    bodyPanel.querySelectorAll(`#${view} img[data-day]:not([src])`).forEach(figure => {
+      const compact = figure.previousElementSibling;
+      compact.srcset = compact.dataset.srcset;
+      figure.src = figure.dataset.day;
+    });
+    bodyPanel.querySelectorAll(view === "vitals" ? "#vitals image[data-src]" : ".gym-definitions image[data-src]").forEach(image => {
+      const source = small.matches ? image.dataset.src.replace("/images/", "/images/mobile/") : image.dataset.src;
+      if (image.getAttribute("href") !== source) image.setAttribute("href", source);
+    });
+  }
+
+  small.addEventListener("change", () => hung.forEach(hangDrawings));
+  for (const tab of tabs) {
+    for (const type of ["pointerenter", "focus", "pointerdown"]) {
+      tab.addEventListener(type, () => hangDrawings(tab.getAttribute("aria-controls")));
     }
-    return drawings.get(url);
   }
-
-  function changeDrawing(url, replace) {
-    const version = lightingVersion;
-    decodeDrawing(url).then(() => {
-      if (version === lightingVersion) replace();
-    }).catch(() => { /* The previous drawing remains readable offline. */ });
-  }
-
-  function liftSource(source, night) {
-    const mobile = source.nextElementSibling;
-    if (night) return source.srcset;
-    return matchMedia("(max-width: 640px)").matches ? mobile.dataset.srcset : mobile.nextElementSibling.dataset.day;
-  }
-
-  document.addEventListener("site:prepare", ({detail: {tone, jobs}}) => {
-    drawings.clear();
-    if (shell.dataset.section !== "body") return;
-    bodyPanel.querySelectorAll("source[data-sketch]").forEach(source => {
-      const bounds = source.parentElement.querySelector("img").getBoundingClientRect();
-      if (bounds.width && bounds.bottom > 0 && bounds.top < innerHeight) {
-        jobs.push(decodeDrawing(liftSource(source, tone === "night")));
-      }
-    });
-  });
-
-  function lightStudio() {
-    ++lightingVersion;
-    const compact = matchMedia("(max-width: 640px)").matches;
-    const night = document.documentElement.dataset.tone === "night";
-    bodyPanel.querySelectorAll("source[data-sketch]").forEach(source => {
-      const media = night ? "all" : "not all";
-      // Desktop retains the gym in a hidden grid for sizing. A lazy img
-      // there can still fetch its day drawing on the very first page.
-      const mobile = source.nextElementSibling;
-      const figure = mobile.nextElementSibling;
-      function apply() {
-        if (!night && !figure.hasAttribute("src")) {
-          mobile.srcset = mobile.dataset.srcset;
-          figure.src = figure.dataset.day;
-        }
-        if (source.media !== media) source.media = media;
-      }
-      if (source.media !== media && figure.naturalWidth && figure.getClientRects().length) {
-        changeDrawing(liftSource(source, night), apply);
-      } else apply();
-    });
-    bodyPanel.querySelectorAll("image[data-src]").forEach(image => {
-      const day = image.dataset.src;
-      const source = night && image.dataset.night ? image.dataset.night :
-        compact ? day.replace("/images/", "/images/mobile/") : day;
-      const apply = () => {
-        image.toggleAttribute("data-night-ink", night);
-        image.setAttribute("href", source);
-      };
-      if (!image.hasAttribute("href")) apply();
-      else if (image.getAttribute("href") !== source) changeDrawing(source, apply);
-    });
-    drawings.clear();
-  }
-  document.addEventListener("site:lighting", () => {
-    if (shell.dataset.section === "body") lightStudio();
-  });
 
   function applySection(section, view, entry = null, article = false) {
     if (mind?.active && !article) mind.close();
@@ -232,7 +153,7 @@
     if (section === "body") {
       prepareBody();
       setBodyView(view);
-      lightStudio();
+      hangDrawings(view);
     }
     show(bodyPanel, section === "body");
     document.dispatchEvent(new CustomEvent("site:sectionchange", { detail: { section } }));
@@ -272,6 +193,38 @@
     history.replaceState(state, "");
   }
 
+  // The drawing beside a title becomes the one above its article. Without
+  // support for it, or with motion turned down, the page simply changes.
+  const postLink = slug => [...document.querySelectorAll("#mind-posts a[data-mind-post]")].find(link => mind.slugFor(link) === slug);
+  const prefetched = new Set();
+  document.getElementById("mind-posts").addEventListener("pointerover", event => {
+    const link = event.target.closest?.("a[data-mind-post]");
+    if (!link || prefetched.has(link.href) || navigator.connection?.saveData) return;
+    prefetched.add(link.href);
+    fetch(link.href).catch(() => {});
+    new Image().src = new URL("../images/posts/" + mind.slugFor(link) + "-820.webp" + source.search, source).href;
+  });
+  async function carry(slug, opening, change) {
+    document.dispatchEvent(new Event("site:carry"));
+    const small = postLink(slug)?.querySelector(".mind-sketch");
+    const seen = element => { const box = element?.getBoundingClientRect(); return box?.width && box.bottom > 0 && box.top < innerHeight; };
+    const from = opening ? small : document.querySelector("#mind-reader .frontispiece");
+    if (!document.startViewTransition || !seen(from) || matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still")) return change();
+    let to;
+    from.style.viewTransitionName = "piece";
+    const transition = document.startViewTransition(async () => {
+      await Promise.race([change(), new Promise(resolve => setTimeout(resolve, 900))]);
+      from.style.viewTransitionName = "";
+      to = opening ? document.querySelector("#mind-reader .frontispiece") : small;
+      if (opening && to && !to.complete) await Promise.race([to.decode().catch(() => {}), new Promise(resolve => setTimeout(resolve, 500))]);
+      if (seen(to)) to.style.viewTransitionName = "piece";
+    });
+    transition.ready.catch(() => {});
+    try { await transition.finished; } catch { /* A faster click skips the rest. */ }
+    from.style.viewTransitionName = "";
+    if (to) to.style.viewTransitionName = "";
+  }
+
   function openArticle(slug, fragment) {
     const hash = "#mind/" + slug + (fragment ? "/" + fragment : "");
     if (location.hash !== hash) {
@@ -280,10 +233,16 @@
       rememberPosition();
       history.pushState({ origin }, "", hash);
     }
+    if (!mind.active && !fragment) return carry(slug, true, readLocation);
     readLocation();
   }
 
   function allPosts() {
+    if (mind.active) return carry(mind.active, false, showPosts);
+    showPosts();
+  }
+
+  function showPosts() {
     const origin = history.state?.origin;
     const slug = origin?.slug || mind.active;
     rememberPosition();
@@ -408,7 +367,9 @@
     }
     const section = hash === "vitals" || hash === "strength" ? "body" :
       buttons.some(button => button.dataset.filter === hash) ? hash : aliases[hash] || "mind";
+    const closed = section === "mind" && mind?.active;
     applySection(section, hash === "vitals" ? "vitals" : "strength");
+    if (closed) [...document.querySelectorAll("#mind-posts a[data-mind-post]")].find(link => mind.slugFor(link) === closed)?.focus({ preventScroll: true });
     if (aliases[hash]) history.replaceState(null, "", "#" + section);
     if (history.state?.savedY != null) window.scrollTo({ top: history.state.savedY, behavior: "instant" });
   }

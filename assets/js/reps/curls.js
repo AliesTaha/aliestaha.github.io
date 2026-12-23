@@ -85,12 +85,16 @@ function sketch(c,img,n,t,mask){
   }else{
     cut(c,img,'M0 0H402V129L417 182L422 211L386 230L389 275L435 341L474 318V0H724V724H0Z');
   }
-  limb(c,n,[n?405:399,204],a,22,16,'arm',mask);
-  limb(c,n,a,b,16,11,'arm',mask);
-  const handover=Math.min(1,Math.max(0,(t-.74)/.17));
+  // Start inside the cuff, no wider than the sleeve that covers it.
+  limb(c,n,[n?405:398,213],a,15.5,15,'arm',mask);
+  limb(c,n,a,b,15,11,'arm',mask);
+  // Change dumbbells only once the two ends nearly cover each other, and
+  // keep the first one solid until the second is.
+  const handover=Math.min(1,Math.max(0,(t-.87)/.08));
+  const leave=Math.min(1,Math.max(0,(t-.95)/.05));
   c.save();
-  if(!mask)c.globalAlpha=1-handover;
-  if(handover<1||mask)weight(c,n,...b,1.21*(1-t)+.13*t,mask);
+  if(!mask)c.globalAlpha=1-leave;
+  if(leave<1||mask)weight(c,n,...b,1.21*(1-t)+.13*t,mask);
   c.restore();
   if(mask)return;
   // At the bottom the two dumbbells point at the viewer. Reuse the
@@ -102,16 +106,20 @@ function sketch(c,img,n,t,mask){
     const hubX=n?239:226, hubY=n?390:397;
     c.translate(b[0]+hubX,b[1]+11-hubY);
     c.scale(-1,1);
-    cut(c,img,'M201 376L225 357H245L263 372V423H199Z');
+    cut(c,img,'M201 376L225 357H245L256 372V423H199Z');
     c.restore();
   }
-  if(t<.22){
+  if(t<.1){
     c.save();
-    c.globalAlpha=Math.cos(Math.PI/2*t/.22)**2;
+    c.globalAlpha=Math.cos(Math.PI/2*t/.1)**2;
     cut(c,img,'M414 112H480V269H433L414 213Z',b[0]-x,b[1]-y);
     c.restore();
   }
-  cut(c,img,'M372 142L407 155L421 211Q411 223 381 230L370 212Z');
+  // The highlights of the print are clear. Back the cuff with paper so the
+  // arm never shows through the cotton.
+  const cuff='M372 142L407 155L421 211Q411 223 381 230L370 212Z';
+  c.save();c.globalCompositeOperation='destination-out';c.fill(new Path2D(cuff));c.restore();
+  cut(c,img,cuff);
 }
 export function ground(c,n,t){sketch(c,null,n,t,true);}
 export function draw(c,image,n,t){sketch(c,image,n,t,false);}

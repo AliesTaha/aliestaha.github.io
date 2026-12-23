@@ -1,6 +1,9 @@
 import { turn, hinge, stamp, joint, point, pen, colors } from './bench-ink.js';
 
-const body = new Path2D('M263 159H374V282L380 293Q406 287 417 296L451 326L448 346L465 371L595 361L724 540V724H0V591L205 578V388L248 370L222 321L250 311L273 297L294 290L293 266H263Z');
+const body = new Path2D('M263 159H374V282L380 293Q406 287 417 296L428 318L441 348L465 371L595 361L724 540V724H0V591L205 578V388L248 370L247 340L257 313L273 297L294 290L293 266H263Z');
+// The hems of the raised sleeves. They stay on the shirt until the arms
+// have dropped far enough to cover them, then leave no smudge behind.
+const hems = new Path2D('M248 370L222 321L250 311L273 297L257 313L247 340Z M417 296L451 326L448 346L465 371L441 348L428 318Z');
 const shield = new Path2D('M301 292L300 270Q256 169 323 181Q369 188 349 258L355 287L388 290L414 277Q447 284 438 342L460 405Q558 366 571 423L582 475L566 565L536 556L521 462L489 478L486 518L447 531L475 624L444 622L420 539L412 543L337 643L307 646L338 494L292 471L279 547L244 549L239 480Q241 404 280 407L249 353Q218 317 256 285Z');
 const back = new Path2D('M254 338Q243 316 267 295Q278 288 310 292H361Q381 293 388 318L442 464L421 486L336 491L300 447Z');
 const leftBicep = new Path2D('M189 231Q201 216 213 225L234 232L256 254L265 276Q270 307 249 319L227 329L197 290Z');
@@ -58,6 +61,12 @@ function paint(ctx,image,night,t) {
     shoulder(ctx,image,night,t,right,-1);
   }
   stamp(ctx,image,image?body:shield);
+  if(image&&t<.6){
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,(.6-t)/.3);
+    stamp(ctx,image,hems);
+    ctx.restore();
+  }
   if(image){
     joint(ctx,night,t,wristL,1);
     joint(ctx,night,t,wristR,-1);

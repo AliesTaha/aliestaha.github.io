@@ -278,7 +278,7 @@ spec:
 </pre>
 <p>We kubectl apply it. The Deployment comes up, the Pod starts, and within seconds GitHub sees a new runner appear in the org.</p>
 <p>It works. Now let me explain why it works, and what Kubernetes is actually doing here, since that's the part I didn't understand going in.</p>
-<figure><a aria-label="Open figure 14 at full resolution · The Kubernetes control plane and its connections to worker nodes and pods" class="enlarge" data-ink="sketch" href="/assets/writing/5cdd98da1f530f28a1.jpg"><img alt="The Kubernetes control plane and its connections to worker nodes and pods" decoding="async" height="941" loading="lazy" src="/assets/writing/5cdd98da1f530f28a1.webp" width="1672"/></a></figure>
+<figure><a aria-label="Open figure 14 at full resolution · The Kubernetes control plane and its connections to worker nodes and pods" class="enlarge" data-fine data-ink="sketch" href="/assets/writing/5cdd98da1f530f28a1.jpg"><img alt="The Kubernetes control plane and its connections to worker nodes and pods" decoding="async" height="941" loading="lazy" src="/assets/writing/5cdd98da1f530f28a1.webp" width="1672"/></a></figure>
 <h3 id="section-5">Kubernetes</h3>
 <p>The manifest is short, but a lot happens behind it. When I ran kubectl apply -f atrun.yaml, my laptop sent an HTTPS request to the cluster's API server, a process called kube-apiserver running on the control plane. I don't hit it directly; I go through Rancher to get verified first.</p>
 <p>Our platform/SRE team set that control plane up. I am only a user of an existing cluster, not its operator. They provisioned the control-plane machines, etcd, kube-apiserver, the scheduler, the controller-manager, the networking, the node bootstrap, the Rancher access. They did all this work for me.</p>

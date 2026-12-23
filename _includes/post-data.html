@@ -1,0 +1,21 @@
+{%- comment -%} Structured data for one post. Expects `preview`, the absolute image URL. {%- endcomment -%}
+{%- assign authors = page.byline | default: site.title | split: ', ' -%}
+{%- assign person = '/' | absolute_url | append: '#person' -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": {{ page.title | jsonify }},
+  {% if page.description %}"description": {{ page.description | jsonify }},{% endif %}
+  "image": {{ preview | jsonify }},
+  "datePublished": "{{ page.date | date_to_xmlschema }}",
+  "inLanguage": {{ site.lang | jsonify }},
+  "url": {{ page.url | absolute_url | jsonify }},
+  "mainEntityOfPage": {{ page.url | absolute_url | jsonify }},
+  "author": [{% for author in authors %}
+    {"@type": "Person", {% if author == site.title %}"@id": {{ person | jsonify }}, "url": {{ '/' | absolute_url | jsonify }}, {% endif %}"name": {{ author | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}
+  ],
+  "publisher": {"@type": "Person", "@id": {{ person | jsonify }}, "name": {{ site.title | jsonify }}},
+  "isPartOf": {"@type": "WebSite", "@id": {{ '/' | absolute_url | append: '#website' | jsonify }}, "name": {{ site.title | jsonify }}, "url": {{ '/' | absolute_url | jsonify }}}
+}
+</script>

@@ -28,8 +28,7 @@ end
 
 Dir.chdir(File.expand_path("../assets/images", __dir__)) do
   FileUtils.mkdir_p(["ink", "mobile/ink"])
-  files = Dir.glob("strength-*.webp").map { |name| [name, 480] }
-  files.concat([["gym-bay.webp", 1008], ["bay-bridge.webp", 1024]])
+  files = [["gym-bay.webp", 1008], ["bay-bridge.webp", 1024]]
   files.each do |file, width|
     render_ink(file, "ink/#{file}")
     render_ink(file, "mobile/ink/#{file}", "-resize", width.to_s, "0")

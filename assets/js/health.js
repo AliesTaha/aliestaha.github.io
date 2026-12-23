@@ -160,6 +160,12 @@
   const $ = selector => page.querySelector(selector);
   const vitals = $("#vitals");
   const visible = () => !page.hidden && !vitals.hidden;
+  // Strength never shows these readings. Fetch them once Vitals is wanted,
+  // then keep them fresh for as long as the page is open. On a narrow desk
+  // the hidden dates and status can wrap and set the height of the toolbar
+  // both views share, so there they are fetched at once.
+  const narrow = matchMedia("(min-width: 791px) and (max-width: 1240px)");
+  const wanted = () => !page.hidden && (publication || !vitals.hidden || narrow.matches);
   const cards = Array.from(page.querySelectorAll("[data-health-metric]")).filter(card => Object.hasOwn(METRICS, card.dataset.healthMetric));
   const bodyMap = $(".health-body-map");
   const figure = $(".health-figure");
@@ -554,22 +560,26 @@
   }
   window.setInterval(updateFreshness, 60000);
   window.setInterval(() => {
-    if (!document.hidden && !page.hidden) load({ background: true });
+    if (!document.hidden && wanted()) load({ background: true });
   }, 5 * 60000);
   document.addEventListener("visibilitychange", () => {
     updateMotionState();
-    if (!document.hidden && !page.hidden) load({ background: true });
+    if (!document.hidden && wanted()) load({ background: true });
   });
   page.addEventListener("bodyviewchange", () => {
     updateMotionState();
+    if (visible() && !publication) load();
   });
+  for (const type of ["pointerenter", "focus", "pointerdown"]) {
+    $("#vitals-title").addEventListener(type, () => { if (!publication) load({ background: true }); });
+  }
   document.addEventListener("site:sectionchange", () => {
     updateMotionState();
     if (page.hidden) return;
     renderCharts();
-    if (!document.hidden && !publication) load({ background: true });
+    if (!document.hidden && !publication && wanted()) load({ background: true });
   });
   updateHeartbeat();
   updateMotionState();
-  if (!page.hidden) load();
+  if (wanted()) load();
 })();

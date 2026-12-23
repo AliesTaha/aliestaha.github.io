@@ -1,0 +1,24 @@
+{%- comment -%} The two posts either side of this one in the timeline. An edition stands where its main post does. {%- endcomment -%}
+{%- assign shelf = site.pages | where_exp: 'post', "post.path contains 'blogs/technical/'" | sort: 'date' | reverse -%}
+{%- assign here = page.related_url -%}
+{%- if page.path contains 'blogs/technical/' -%}
+  {%- comment -%} Never offer the same article again under its other title. {%- endcomment -%}
+  {%- assign here = page.url -%}
+  {%- if page.related_url %}{% assign shelf = shelf | where_exp: 'post', 'post.url != page.related_url' %}{% endif -%}
+{%- endif -%}
+{%- for post in shelf %}{% if post.url == here %}{% assign place = forloop.index0 %}{% endif %}{% endfor -%}
+{%- if place -%}
+{%- assign final = shelf.size | minus: 1 -%}
+{%- assign newer = place | minus: 1 -%}{%- assign older = place | plus: 1 -%}
+{%- if place == 0 %}{% assign newer = 1 %}{% assign older = 2 %}{% elsif place == final %}{% assign newer = final | minus: 1 %}{% assign older = final | minus: 2 %}{% endif -%}
+{%- assign pair = newer | append: ',' | append: older | split: ',' -%}
+<nav class="onward" aria-label="Other posts">
+  {% for n in pair %}{% assign at = n | plus: 0 %}{% assign post = shelf[at] %}{% assign slug = post.url | split: '/' | last %}
+  <a href="{{ post.url | relative_url }}" data-mind-post>
+    <img src="{{ '/assets/images/posts/' | append: slug | append: '-300.webp' | relative_url }}?v={{ site.asset_version }}" width="300" height="200" alt="" aria-hidden="true" decoding="async" loading="lazy" draggable="false">
+    <span>{{ post.title | escape | replace: '-', '&#8209;' | replace: 'Part ', 'Part&nbsp;' }}</span>
+    <small><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%b %-d, %Y' }}</time> · {{ post.minutes }} min</small>
+  </a>
+  {% endfor %}
+</nav>
+{%- endif -%}

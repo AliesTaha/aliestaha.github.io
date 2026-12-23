@@ -1,18 +1,19 @@
 ---
 layout: default
 ---
-{% include city-margins.html %}
 <main class="reader" id="start">
   {% include figure-ink.svg %}
   <nav class="running top" aria-label="Article">
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
-    <div class="light-control"></div>
     <span><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: "%b %-d, %Y" }}</time> · {{ page.minutes }} min read</span>
     <div class="paper-edge" aria-hidden="true"></div>
+    <img class="ride" hidden src="{{ '/assets/images/sides/car-side.webp' | relative_url }}?v={{ site.asset_version }}" width="264" height="103" alt="" aria-hidden="true" decoding="async" draggable="false">
   </nav>
   <article>
     <header class="folio">
-      <h1 tabindex="-1">{{ page.title | escape | replace: 'Part ', 'Part&nbsp;' }}</h1>
+      {% assign slug = page.url | split: '/' | last %}{% if slug == 'turboquant-x' %}{% assign slug = 'turboquant' %}{% elsif slug == '22580-x' %}{% assign slug = '22580-from-gpt2-to-kimi3-explained' %}{% endif %}
+      <img class="frontispiece" src="{{ '/assets/images/posts/' | append: slug | append: '-820.webp' | relative_url }}?v={{ site.asset_version }}" width="820" height="547" fetchpriority="high" alt="" aria-hidden="true" decoding="async" draggable="false">
+      <h1 tabindex="-1">{{ page.title | escape | replace: '-', '&#8209;' | replace: 'Part ', 'Part&nbsp;' }}</h1>
       <div class="authors">
         {% assign authors = page.byline | split: ', ' %}
         {% for author in authors %}<span>{{ author | escape }}</span>{% unless forloop.last %}, {% endunless %}{% endfor %}
@@ -36,23 +37,13 @@ layout: default
     </header>
     <details class="chapters" hidden><summary>Contents</summary><ol></ol></details>
     {% capture article %}{% if page.manuscript %}{% include {{ page.manuscript }} %}{% else %}{{ content }}{% endif %}{% endcapture %}
-    {% if page.attention_tree or page.part or page.permalink == '/writing/nibbling-report/' or page.permalink == '/writing/four-bits/' or page.permalink == '/writing/turboquant/' %}
-      {% if page.attention_tree %}{% assign art = 'attention' %}{% elsif page.part %}{% assign art = 'anatomy' %}{% elsif page.permalink == '/writing/four-bits/' %}{% assign art = 'four-bits' %}{% elsif page.permalink == '/writing/turboquant/' %}{% assign art = 'codebook' %}{% else %}{% assign art = 'benchmark' %}{% endif %}
+    {% if page.attention_tree or page.part or page.permalink == '/writing/nibbling-report/' or page.permalink == '/writing/four-bits/' or page.permalink == '/writing/turboquant/' or page.permalink == '/writing/inside-glm-5-4-largest-looping-model/' or page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}
+      {% if page.attention_tree %}{% assign art = 'attention' %}{% elsif page.part %}{% assign art = 'anatomy' %}{% elsif page.permalink == '/writing/four-bits/' %}{% assign art = 'four-bits' %}{% elsif page.permalink == '/writing/turboquant/' %}{% assign art = 'codebook' %}{% elsif page.permalink == '/writing/inside-glm-5-4-largest-looping-model/' %}{% assign art = 'loops' %}{% elsif page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}{% assign art = 'kernels' %}{% else %}{% assign art = 'benchmark' %}{% endif %}
       <link rel="stylesheet" href="{{ '/assets/css/' | relative_url }}{{ art }}.css?v={{ site.asset_version }}" data-plate {% unless page.part == 4 %}data-art="{{ '/assets/js/' | relative_url }}{{ art }}.js?v={{ site.asset_version }}"{% endunless %}>
     {% endif %}
     <div class="prose">{{ article | replace: '<a href="https://', '<a target="_blank" rel="external noopener noreferrer" href="https://' | replace: '<a href="http://', '<a target="_blank" rel="external noopener noreferrer" href="http://' }}</div>
   </article>
-  {% if page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}
-    {% assign note = site.pages | where: 'permalink', '/writing/how-to-find-your-purpose/' | first %}
-    {% if note %}
-      <aside class="crossing">
-        <a href="{{ note.url | relative_url }}" data-soul-post="how-to-find-your-purpose">
-          <canvas width="900" height="174" aria-hidden="true" data-ferry="{{ '/assets/js/bay/ending.js' | relative_url }}?v={{ site.asset_version }}"></canvas>
-          <span>Soul</span> {{ note.title | escape }} →
-        </a>
-      </aside>
-    {% endif %}
-  {% endif %}
+  {% include onward.html %}
   <nav class="running end" aria-label="End of article">
     <a href="{{ '/' | relative_url }}#mind" data-all-posts>← All posts</a>
     <a href="#start">Top ↑</a>

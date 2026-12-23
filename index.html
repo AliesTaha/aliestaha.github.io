@@ -19,7 +19,6 @@ permalink: /
 
 <main>
   <div class="masthead">
-    <div class="shore" aria-hidden="true"><div class="strand">{% include inlet.svg %}</div></div>
     <div class="intro">
       {% include site-header.html %}
       <div class="intro-copy">
@@ -31,15 +30,15 @@ permalink: /
     <div class="writing-heading">
       <div class="filters" role="group" aria-label="Choose a section">
         <button class="filter-button" type="button" data-filter="mind" aria-pressed="true" aria-controls="mind-posts" aria-label="Mind: technical posts">
-          <span class="engraving" aria-hidden="true">{% include window-mind.svg %}</span>
+          <span class="engraving" aria-hidden="true"></span>
           <span>Mind</span>
         </button>
         <button class="filter-button" type="button" data-filter="soul" aria-pressed="false" aria-controls="soul-posts" aria-label="Soul: personal posts">
-          <span class="engraving" aria-hidden="true">{% include window-soul.svg %}</span>
+          <span class="engraving" aria-hidden="true"></span>
           <span>Soul</span>
         </button>
         <button class="filter-button" type="button" data-filter="body" aria-pressed="false" aria-controls="body-panel" aria-label="Body: health">
-          <span class="engraving" aria-hidden="true">{% include window-body.svg %}</span>
+          <span class="engraving" aria-hidden="true"></span>
           <span>Body</span>
         </button>
         {% include waterline.html %}
@@ -48,7 +47,6 @@ permalink: /
   </div>
 
   <section class="writing" aria-label="Mind, Soul, Body">
-    {% include city-margins.html %}
     <div id="post-list">
       {% assign blogs = site.pages | where_exp: "entry", "entry.path contains 'blogs/'" | sort: 'date' | reverse %}
       {% assign categories = "technical,personal" | split: "," %}
@@ -57,8 +55,27 @@ permalink: /
         {% assign section = 'mind' %}
         {% if category == 'personal' %}{% assign section = 'soul' %}{% endif %}
         <div class="writing-page" id="{{ section }}-posts" data-page="{{ section }}"{% unless forloop.first %} hidden{% endunless %}>
+          {% if category == 'technical' %}
+            {% assign subjects = site.pages | where: 'permalink', '/mind/map/' | first %}
+            {% assign published = entries | where_exp: 'post', "post.source_name contains 'Base'" %}
+            <h2 class="health-visually-hidden">Mind</h2>
+            <div class="topics" role="group" aria-label="Show posts about">
+              <button type="button" data-topic="" aria-pressed="true">All <small>{{ entries | size }}</small></button>
+              {% for topic in subjects.topics %}<button type="button" data-topic="{{ topic.label | slugify }}" aria-pressed="false">{{ topic.label }} <small>{{ topic.paths | size }}</small></button>
+              {% endfor %}<button type="button" data-topic="baseten" aria-pressed="false">Baseten <small>{{ published | size }}</small></button>
+              <a class="subject-map" href="{{ '/mind/map/' | relative_url }}">Map</a>
+              <button type="button" class="search-open" aria-expanded="false" aria-controls="search" aria-keyshortcuts="/" hidden>Search</button>
+            </div>
+            <form class="search" id="search" role="search" hidden>
+              <input type="search" name="q" aria-label="Search every post" placeholder="Search every post" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+              <button type="button">Close</button>
+              <output></output>
+            </form>
+            <p class="health-visually-hidden" role="status" data-topic-status></p>
+          {% else %}
           <h2 class="filter-status"><span class="health-visually-hidden">{{ section | capitalize }} · </span>{{ entries | size }} posts{% if category == 'technical' %}
             <span aria-hidden="true"> · </span><a class="subject-map" href="{{ '/mind/map/' | relative_url }}">Map by subject</a>{% endif %}</h2>
+          {% endif %}
           {% if category == 'technical' %}
             <div class="reader" id="mind-reader" hidden></div>
             <template id="mind-catalog">
@@ -75,6 +92,7 @@ permalink: /
                   {% assign slug = post.url | split: '/' | last %}
                   <article class="post-journal" data-entry="{{ slug | escape }}" aria-labelledby="title-{{ slug | escape }}" hidden>
                     <header class="post-header">
+                      {% include essay-art.html slug=slug later=true %}
                       <time class="post-byline" datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: "%B %-d, %Y" }}</time>
                       <h2 id="title-{{ slug | escape }}" tabindex="-1">{{ post.title | escape }}</h2>
                     </header>
@@ -85,17 +103,23 @@ permalink: /
               {% endfor %}
             </div>
           {% endif %}
+          {% if category == 'technical' %}<div class="finds" hidden></div>{% endif %}
           <div class="post-list">
             {% for post in entries %}
+              {% assign slug = post.url | split: '/' | last %}{% assign topics = '' %}
+              {% if category == 'technical' %}
+                {% for topic in subjects.topics %}{% if topic.paths contains slug %}{% assign label = topic.label | slugify %}{% assign topics = topics | append: label %}{% endif %}{% endfor %}
+                {% if post.source_name contains 'Base' %}{% assign topics = topics | append: ' baseten' %}{% endif %}
+              {% endif %}
               <article
-                class="post-row"
+                class="post-row"{% if topics != '' %} data-topics="{{ topics }}"{% endif %}
                 data-category="{{ post.category }}"
                 data-side="{% cycle category: 'left', 'right' %}"
               >
                 <div class="post-meta">
                   <time datetime="{{ post.date | date: '%Y-%m-%d' }}"{% if post.original_date %} title="Originally published {{ post.original_date | date: '%B %-d, %Y' }}"{% endif %}>
                     {% if post.original_date %}Updated {% endif %}{{ post.date | date: "%b %-d, %Y" }}
-                  </time>
+                  </time>{%- if category == 'technical' %}<span>{{ post.source_name | escape }}</span><span>{{ post.minutes }} min</span>{% endif %}
                 </div>
                 <div class="post-summary">
                   <h3>
@@ -106,7 +130,7 @@ permalink: /
                       {% assign note = post.url | split: '/' | last %}
                       <a href="{{ post.url | relative_url }}" data-soul-post="{{ note | escape }}">{{ display_title }}{% include note-sketch.html slug=note %}</a>
                     {% else %}
-                      <a href="{{ post.url | relative_url }}" data-mind-post>{{ display_title }}{% assign subject = post.url | split: '/' | last %}{% include mind-sketch.html slug=subject %}</a>
+                      <a href="{{ post.url | relative_url }}" data-mind-post>{{ display_title }}{% assign subject = post.url | split: '/' | last %}{% if forloop.index > 6 %}{% assign later = true %}{% else %}{% assign later = false %}{% endif %}{% include mind-sketch.html slug=subject later=later %}</a>
                     {% endif %}
                   </h3>
                   {% if category == 'personal' and post.description %}
@@ -123,7 +147,9 @@ permalink: /
   </section>
 </main>
 
+<script src="{{ '/assets/js/topics.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
 <script src="{{ '/assets/js/filters.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
+<script src="{{ '/assets/js/search.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -144,6 +170,17 @@ permalink: /
         "https://www.baseten.co/author/ali-taha/",
         "https://www.wikidata.org/wiki/Q142294225"
       ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": {{ '/' | absolute_url | append: '#website' | jsonify }},
+      "name": {{ site.title | jsonify }},
+      "description": {{ site.description | jsonify }},
+      "url": {{ '/' | absolute_url | jsonify }},
+      "inLanguage": {{ site.lang | jsonify }},
+      "publisher": {
+        "@id": {{ '/' | absolute_url | append: '#person' | jsonify }}
+      }
     },
     {
       "@type": "Blog",

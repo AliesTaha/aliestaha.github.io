@@ -1,215 +1,12 @@
-/* Light belongs to the page, independent of the boat's position. */
-/* Reserve the switch as the deferred scripts load, without a dead button. */
-@media screen {
-  :root[data-tone] .site-header .light-control[hidden] {
-    display: block !important;
-    visibility: hidden;
-  }
-}
-.light-control {
-  position: relative;
-  align-self: center;
-  width: 24px;
-  height: 20px;
-  color: var(--accent);
-  font-style: normal;
-  z-index: 12;
-}
-.light-trigger {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  position: absolute;
-  inset: -9px -7px;
-  color: inherit;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
 .site-footer { position: relative; align-items: center; gap: 8px; }
-.light-options {
-  display: flex;
-  align-items: center;
-  gap: .35em;
-  font: italic 15px/1.3 var(--book);
-  color: inherit;
-  background: none;
-  padding: 8px 3px;
-  margin-block: -8px;
-  cursor: pointer;
-  border: 0;
-}
-.light-options:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--ink); }
-.light-options[aria-expanded=true] svg { transform: rotate(180deg); }
-.light-options svg { margin-left: 2px; }
-#lighting {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 14;
-  width: min(224px, 100%);
-  max-height: calc(100svh - 92px);
-  overflow: auto;
-  background: var(--paper);
-  padding: 14px 16px 16px;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 26px #180d0021;
-  border-radius: 6px;
-}
-#lighting fieldset { border: 0; margin: 0; padding: 0; }
-#lighting legend { font-size: 19px; margin-bottom: 6px; }
-#lighting label { display: flex; align-items: center; cursor: pointer; gap: 10px; min-height: 38px; }
-#lighting input { accent-color: var(--gold, var(--accent)); margin: 0; }
-#lighting small {
-  display: block;
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font: italic 14px/1.28 var(--book);
-}
-html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
-:root[data-tone=night] {
-  color-scheme: dark;
-  --paper: #201d1a;
-  --ink: #e9dfd1;
-  --muted: #bbb1a4;
-  --line: #514b44;
-  --soft: #2d2925;
-  --accent: #d8ccbc;
-  --gold: #dcb37e;
-}
-[data-tone=night] :is(.light-trigger, .wordmark, .city-boat, .filter-button[aria-pressed=true]) {
-  color: var(--gold);
-}
-[data-tone=night] .post-row::before { background: var(--gold); }
-[data-tone=night] .city-track {
-  background-blend-mode: normal;
-  background-image: url('../images/midnight/bay.webp');
-}
-@media (min-width: 940px) {
-  [data-tone=night] .city-margin {
-    opacity: .61;
-    mask-image: linear-gradient(to var(--inside), black 12%, #000e 45%, #0006 76%, transparent);
-  }
-}
-[data-tone=night] .filter-button .engraving { mix-blend-mode: lighten; opacity: .72; }
-[data-tone=night] .filter-button:is([aria-pressed=true], :focus-visible, :hover) .engraving {
-  opacity: 1;
-}
-[data-tone=night] [data-filter=mind] { --engraving: url('../images/midnight/mind.webp'); }
-[data-tone=night] [data-filter=soul] { --engraving: url('../images/midnight/soul.webp'); }
-[data-tone=night] [data-filter=body] { --engraving: url('../images/midnight/body.webp'); }
-[data-tone=night] .reader .hljs-keyword, [data-tone=night] .reader .hljs-class { color: #f0b883; }
-[data-tone=night] .reader .hljs-string, [data-tone=night] .reader .hljs-comment { color: #b4d29f; }
-[data-tone=night] .reader .hljs-number { color: #a9caff; }
 
-@media (max-width: 640px) {
-  [data-tone=night] [data-filter=mind] { --engraving: url('../images/midnight/small/mind.webp'); }
-  [data-tone=night] [data-filter=soul] { --engraving: url('../images/midnight/small/soul.webp'); }
-  [data-tone=night] [data-filter=body] { --engraving: url('../images/midnight/small/body.webp'); }
-}
-
-/* No loose clock face, lights or reflections while the drawings load. */
-:root[data-tone] :is(.city-track, .city-view, .shore, .engraving):not([data-ink]) > svg {
-  display: none;
-}
-
+/* No loose marks while the drawings load. */
+.engraving:not([data-ink]) > svg { display: none; }
 [data-ink=loading] { visibility: hidden; }
 .engraving[data-ink=loading] > svg { display: none; }
-/* Tiny details registered to each individual print. A single stroke on
-   arrival. The apartment and bridge lights stay on even in still mode. */
-.filter-button .engraving { position: relative; }
-/* Register the taller third arch to the same sill as the two desks. */
-[data-filter=body] .engraving {
-  background-size: 96.5%;
-  background-position: 67% 28%;
-}
-[data-filter=body] .pen-work {
-  inset: .98% auto auto 2.345%;
-  width: 96.5%;
-  height: 96.5%;
-}
-[data-tone=night] :is([data-filter=body], [data-filter=soul]) .engraving {
-  filter: saturate(.73);
-}
-.pen-work {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  color: #78512e;
-}
-[data-tone=night] .pen-work { color: #fff0cd; }
-.pen-work .pinholes { stroke: #efbf78; opacity: .88; }
-:root:not([data-tone=night]) .pinholes,
-:root:not([data-tone=night]) .on-charcoal,
-[data-tone=night] .on-cream { display: none; }
-.pen-work :is(.steam, .gulls) { opacity: 0; }
-@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :root:not([data-still]) [aria-pressed=true] [data-ink=ready] .trace {
-    stroke-dasharray: 1;
-    animation: write-curve 1550ms 160ms ease-in-out backwards;
-  }
-  :root:not([data-still]) [aria-pressed=true] .steam { animation: steam 3100ms 90ms ease-out backwards; }
-  :root:not([data-still]) [aria-pressed=true] .gulls {
-    animation: homing 3800ms 190ms ease-in-out backwards;
-  }
-  @keyframes write-curve {
-    from { stroke-dashoffset: 1; }
-    to { stroke-dashoffset: 0; }
-  }
-  @keyframes steam {
-    from { transform: translateY(6px); opacity: 0; }
-    28% { opacity: .7; }
-    to { transform: translate(6px, -38px); opacity: 0; }
-  }
-  @keyframes homing {
-    from { transform: translate(-14px, 2px); opacity: 0; }
-    30% { opacity: .78; }
-    to { transform: translate(52px, -25px); opacity: 0; }
-  }
-}
-@media print, (forced-colors: active) {
-  .pen-work { display: none; }
-}
+/* All three stand on one sill. */
+.filter-button .engraving { background-position: center bottom; }
 
-/* A wide print for the screens where the two margins would meet. */
-.shore { display: none; }
-@media (max-width: 939px) {
-  .portfolio .city-margin, [data-tone=night] .city-margin { display: none; }
-}
-@media (max-width: 939px) and (min-height: 441px) and (forced-colors: none) {
-  .shore {
-    display: block;
-    grid-column: 1 / -1;
-    pointer-events: none;
-    position: relative;
-    overflow: hidden;
-    order: 3;
-    height: 31.5vw;
-    margin-block: -20px -5px;
-    margin-inline: calc(50% - min(50vw, 470px));
-    mix-blend-mode: multiply;
-    mask-image: linear-gradient(transparent, black 13% 94%, transparent);
-  }
-  [data-tone=night] .shore { mix-blend-mode: lighten; }
-  .strand {
-    position: absolute;
-    width: 100%;
-    bottom: 0;
-    aspect-ratio: 3;
-    background: center / 100% 100% no-repeat;
-  }
-  .strand:not([data-stock]) { visibility: hidden; }
-  .strand > :is(svg, canvas) { position: absolute; left: 0; width: 100%; }
-  .strand > svg { top: 0; }
-}
 @media (max-width: 640px) and (min-height: 441px) {
   .intro { display: contents; }
   .portfolio .site-header {
@@ -217,10 +14,6 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
     padding-block: 14px 10px;
   }
   .portfolio .site-header nav { font-size: clamp(15px, 4.2vw, 17px); }
-  .shore {
-    order: 0;
-    margin: -5px -15px 4px;
-  }
   .intro-copy {
     padding-bottom: 5px;
     font-size: clamp(15px, 4.1vw, 18px);
@@ -228,164 +21,7 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   .writing-heading { --window: clamp(62px, min(23vw, 10.9svh), 100px); }
 }
 
-/* Soul: a little warmth in the ink, the headlands at the foot of the page. */
-[data-tone=night] .post-journal { color: #e9dfd1; }
-[data-tone=night] .post-journal :is(.back-link, .post-byline) { color: var(--muted); }
-[data-tone=night] .post-journal :is(h1, h2),
-[data-tone=night] .post-journal .post-body > p:first-child:not(:only-child)::first-letter {
-  color: var(--gold);
-}
-[data-tone=night] .post-journal del { text-decoration-color: var(--gold); }
-[data-tone=night] .city-view {
-  background: url('../images/midnight/shore.webp') center / cover no-repeat;
-  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent),
-              linear-gradient(transparent, black 16% 77%, transparent);
-  mask-composite: intersect;
-  filter: none;
-  mix-blend-mode: normal;
-  opacity: 1;
-}
-[data-tone=night] [data-section=soul] .city-view {
-  background-image: url('../images/midnight/gate.webp');
-  position: relative;
-  overflow: hidden;
-  background-position: center 64%;
-  opacity: .9;
-  mix-blend-mode: lighten;
-}
-.city-view svg { display: none; }
-[data-tone=night] .city-view:not(.away) svg {
-  display: block;
-  width: 100%;
-  position: absolute;
-  top: 64%;
-  transform: translateY(-64%);
-}
-
-.day-dial, .harbour { display: none; }
-@media (min-width: 940px) {
-  .harbour .fine-lines { opacity: .72; }
-  /* The track always fills at least 1.5 times its own height. The top
-     offset is the same focal point as the underlying cover image. */
-  [data-tone=day] .day-dial,
-  [data-tone=night] .harbour {
-    display: block;
-    position: absolute;
-    width: 100%;
-    height: auto;
-    top: 42%;
-    transform: translateY(-42%);
-  }
-}
-
-#lighting .motion-setting { font-size: 15px; margin-bottom: -8px; }
-:is(.harbour, .shore, .city-view) .tide { opacity: .46; }
-:is(.harbour, .shore, .city-view) .stars { opacity: .65; }
-@media (prefers-reduced-motion: reduce) {
-  #lighting .motion-setting { display: none; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-tone=night]:not([data-still]) .tide {
-    animation: ripple 5.2s ease-in-out infinite alternate;
-  }
-  [data-tone=night]:not([data-still]) .tide.ebb { animation-duration: 3.3s; animation-delay: -4.5s; }
-  [data-tone=night]:not([data-still]) .tide.return { animation-duration: 4.3s; animation-delay: -2.7s; }
-  [data-tone=night]:not([data-still]) .stars { animation: pinlight 11s ease-in-out infinite; }
-  [data-tone=night]:not([data-still]) .stars.late { animation-delay: -7s; animation-duration: 15s; }
-  @keyframes ripple {
-    0% { transform: translate(-3px, -1px); opacity: .05; }
-    28% { opacity: .72; }
-    57% { opacity: .25; }
-    86% { opacity: .65; }
-    100% { transform: translate(4px, 1.4px); opacity: .22; }
-  }
-  @keyframes pinlight {
-    0%, 100% { opacity: .38; }
-    38% { opacity: .85; }
-    72% { opacity: .2; }
-  }
-}
-
-/* A dark ledger. Training marks are warm, skipped days are quiet and
-   missing intervals keep their pen hatching. */
-[data-tone=night] .health-page {
-  --health-accent: #e2b779;
-  --health-muted-accent: #a8967f;
-}
-[data-tone=night] .log-key span:not([class]),
-[data-tone=night] .log-day:not(.trained, .unknown, [data-gap]) { --cell: #48423c; }
-[data-tone=night] .trained { --cell: #d2ae7d; }
-[data-tone=night] :is(.log-key .gap, .log-day[data-gap]) {
-  --cell: repeating-linear-gradient(135deg, transparent 0 2px, #978269 2.25px 3px, transparent 3.25px 3.5px) var(--wash, #352f29);
-}
-[data-tone=night] .log-day.in-gap { --wash: #645240; }
-[data-tone=night] .log-day.trained.linked:not(.published)::before {
-  background: radial-gradient(circle, var(--paper) 0 1.5px, transparent 2px), var(--cell);
-}
-[data-tone=night] .post-preview { --surface: var(--soft); box-shadow: 0 4px 16px #08060455; }
-[data-tone=night] :is(.lifting-axis-label, .lifting-empty) { fill: var(--muted); }
-[data-tone=night] .strength-ema { stroke: var(--health-muted-accent); }
-[data-tone=night] .gym-architecture { color: var(--gold); opacity: .85; }
-[data-tone=night] .gym-view { opacity: 1; }
-[data-tone=night] .health-body-map::before {
-  background-image: url('../images/midnight/shore.webp');
-  mix-blend-mode: lighten;
-  opacity: .56;
-}
-[data-tone=night] .health-body-figure { mix-blend-mode: normal; }
-.health-body-portrait[data-night-ink] {
-  mix-blend-mode: normal;
-  clip-path: none;
-  filter: url(#lift-ink);
-}
-[data-tone=night] .health-figure .gym-architecture { opacity: .52; }
-[data-tone=night] .gym.examining .gym-view { opacity: 0; }
-[data-tone=night] .gym.examining::before {
-  background-image: url('../images/midnight/shore.webp');
-  mix-blend-mode: lighten;
-  opacity: .65;
-  mask-image: linear-gradient(to right, transparent, #0006 12%, black 27%, #0004 47% 53%, black 73%, #0006 88%, transparent);
-}
-[data-tone=night] .health-body-points { stroke: var(--paper); stroke-width: 3; }
-[data-tone=night] .health-heart-pulse { fill: var(--paper); }
-/* The station is transformed as a unit. Cut the paper out at the
-   image itself so a new compositing layer never reveals a square. */
-.gym-station picture {
-  position: absolute;
-  bottom: 0;
-  left: -5%;
-  width: 110%;
-  aspect-ratio: 1;
-}
-:is([data-gym-station=pullups], [data-gym-station=overhead]) picture {
-  left: -10%;
-  width: 120%;
-}
-.gym-station picture::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--paper);
-  clip-path: var(--ground);
-}
-.gym .gym-station picture img {
-  left: 0;
-  width: 100%;
-  height: 100%;
-}
-.gym-station picture:has(source[data-sketch][media=all]) img {
-  filter: url(#lift-ink) brightness(1.13);
-}
-/* Only while a different edition is loading. Match ink to the paper. */
-[data-tone=night] .gym-station picture:has(source[data-sketch][media="not all"]) img,
-[data-tone=night] .health-body-portrait:not([data-night-ink]) {
-  filter: invert(.87) grayscale(1) sepia(.65) brightness(.85);
-  mix-blend-mode: normal;
-}
-[data-tone=day] .gym-station picture:has(source[data-sketch][media=all]) img,
-[data-tone=day] .health-body-portrait[data-night-ink] {
-  filter: url(#lift-ink) invert(.9) grayscale(1) sepia(.45);
-}
+.gym-station[data-rep] img { visibility: hidden; }
 .gym .lift {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -403,160 +39,11 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 @media (forced-colors: active) {
   .gym .lift:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
-[data-tone=night] .gym-architecture {
-  mask-image: linear-gradient(black 13%, #0007 31%, #0003 45%, transparent 75%);
-}
 
-/* Dusk lays down an ink wash from the sky to the water. The same edge
-   draws back at dawn. Static artwork, no per-frame canvas or filters. */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-twilight] {
-    --wash-edge: url('../images/midnight/twilight.webp');
-  }
-  @media (max-width: 640px) {
-    :root[data-twilight] { --wash-edge: url('../images/midnight/twilight-compact.webp'); }
-  }
-  :root[data-twilight]::view-transition-group(root),
-  :root[data-twilight]::view-transition-old(root),
-  :root[data-twilight]::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-  :root[data-twilight=night]::view-transition-new(root),
-  :root[data-twilight=day]::view-transition-old(root) {
-    z-index: 1;
-    mask: var(--wash-edge) center bottom / 100% 260% no-repeat;
-    animation: twilight 740ms cubic-bezier(.36,.21,.36,.91) both;
-  }
-  :root[data-twilight=day]::view-transition-old(root) {
-    animation-direction: reverse;
-    animation-timing-function: cubic-bezier(.64,.09,.64,.79);
-  }
-  @keyframes twilight {
-    from { mask-position: 50% 90%; }
-    to { mask-position: 50% 10%; }
-  }
-}
-
-[data-tone=night] .reader {
-  color: #e3d9cb;
-  --rule: #494139;
-}
-[data-tone=night] .reader :is(h1,h2,h3,h4) { color: var(--ink); }
-[data-tone=night] .reader :is(.running a, .chapters summary, .series [aria-current]) { color: var(--gold); }
-[data-tone=night] .reader :is(.running, .chapters) { border-color: var(--rule); }
 .reader .chapters summary::marker { font-size: .72em; }
-[data-tone=night] .reader .prose a:not(.enlarge) { text-decoration-color: #ae855b; }
-[data-tone=night] .reader .paper-edge { background: var(--gold); }
-[data-tone=night] .reader code { color: #eddbc4; }
-[data-tone=night] .reader blockquote { border-left-color: var(--gold); }
-[data-tone=night] .reader :is(.enlarge, .figure-window):not([data-ink]) img { background-color: var(--paper); }
-[data-tone=night] .reader :is(.enlarge img, video) {
-  outline: 1px solid var(--line);
-  outline-offset: 4px;
-}
-/* Match the chart inks after the per-source correction in reader.css.
-   The final stop matches the darkest paper. Keep true photos separate. */
-@media screen and (forced-colors: none) {
-  [data-tone=night] .reader [data-ink] { mix-blend-mode: lighten; }
-  [data-tone=night] .reader [data-ink]:not(.figure-window),
-  [data-tone=night] .reader .figure-window[data-ink] .enlargement { filter: url(#ink-copper); }
-  [data-tone=night] .reader [data-ink="series"]:not(.figure-window),
-  [data-tone=night] .reader .figure-window[data-ink="series"] .enlargement { filter: url(#plot-night); }
-  [data-tone=night] .reader .enlarge:is([data-ink], [data-diagram]) img { outline: none; }
-  [data-tone=night] .reader [data-diagram] { mix-blend-mode: lighten; }
-  [data-tone=night] .reader [data-diagram="lines"] { filter: url(#plot-night) saturate(1.3); }
-  [data-tone=night] .reader [data-diagram="fine"] { filter: url(#plot-night) url(#fine-hatch) saturate(1.3); }
-  [data-tone=night] .reader [data-diagram="banks"] { filter: url(#banks-night); }
-  /* These tables already alternate white and black lettering. */
-  [data-tone=night] .reader [data-diagram="table"] { mix-blend-mode: normal; filter: sepia(.18) brightness(.82); }
-  /* Only the graph layer changes. Its photo cutouts stay in color. */
-  [data-tone=night] .reader .ink-detail:has(.noise-samples) img:first-child {
-    mix-blend-mode: normal;
-    filter: url(#ink-chalk) url(#ink-copper);
-  }
-  [data-tone=night] .reader .hljs-keyword,
-  [data-tone=night] .reader .hljs-class { color: #f0bc7a; }
-  [data-tone=night] .reader .hljs-string { color: #dbba8f; }
-  [data-tone=night] .reader .hljs-number { color: #ffdaaf; }
-  [data-tone=night] .reader .hljs-comment { color: #b9aa96; }
-  [data-tone=night] .reader .delta-comparison mark { color: #f7daa8; }
-  [data-tone=night] .reader .coach { color: var(--gold); }
-  [data-tone=night] .reader .seats .marked { background: var(--gold); }
-  [data-tone=night] .reader [data-key=blue] { --swatch: #e4bd86; }
-  [data-tone=night] .reader [data-key=rose] { --swatch: #996239; }
-  [data-tone=night] .reader [data-key=green] { --swatch: #a47d56; }
-  [data-tone=night] .reader [data-key=ochre] { --swatch: #80573d; }
-  [data-tone=night] .reader [data-key=teal] { --swatch: #c19467; }
-  [data-tone=night] .reader [data-key=purple] { --swatch: #dab47e; }
-}
-
-/* Preserve line positions when the reader changes lighting mid-article. */
 .reader figcaption { margin-top: 15px; }
-[data-tone=night] .reader dialog { color: var(--ink); border: 1px solid var(--line); }
-[data-tone=night] .reader dialog::backdrop { background: #120f0ded; }
-[data-tone=night] .reader dialog a { color: var(--gold); }
-.article-page .folio::before {
-  content: "";
-  display: block;
-  height: 58px;
-  margin: -4px auto 14px;
-  background: url('../images/mobile/window-mind.webp') center / contain no-repeat;
-  mix-blend-mode: multiply;
-}
-[data-tone=night] .article-page .folio::before {
-  background-image: url('../images/midnight/small/mind.webp');
-  mix-blend-mode: lighten;
-}
-@media (min-width: 940px) {
-  [data-tone=night] :is(.article-page, .writing:has(#mind-posts.reading)) .city-margin { opacity: .39; }
-}
-/* Shield the outside edge of the plate as it passes under the reading bar. */
-[data-tone=night] .reader .running.top {
-  box-shadow: -7px 0 var(--paper), 7px 0 var(--paper);
-}
-
-/* Use the print's coordinates here so the outlines travel with it. */
-.harbour .headlands {
-  clip-path: view-box polygon(954px 425px, 1490px 425px, 1464px 490px, 1358px 710px, 955px 702px);
-}
-.harbour .over-bay {
-  clip-path: view-box polygon(0 0, 624px 0, 621px 200px, 575px 211px, 547px 289px, 215px 305px, 211px 183px, 112px 190px, 111px 360px, 0 360px);
-}
-.harbour .at-pier {
-  clip-path: view-box polygon(0 508px, 91px 518px, 89px 646px, 0 654px);
-}
-.marine { opacity: .31; }
-.marine.high { opacity: .22; }
-.marine.low { opacity: .39; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-tone=night]:not([data-still]) .marine {
-    animation: rolling 76s ease-in-out infinite alternate;
-  }
-  [data-tone=night]:not([data-still]) .marine.high { animation-duration: 118s; animation-delay: -34s; }
-  [data-tone=night]:not([data-still]) .marine.low { animation-duration: 69s; animation-delay: -85s; }
-  @keyframes rolling {
-    0% { transform: translate(-112px, 12px); opacity: .07; }
-    34% { opacity: .32; }
-    68% { opacity: .21; }
-    100% { transform: translate(91px, -3px); opacity: .36; }
-  }
-}
-
-/* When the wash lifts, light the bridge first and then the length of the pier. */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-twilight=night]:not([data-still]) .harbour :is(.cable-lights, .glass, .market, .quay) {
-    opacity: 0;
-  }
-  :root[data-tone=night]:not([data-twilight], [data-still]) .harbour :is(.cable-lights, .glass, .market, .quay) {
-    transition: opacity 620ms ease-out var(--arrival, 0ms);
-  }
-  .harbour .market { --arrival: 100ms; }
-  .harbour .glass { --arrival: 210ms; }
-  .harbour .quay { --arrival: 330ms; }
-}
-
-/* A sparse scattering of short fibres on both stocks. Keep the grain
+.frontispiece { display: block; width: min(70%, 330px); height: auto; margin: 6px auto 20px; }
+/* A sparse scattering of short fibres on the paper. Keep the grain
    underneath the content so it never touches diagrams or photographs. */
 @media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
   body {
@@ -586,9 +73,9 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 
 /* Honour the reader's own system inks. Encode training days by shape too. */
 @media (forced-colors: active) {
-  .city-margin, .shore, .city-view, .gym-architecture, .gym.examining::before,
+  .bay, .gym-architecture, .gym.examining::before,
   .health-body-map::before,
-  .article-page .folio::before { display: none !important; }
+  .frontispiece, .mind-sketch { filter: contrast(1); }
   .filter-button[aria-pressed=true], .log-periods [aria-pressed=true] {
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -624,10 +111,10 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   }
 }
 
-/* Printing from the night edition still uses dark ink on a clean sheet.
+/* Print dark ink on a clean sheet.
    Leave the original pixels in graphs, math illustrations and photographs. */
 @media print {
-  :root, :root[data-tone=night] {
+  :root {
     color-scheme: light;
     --paper: white;
     --ink: #171410;
@@ -637,8 +124,8 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
     --line: #b8b2ac;
     --soft: #f3f1ef;
   }
-  .city-margin, .city-view, .shore, .light-control, .light-settings, .site-header nav,
-  .site-footer, .article-page .folio::before, .post-journal .back-link,
+  .bay, .site-header nav,
+  .site-footer, .frontispiece, .post-journal .back-link,
   .soul-back, .post-follow-up, .portfolio:has(.soul-reader:not([hidden])) .masthead {
     display: none !important;
   }
@@ -652,28 +139,10 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
   .reader table { width: 100%; overflow-wrap: anywhere; }
 }
 
-@media screen and (prefers-contrast: more) {
-  :root[data-tone=night] {
-    --ink: #fff9ed;
-    --muted: #e5dace;
-    --accent: #f8eee1;
-    --line: #9b9084;
-    --gold: #ffdda8;
-  }
-  [data-tone=night] :is(.reader, .post-journal) { color: var(--ink); }
-  [data-tone=night] .reader { --rule: var(--line); }
-  [data-tone=night] .post-summary h3 a { text-decoration: underline; }
-  [data-tone=night] .city-margin { opacity: .4; }
-}
-
 /* Give the towers a little more paper in portrait. The inner edge fades
-   out before the first letter, with the same measure in both lights. */
+   out before the first letter. */
 @media (min-width: 940px) and (max-width: 1128px) and (max-aspect-ratio: 1/1) {
   .portfolio { --content: clamp(720px, 73vw, 824px); }
-  .portfolio .city-margin {
-    width: calc((100% - var(--content)) / 2 + 12px);
-    mask-image: linear-gradient(to var(--inside), black 18%, #000d 47%, #0003 78%, transparent 94%);
-  }
 }
 
 /* A gull at the last numbered mooring. The brass plate carries the
@@ -698,7 +167,6 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 .not-found h1 { font: italic clamp(35px, 6vw, 50px)/1.14 var(--book); margin: 14px 0 6px; }
 .not-found p:not(.eyebrow) { text-wrap: balance; margin: .25em 0 .9em; line-height: 1.35; }
 .not-found a { text-underline-offset: .23em; color: var(--gold, var(--accent)); }
-.not-found + .city-view { width: 100%; }
 @media (max-height: 790px) {
   .site-shell:has(> .not-found) .site-header { padding-block: 17px; }
   .not-found { padding-block: 18px; }
@@ -723,25 +191,23 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 .mind-sketch { display: none; }
 @media screen and (forced-colors: none) {
   #mind-posts {
-    --sketch: clamp(56px, 9vw, 82px);
+    --sketch: clamp(62px, 10vw, 98px);
   }
   .mind-sketch {
     display: block;
     position: absolute;
     width: var(--sketch);
+    height: auto;
     top: 50%;
     transform: translateY(-50%);
-    color: var(--ink);
-    opacity: .88;
   }
-  a:is(:hover, :focus-visible) .mind-sketch { opacity: 1; }
   @media (min-width: 641px) {
     /* A print sits between its branch and the title it illustrates. */
     #mind-posts .post-list { grid-auto-rows: minmax(36px, auto); row-gap: 6px; }
     #mind-posts .post-row:has(.mind-sketch):not([hidden]) {
       /* Keep each 300 × 216 cut inside its own half-step, even when a
          one-line title follows three lines on the same side. */
-      min-height: calc(.72 * var(--sketch));
+      min-height: calc(.68 * var(--sketch));
       align-self: center;
       display: flex;
       flex-direction: column;
@@ -763,193 +229,15 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 
 /* One plate per landmark. The extra paper between stops fades the two
    facing edges as they pass each other on the journey across the bay. */
-@media screen and (min-width: 940px) {
-  :root[data-tone] .city-track {
-    width: 100%;
-    background: none;
-    transform: translate3d(calc(-112% * var(--stop, 0)), 0, 0);
-  }
-  .city-leaf {
-    position: absolute;
-    inset: 0 -6%;
-    overflow: hidden;
-    transform: translateX(calc(100% * var(--index)));
-    mask-image: linear-gradient(to right, transparent, black 5.35% 94.65%, transparent);
-  }
-  .city-print {
-    position: absolute;
-    width: max(112cqw, 50cqh);
-    aspect-ratio: 1 / 2;
-    top: 66%;
-    left: var(--anchor);
-    transform: translate(calc(-1 * var(--anchor)), -66%);
-    background-color: var(--paper);
-    background-size: cover;
-    background-blend-mode: multiply;
-  }
-  [data-tone=night] .city-print { background-blend-mode: normal; }
-  .city-print > svg { display: block; width: 100%; position: absolute; inset: 0; }
-  .clock-face { fill: #442916; }
-  .clock-face .porcelain { fill: var(--paper); stroke: #8c6040; }
-  [data-tone=night] .clock-face { fill: #281d14; }
-  [data-tone=night] .clock-face .porcelain { fill: #f3cf95; stroke: #805232; }
-}
 
-/* A transparent wash beneath the printed strokes. Stop short of tinting
-   the reader's paper. The brush follows the real height of the sun. */
-@media screen and (min-width: 940px) and (forced-colors: none) {
-  [data-low-sun] .city-print::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    opacity: var(--sun-wash);
-    background: linear-gradient(transparent 12%, #d9795126 41%, #ffae4480 61%, #ffa1348a 65%, #dd834c45 69%, transparent 86%);
-    mix-blend-mode: multiply;
-    pointer-events: none;
-  }
-  /* The far ridge, deck and waterline are traced in the 887 × 1774
-     bridge plate. Keep these two layers behind the moving ferry. */
-  @container (min-aspect-ratio: 1/5) {
-    [data-low-sun=dawn] .city-print[data-place=bridge][data-stock=day]::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      background:
-        url('../images/bay/low-sun.svg') 55.88% calc(56.45% + 5.47% * var(--sun-wash)) / 14.66% auto no-repeat,
-        url('../images/bay/morning-water.svg') 55.8% 74.68% / 13.53% auto no-repeat;
-      clip-path: polygon(46% 54.55%, 63% 57.5%, 63% 60.55%, 60% 60.75%,
-        58% 61%, 55.8% 61.25%, 53% 61%, 50% 61.25%, 46% 61.4%,
-        46% 64.95%, 63% 64.95%, 63% 79%, 46% 79%);
-      opacity: min(1, calc(4 * var(--sun-wash)));
-      mix-blend-mode: multiply;
-      pointer-events: none;
-    }
-  }
-  [data-low-sun=dawn] .city-print::before {
-    background: linear-gradient(transparent 16%, #b1644d23 37%, #ee936872 56%, #ffdc8872 64%, #ecaf7c32 70%, transparent 85%);
-  }
-  [data-tone=night][data-low-sun] .city-print::before {
-    mix-blend-mode: screen;
-    opacity: calc(.41 * var(--sun-wash));
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-still]) .light-trigger[aria-busy=true] svg {
-    animation: turn-light 1.15s ease-in-out both;
-  }
-  @keyframes turn-light {
-    60% { transform: rotate(28deg); opacity: .58; }
-  }
-  /* Wait for the snapshot to lift. Animating under it used to hide
-     most of the sequence, then switch the last few lamps on at once. */
-  :root[data-twilight=night]:not([data-still]) :is(.lantern, .rooms) {
-    opacity: 0;
-  }
-  :root[data-tone=night]:not([data-twilight], [data-still]) .rooms {
-    transition: opacity 480ms ease-out;
-  }
-  :root[data-tone=night]:not([data-twilight], [data-still]) .lantern {
-    transition: opacity 360ms ease-out calc(65ms + var(--lamp) * 52ms);
-  }
-}
-
-/* The short waterfront has its own horizon. Keep the sky above the
-   promenade and clip the sun to the East Bay hills in the day print. */
-@media screen and (max-width:939px) and (min-height:441px) and (forced-colors:none) {
-  [data-low-sun] .strand::before {
-    content:"";
-    position:absolute;
-    inset:0;
-    background:linear-gradient(transparent 11%, #b965461a 28%, #ee945b57 44%, #ffcc674d 58%, #e486461f 69%, transparent 81%);
-    mix-blend-mode:multiply;
-    opacity:var(--sun-wash);
-  }
-  [data-low-sun=evening] .strand::before {
-    background:linear-gradient(transparent 8%, #d9764a2b 30%, #e172365c 43%, #ffac4a74 60%, #de783f33 70%, transparent 83%);
-  }
-  [data-low-sun][data-tone=night] .strand::before {
-    mix-blend-mode:screen;
-    opacity:calc(.39 * var(--sun-wash));
-  }
-  [data-low-sun] .strand[data-stock=day]::after {
-    content:"";
-    position:absolute;
-    inset:0;
-    background:url('../images/bay/low-sun.svg') 20.3% calc(5% + 39% * var(--sun-wash)) / 8.2873% auto no-repeat;
-    clip-path:polygon(17% 0, 27% 0, 27% 41%, 24.2% 40.4%, 23% 40.1%, 22.6% 39.7%, 21.7% 40.3%, 20.4% 41.2%, 17% 40.6%);
-    opacity:min(1, calc(4 * var(--sun-wash)));
-    mix-blend-mode:multiply;
-  }
-  [data-low-sun=evening] .strand[data-stock=day]::after {
-    background-position-x:45%;
-    clip-path:polygon(40% 0, 51% 0, 51% 41%, 48% 42%, 45% 39.5%, 43% 41%, 40% 41%);
-  }
-}
-
-/* Leave a little unprinted paper behind the two names where the skyline
-   crosses them. Follow the text width when the longer lifts wrap. */
-[data-tone=night] .lift-step {
-  color: var(--ink);
-  text-shadow: none;
-  background: radial-gradient(ellipse closest-side,
-    color-mix(in srgb, var(--paper) 90%, transparent) 30%, transparent);
-}
-/* The rising sun is across the bay. In the evening the western skyline
-   cuts into the disc first. Trace the roofs in the clock plate itself. */
-@media screen and (min-width: 940px) and (forced-colors: none) {
-  @container (min-aspect-ratio: 1/4) {
-    [data-low-sun=evening] .city-print[data-place=clock][data-stock=day]::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      mix-blend-mode: multiply;
-      opacity: min(1, calc(4 * var(--sun-wash)));
-      background: url('../images/bay/low-sun.svg') calc(73% + 3.5% * var(--sun-wash)) calc(35.5% + 12.6% * var(--sun-wash)) / 14.66% auto no-repeat;
-      clip-path: polygon(63.9% 30%, 81% 30%, 81% 42.25%, 80.15% 42.45%,
-        80.15% 47.9%, 79% 47.82%, 79% 47.5%, 75.6% 47.32%, 74.7% 47.32%, 74.7% 45.05%, 73.55% 45%,
-        73.3% 44.78%, 72% 44.78%, 71.4% 44.93%, 70% 44.93%,
-        69.65% 45.18%, 69.65% 46.92%, 68.4% 46.92%, 68.4% 47.36%,
-        66.4% 47.25%, 65.2% 47.47%, 65.2% 48.95%, 63.9% 49.15%);
-    }
-  }
-}
-@media screen and (min-width: 940px) and (forced-colors: none) {
-  [data-low-sun=evening] .city-print[data-place=clock][data-stock=day]::before {
-    background-image: url('../images/bay/western-light.svg'), linear-gradient(transparent 12%, #d9795126 41%, #ffae4480 61%, #ffa1348a 65%, #dd834c45 69%, transparent 86%);
-    background-size: 100% 100%;
-  }
-}
-
-.gym-station[data-rep] picture::before, .gym-station[data-rep] picture img { visibility: hidden; }
-.gym-station picture canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-[data-tone=night] .gym-station .rep-ink { filter: url(#lift-ink) brightness(1.13); }
 
 /* Let the bay run through the empty half-lines of the indexes.
    Protect the letters locally so the scenery can stay fixed on scroll. */
 @media screen and (min-width: 940px) and (forced-colors: none) {
   .portfolio:not(:has(.writing-page.reading:not([hidden]))) {
     isolation: isolate;
-    .city-margin {
-      z-index: -1;
-      width: max(50% - 235px, min(40vw, 49svh));
-      mask-image: linear-gradient(to var(--inside), black 10%, #000c 32%, #0006 57%, #0003 79%, transparent);
-    }
     /* When the plate is taller than its window is wide, use the
        spare ink outside the crop to move both landmarks out of the type. */
-    .city-print {
-      --shift: min(4vw, max(0px, 25cqh - 45cqw), max(0px, 59cqw - 142px));
-    }
-    .west .city-print[data-place=bridge] { left: calc(var(--anchor) - var(--shift)); }
-    .east .city-print[data-place=clock] { left: calc(var(--anchor) + var(--shift)); }
     .masthead, .site-footer {
       position: relative;
       isolation: isolate;
@@ -964,10 +252,6 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
       filter: blur(11px);
       pointer-events: none;
     }
-    [data-section=body] .city-margin {
-      /* The heatmap needs an uninterrupted scale along both edges. */
-      mask-image: linear-gradient(to var(--inside), black, #000b calc(50vw - var(--content) / 2 - 64px), #0002 calc(50vw - var(--content) / 2), transparent);
-    }
     .post-meta { color: color-mix(in srgb, var(--muted) 84%, var(--ink)); }
     .post-row :is(.post-meta, h3, p), .masthead, .site-footer {
       text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper),
@@ -978,3 +262,301 @@ html:not([data-tone=night]) .moon, [data-tone=night] .sun { display: none; }
 @media screen and (min-width: 940px) and (max-width: 1190px) and (forced-colors: none) {
   .portfolio:not(:has(.writing-page.reading:not([hidden]))) { --content: clamp(700px, 70vw, 824px); }
 }
+
+@media (forced-colors: none) {
+  .filter-button:focus-visible { outline: none; }
+  .filter-button:focus-visible > span:last-child { text-decoration: underline; text-underline-offset: .16em; }
+}
+
+@media screen and (min-width: 940px) and (forced-colors: none) {
+  /* Keep the moving ink out of the reading column. */
+  .wavelets {
+    mix-blend-mode: multiply;
+    mask-image: linear-gradient(to var(--inside), black 14%, transparent 53%);
+  }
+}
+
+/* Subjects above the timeline. */
+.topics { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 4px; margin-bottom: clamp(8px, 2svh - 8px, 16px); font: 400 17px/1.2 var(--book); }
+.topics button { font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 1px solid transparent; padding: 7px 9px 5px; cursor: pointer; }
+.topics small { font-size: 12.5px; }
+.topics button:hover { color: var(--ink); }
+.topics button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--accent); }
+.topics .subject-map { font-style: italic; color: var(--muted); padding: 7px 9px 5px; }
+.reading .topics { display: none; }
+#mind-posts .post-row[hidden] { display: none; }
+@media (max-width: 640px) {
+  .topics { font-size: 16px; justify-content: flex-start; gap: 0 2px; margin: 4px -8px 14px; }
+  .topics :is(button, .subject-map) { padding: 11px 8px 9px; min-height: 44px; }
+}
+@media (min-width: 641px) {
+  #mind-posts[data-narrowed] .post-list { align-self: start; align-content: start; height: auto; min-height: 0; grid-template-rows: none; grid-auto-rows: minmax(44px, auto); }
+}
+.post-meta span:first-of-type::before { margin-left: 5px; }
+
+/* One small city stands between the two columns, on bare paper. */
+html { overflow-x: clip; }
+.site-shell { display: flex; flex-direction: column; min-height: 100svh; }
+.site-shell > main { flex: none; }
+.bay {
+  /* As wide as the room between the hillsides, and only as tall as the
+     drawing: from the top of the tallest tower to the foot of the bridge. */
+  position: relative;
+  flex: none;
+  width: var(--span);
+  height: calc(var(--span) * .222);
+  margin: 14px auto 0;
+  overflow: hidden;
+}
+.strand {
+  position: absolute;
+  top: calc(var(--span) * -.0555);
+  left: 0;
+  width: 100%;
+  aspect-ratio: 3;
+  pointer-events: none;
+}
+@media (max-width: 640px) { .bay { width: 100vw; margin: 0; } .strand { left: -3vw; width: var(--span); } }
+.strand > picture { display: contents; }
+.strand > :is(svg, canvas), .strand > picture > img { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
+/* The live city takes the still one's place in the same frame, same pose. */
+.strand :is(.city-still, .city-live) { height: calc(604 / 724 * 100%); }
+.strand > .city-live { visibility: hidden; }
+.strand[data-live] > .city-live { visibility: visible; }
+.strand[data-live] .city-still, .strand[data-live] > svg { visibility: hidden; }
+.city-hold { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: grab; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.city-hold[data-held] { cursor: grabbing; }
+.writing > [hidden], .writing .writing-page[hidden], .writing .health-page[hidden] { display: none !important; }
+@media (min-width: 641px) {
+  #mind-posts .post-list { align-self: start; align-content: start; grid-auto-rows: minmax(34px, auto); }
+}
+
+/* The small marks are printed in the city's ink too. */
+.city-line, .imprint svg, .not-found .piling { color: #5f554c; }
+.city-line:focus-visible { outline: 0; }
+.city-line:focus-visible .city-boat svg { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+.intro-copy a:focus-visible { outline-offset: 1px; }
+@media (min-width: 641px) {
+  /* Two entries on one side never touch, however long their titles. */
+  #mind-posts .post-row:not([hidden]) { padding-block: 9px; }
+  #soul-posts .post-list { row-gap: 46px; }
+  .soul-sketch { top: -50px; }
+}
+
+/* Opening a post: the drawing travels, the page only settles around it. */
+::view-transition-group(piece) { animation-duration: 520ms; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+::view-transition-old(piece), ::view-transition-new(piece) { height: 100%; width: 100%; object-fit: contain; animation-duration: 520ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+
+/* Focus is a stroke of ink under the words, not a box around them. */
+@media (forced-colors: none) {
+  :is(.topics button, .topics a, .filter-button, .post-summary h3 a, .site-header a, .intro-copy a, .site-footer :is(a, button), .running a, .sources a, .back-link, .soul-back, .post-follow-up a, .log-periods button, .body-switch button, .chart-list a, .chart-title a, summary):focus-visible {
+    outline: 0;
+    color: #362b22;
+    text-decoration: underline 2px #8a7f74;
+    text-underline-offset: .22em;
+  }
+  #mind-posts .topics button:focus-visible { text-decoration: none; border-bottom: 2px solid #8a7f74; background: linear-gradient(#8a7f7400, #8a7f741f); }
+  .post-summary h3 a:focus-visible { text-decoration: none; background-size: 100% 3px; }
+  .city-hold:focus-visible { outline: 0; }
+  .city-hold:focus-visible::after { content: ""; position: absolute; inset: auto 42% 1px; height: 2px; border-radius: 2px; background: #8a7f74; }
+}
+
+/* San Francisco climbs both sides of the page out of the city below.
+   The drawings have no frame: their own rooftops and leaves are the edge. */
+.foot { --gutter: calc((100vw - var(--content)) / 2 - 22px); position: relative; flex: none; width: 100vw; margin: auto calc(50% - 50vw) 0; }
+.hills { display: flex; justify-content: space-between; align-items: end; pointer-events: none; margin-bottom: -9vw; padding-top: 26px; }
+.hill { position: relative; container-type: inline-size; width: min(46%, 300px); aspect-ratio: 2 / 3; }
+.hill img { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; user-select: none; }
+/* the street sinks into the fog: no drawing ends on a line */
+.hill picture:first-child img { -webkit-mask-image: linear-gradient(#000 84%, transparent 97%); mask-image: linear-gradient(#000 84%, transparent 97%); }
+/* an old cypress ties the street to the city above it, as on the left */
+.hill .tree img { top: -16cqw; }
+.hill .cable-car { width: 22.56%; transform-origin: 0 0; transform: translate(47.49cqw, 88.83cqw) scale(.9594); }
+/* The upper city keeps to the top of the page, so its landmarks are never cut.
+   A bank of fog covers wherever the hills below come up in front of it. */
+.crests { display: none; }
+@media screen and (min-width: 641px) and (forced-colors: none) {
+  body { position: relative; }
+  .crests { display: block; position: absolute; inset: 0 0 auto; height: 0; pointer-events: none; overflow-x: clip; }
+  /* As wide as the hills on this page, which the script beside them measures. */
+  .crest { position: absolute; top: var(--sky, 0px); left: var(--in, -999px); width: var(--wide, 300px); container-type: inline-size; }
+  .crest + .crest { left: auto; right: var(--in, -999px); }
+  .crest > div { height: min(150cqw, var(--rise, 90cqw) + 1cqw); overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 13cqw), transparent calc(100% - 3cqw)); mask-image: linear-gradient(#000 calc(100% - 13cqw), transparent calc(100% - 3cqw)); }
+  .crest > div img { display: block; width: 100%; height: auto; }
+  .crest .drift { display: block; width: 128cqw; height: auto; margin: -28cqw 0 0 -18cqw; }
+  .crest + .crest .drift { position: relative; z-index: -1; margin-left: -10cqw; -webkit-mask-image: linear-gradient(#000 72%, transparent 92%); mask-image: linear-gradient(#000 72%, transparent 92%); }
+  /* Both wait for the lettering, which decides how tall the page is. */
+  :is(.crests:not([data-ready]), .crests:not([data-ready]) ~ .site-shell .hills) { visibility: hidden; }
+  .crests { transition: opacity .35s; }
+  .crests[data-low] { opacity: 0; }
+}
+@media screen and (min-width: 1240px) and (forced-colors: none) {
+  .hills { display: block; margin: 0; padding: 0; }
+  .foot { overflow-x: clip; }
+  /* In a narrow margin the window crops the drawings instead of shrinking them. */
+  .foot { --column: min(var(--gutter), 620px); --bank: var(--column); }
+  .hill { position: absolute; --wide: var(--fit, max(var(--column), 300px)); width: var(--wide); left: calc(var(--column) - var(--wide)); bottom: calc(var(--bank) * -.04); }
+  .hill + .hill { left: auto; right: calc(var(--column) - var(--wide)); }
+}
+@media (forced-colors: active), print { .hills, .crests, .wayside { display: none !important; } }
+/* Up over the crest, a while out of sight, and back down. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root:not([data-still]) .hill.seen .cable-car { animation: climb 54s linear -.486s infinite; }
+  @keyframes climb {
+    0.0%, 100.0% { transform: translate(43.08cqw, 94.56cqw) scale(1.036); }
+    3.3%, 96.7% { transform: translate(59.25cqw, 73.56cqw) scale(0.755); }
+    6.6%, 93.4% { transform: translate(68.34cqw, 60.09cqw) scale(0.594); }
+    9.9%, 90.1% { transform: translate(74.10cqw, 52.55cqw) scale(0.462); }
+    13.1%, 86.9% { transform: translate(76.62cqw, 49.64cqw) scale(0.389); }
+    16.4%, 83.6% { transform: translate(78.34cqw, 47.89cqw) scale(0.331); }
+    19.7%, 80.3% { transform: translate(80.06cqw, 46.15cqw) scale(0.273); }
+    23.0%, 77.0% { transform: translate(81.97cqw, 42.19cqw) scale(0.230); }
+    26.3%, 73.7% { transform: translate(83.99cqw, 36.62cqw) scale(0.200); }
+    29.6%, 70.4% { transform: translate(84.53cqw, 35.75cqw) scale(0.184); }
+    32.9%, 67.1% { transform: translate(85.07cqw, 34.87cqw) scale(0.168); }
+    36.1%, 63.9% { transform: translate(85.62cqw, 34.00cqw) scale(0.153); }
+    39.4%, 60.6% { transform: translate(86.16cqw, 33.12cqw) scale(0.137); }
+    42.7%, 57.3% { transform: translate(86.70cqw, 32.25cqw) scale(0.122); }
+    46.0%, 54% { transform: translate(87.25cqw, 31.38cqw) scale(0.106); }
+  }
+  :root:not([data-still]) .hill.seen .cable-car { will-change: transform; }
+}
+/* Small sights along a long read, only where the margin is truly empty. */
+.wayside { position: absolute; width: min(calc((100vw - 760px) / 2 - 90px), 300px); height: auto; pointer-events: none; user-select: none; }
+@media (max-width: 1239px) { .wayside { display: none; } }
+
+.filter-button:focus-visible { text-decoration: none !important; }
+.filter-button:focus-visible > span:last-child { text-decoration: underline 1.5px #8a7f74; text-underline-offset: .12em; }
+
+/* The whole list and the first rooftops share one screen on a laptop. */
+@media (min-width: 1240px) {
+  .portfolio:not(:has(.writing-page.reading:not([hidden]))) { --content: clamp(824px, 58vw, 940px); }
+  .portfolio .foot { --gutter: calc((100vw - clamp(824px, 58vw, 940px)) / 2 - 18px); }
+}
+@media (min-width: 641px) {
+  #mind-posts { --sketch: clamp(62px, 10vw, 88px); }
+  #mind-posts .post-list { grid-auto-rows: minmax(27px, auto); row-gap: 3px; }
+  #mind-posts .post-row:not([hidden]) { padding-block: 7px; }
+  .topics { margin-bottom: 6px; }
+  .foot { margin-top: auto; }
+  .portfolio .writing { padding-bottom: 0; }
+}
+/* Between a phone and a wide window the hills keep to the margins and let
+   the window crop them, rather than pushing the city down the page. */
+@media screen and (min-width: 641px) and (max-width: 1239px) {
+  .foot { --column: max(0px, (100vw - var(--content)) / 2 - 10px); --bank: 260px; }
+  .hills { display: block; margin: 0; padding: 0; }
+  .hill { --wide: var(--fit, 320px); position: absolute; width: var(--wide); left: calc(var(--column) - var(--wide)); bottom: -12px; }
+  .hill + .hill { left: auto; right: calc(var(--column) - var(--wide)); }
+  .foot { overflow-x: clip; }
+}
+/* Fog pools where the hills meet the city. */
+.foot { --span: calc(100vw - 1.66 * var(--column)); }
+.fog { position: absolute; left: 0; bottom: calc(var(--bank) * -.12); width: 100%; height: calc(var(--bank) * .62); pointer-events: none; }
+@media (max-width: 640px) { .foot { --span: 168vw; } .hills { margin-bottom: -1vw; } .fog { bottom: 26.5vw; height: 34vw; } }
+@media (forced-colors: active), print { .fog { display: none !important; } }
+/* A cable car keeps your place along the top of a long read. */
+.reader .top .ride { position: absolute; left: 0; bottom: -1px; width: 68px; height: auto; margin: 0; pointer-events: none; mix-blend-mode: multiply; will-change: transform; }
+.reader .top .ride[hidden] { display: none; }
+.reader .paper-edge { background: #8a7f74; }
+@media (max-width: 640px) { .reader .top .ride { width: 52px; } }
+@media (forced-colors: active), print { .reader .top .ride { display: none; } }
+/* It has no edges: the ends go into the clouds, and the water into the paper. */
+.strand :is(.city-still, .city-live) { --ends: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); --water: linear-gradient(#000 87%, transparent 99%); -webkit-mask: var(--ends), var(--water); -webkit-mask-composite: source-in; mask: var(--ends) intersect, var(--water); }
+@media (max-width: 640px) { .strand :is(.city-still, .city-live) { --ends: linear-gradient(#000, #000); } }
+.not-found .piling { width: min(80%, 300px, 42svh); height: auto; }
+.piling image { mix-blend-mode: multiply; }
+.piling text { font: 46px/1 var(--book); letter-spacing: .06em; fill: #4f463e; }
+/* A drawing in motion lies exactly over its still. */
+.alive { position: absolute; pointer-events: none; }
+@media print { .alive, .fog { display: none !important; } }
+.folio { position: relative; }
+/* The scenery overlaps the end of the list. Only the city takes the pointer. */
+.foot, .bay { pointer-events: none; }
+.city-hold { pointer-events: auto; }
+/* The end of the content stays above the fog, and the bar over an article
+   covers figures that run wider than the text. */
+.chart footer, .island-crossing, .health-chart-legend, .reader .end, .post-journal .back-link { position: relative; z-index: 1; }
+@media screen and (min-width: 900px) { .reader .top::before { content: ""; position: absolute; z-index: -1; inset: -2px -68px 0; background: var(--paper); } }
+/* A post ends at the two beside it in the timeline. */
+.reader .onward { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); justify-content: space-evenly; gap: 24px; margin: 64px 0 40px; text-align: center; }
+.reader .onward a { position: relative; display: block; color: var(--ink); text-decoration: none; }
+.reader .onward img { display: block; width: min(100%, 190px); height: auto; aspect-ratio: 3 / 2; margin: 0 auto 10px; }
+.reader .onward span { display: block; font-size: 1.12em; line-height: 1.2; text-wrap: balance; text-decoration: underline transparent 1.5px; text-underline-offset: .16em; transition: text-decoration-color .2s; }
+.reader .onward a:is(:hover, :focus-visible) span { text-decoration-color: #8a7f74; }
+.reader .onward a:focus-visible { outline: 0; }
+.reader .onward small { display: block; margin-top: 5px; color: var(--muted); font-size: .8em; font-style: italic; }
+@media print { .reader .onward { display: none; } }
+/* An essay opens with the drawing that stood beside it in the list. */
+.post-journal .post-header { position: relative; }
+.post-journal .frontispiece { width: min(88%, 400px); margin: 0 auto 10px; }
+@media (max-height: 760px) { .post-journal .frontispiece { width: min(76%, 300px); } }
+@media print { .post-journal .frontispiece { display: none; } }
+.soul-reader .post-journal:has(.frontispiece) .post-byline { display: block; margin-inline: auto; text-align: center; }
+/* The first sentence comes sooner. */
+@media (min-width: 641px) { .reader .frontispiece { width: min(48%, 226px); margin: 0 auto 14px; } }
+/* Notes open where they are called. */
+.reader .prose:has(.note-mark) { position: relative; }
+.reader .note-mark { font-size: .74em; line-height: 0; vertical-align: .42em; margin-left: .12em; padding: .5em .15em; color: var(--accent); text-decoration: none; }
+.reader .note-mark:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline 1.5px #8a7f74; text-underline-offset: .2em; outline: 0; }
+.reader .note-back { color: var(--accent); text-decoration: none; padding: .2em .35em; }
+.reader .note:target { text-decoration: underline 1px #cfad8b; text-underline-offset: .22em; }
+.reader .note-card { position: absolute; z-index: 2; width: max-content; max-width: min(400px, 100%); padding: 12px 16px 13px; background: var(--paper); border: 1px solid #cfad8b; border-radius: 3px 9px 4px 8px / 8px 4px 9px 3px; box-shadow: 0 8px 22px rgb(100 49 16 / .13); font-size: .86em; line-height: 1.42; text-align: left; text-wrap: pretty; }
+@media print { .reader .note-card, .reader .note-back { display: none; } }
+.reader .note-mark[id] { scroll-margin-top: calc(var(--pin) + 170px); }
+
+/* The lists keep the small pen drawings. */
+.mind-sketch { color: var(--ink); opacity: .88; }
+a:is(:hover, :focus-visible) .mind-sketch { opacity: 1; }
+#mind-posts { --sketch: clamp(56px, 9vw, 82px); }
+/* Under the pointer the ink deepens and the drawing comes a little closer, at once. */
+:is(.mind-sketch, .soul-sketch) { transition: scale .16s ease-out, opacity .1s; }
+.post-row a:is(:hover, :focus-visible) :is(.mind-sketch, .soul-sketch) { scale: 1.06; }
+@media (prefers-reduced-motion: reduce) { :is(.mind-sketch, .soul-sketch) { transition: none; } .post-row a:is(:hover, :focus-visible) :is(.mind-sketch, .soul-sketch) { scale: none; } }
+/* An open post has the page to itself: only the two hillsides, at its end. */
+.site-shell:has(main.reader, main.post-page, .writing-page.reading:not([hidden])) .bay { display: none; }
+.site-shell:has(main.reader, main.post-page, .writing-page.reading:not([hidden])) .foot { min-height: 64px; }
+.site-shell:has(main.reader, main.post-page, .writing-page.reading:not([hidden])) .fog { display: none; }
+.soul-sketch { width: min(68%, clamp(146px, 20svh, 211px)); color: var(--ink); opacity: .61; }
+#soul-posts a:is(:hover, :focus-visible) .soul-sketch { opacity: .94; }
+@media (max-width: 640px) { .soul-sketch { width: var(--miniature); opacity: .83; } }
+
+/* Search takes the place of the subjects, on the same line. */
+.topics[hidden], .search[hidden], .finds[hidden], .search-open[hidden] { display: none; }
+.topics .search-open { font-style: italic; }
+.search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 16px; width: min(100%, 700px); padding-left: 108px; margin: 0 auto clamp(8px, 2svh - 8px, 16px); font: 400 17px/1.2 var(--book); }
+.search input { font: inherit; font-size: 19px; color: var(--ink); min-width: 0; padding: 5px 0 5px; background: none; border: 0; border-bottom: 1px solid var(--accent); border-radius: 0; outline: 0; appearance: none; }
+.search input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search input:focus { border-bottom-color: #5f554c; box-shadow: 0 1px #5f554c; }
+.search button { font: inherit; font-style: italic; color: var(--muted); background: none; border: 0; padding: 7px 0; cursor: pointer; }
+.search button:hover { color: var(--ink); }
+.search output { grid-column: 1 / -1; min-height: 1.3em; margin-top: 7px; font-size: 14.5px; color: var(--muted); }
+.reading :is(.search, .finds) { display: none; }
+[data-finding] .post-list { display: none; }
+.finds { width: min(100%, 700px); margin: 4px auto 0; padding-bottom: 40px; }
+.find { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 24px; padding: 14px 0 18px; }
+.find + .find { border-top: 1px solid #d6c9b780; }
+.find-art :is(.mind-sketch, .soul-sketch) { position: static; display: block; width: 84px; height: auto; margin: 2px 0 0; transform: none; }
+.find h3 { font: 400 21px/1.2 var(--book); margin: 0; text-wrap: balance; }
+.find h3 a { color: var(--ink); text-decoration: none; }
+.find time { display: block; margin: 3px 0 5px; font-size: 14px; color: var(--muted); }
+.passage { display: block; margin: 0 -10px; padding: 7px 10px; color: var(--body, #594939); text-decoration: none; font: 400 16.5px/1.42 var(--book); overflow-wrap: anywhere; }
+.passage small { display: block; font-size: 14px; font-style: italic; color: var(--muted); }
+.passage mark, .find h3 mark { background: none; color: #362b22; text-decoration: underline 1px #5f554c99; text-underline-offset: .18em; }
+@media (hover: hover) { .passage:hover { background: linear-gradient(90deg, #8a7f7400, #8a7f7414 12%, #8a7f7414 88%, #8a7f7400); } .find h3 a:hover { text-decoration: underline 1px; text-underline-offset: .16em; } }
+.finds :is(a, button):focus-visible { outline: 0; background: linear-gradient(90deg, #8a7f7400, #8a7f7424 12%, #8a7f7424 88%, #8a7f7400); }
+.finds .more { font: italic 400 15px/1.2 var(--book); color: var(--muted); background: none; border: 0; padding: 9px 0 3px; cursor: pointer; text-decoration: underline 1px #70625360; text-underline-offset: .2em; }
+.finds .more:hover { color: var(--ink); }
+::highlight(found) { color: #362b22; text-decoration: underline 1.5px #5f554cb0; }
+.found { outline: 0; }
+@media (prefers-reduced-motion: no-preference) { .found { animation: found 3.2s ease-out; } @keyframes found { 0%, 35% { background: #8a7f741c; box-shadow: 0 0 16px 14px #8a7f741c; } 100% { background: #8a7f7400; box-shadow: 0 0 16px 14px #8a7f7400; } } }
+@media (max-width: 640px) {
+  .search { margin: 4px 0 12px; padding-left: 0; } .search button { min-height: 44px; padding-inline: 8px; margin-right: -8px; }
+  .topics .search-open { min-height: 44px; }
+  .find { grid-template-columns: minmax(0, 1fr) 62px; column-gap: 14px; } .find-art { order: 2; } .find-art :is(.mind-sketch, .soul-sketch) { width: 62px; }
+  .passage { padding-block: 9px; margin-right: -76px; } .find { padding-right: 0; }
+}
+@media (forced-colors: active) { .finds :is(a, button):focus-visible { outline: 2px solid Highlight; } .passage mark { color: Mark; } }
+@media print { .search { display: none; } }

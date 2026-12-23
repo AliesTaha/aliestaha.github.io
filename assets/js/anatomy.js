@@ -52,7 +52,7 @@ export function mount(reader, signal) {
     signal.addEventListener('abort', stop, { once: true });
     window.addEventListener('pagehide', stop, { signal });
     if (window.IntersectionObserver) {
-      const observer = new IntersectionObserver(([entry]) => {
+      const observer = new IntersectionObserver(reports => { const entry = reports.at(-1);
         if (timer && !entry.isIntersecting) stop();
       });
       observer.observe(run);

@@ -32,7 +32,7 @@
   </g>
   <g data-athlete>
     <use href="#health-outline" fill="var(--paper)"/>
-    <image class="health-body-portrait" data-night="{{ '/assets/images/midnight/athlete.webp' | relative_url }}?v={{ site.asset_version }}" data-src="{{ '/assets/images/health-portrait.webp' | relative_url }}?v={{ site.asset_version }}" width="1024" height="1536" clip-path="url(#health-silhouette)"/>
+    <image class="health-body-portrait" data-src="{{ '/assets/images/health-portrait.webp' | relative_url }}?v={{ site.asset_version }}" width="1024" height="1536" clip-path="url(#health-silhouette)"/>
     <g class="health-body-points" fill="var(--health-accent)">
       <circle data-body-anchor="sleep_performance" cx="456" cy="145" r="7"/>
       <circle data-body-anchor="recovery" cx="594" cy="253" r="7"/>

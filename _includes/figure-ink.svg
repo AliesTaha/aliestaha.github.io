@@ -3,8 +3,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <!-- The plots share a #f2f2f2 stock. Darken the fine colour strokes
-         on day paper. At night lift the darkest channel of each sample,
-         retaining the differences between channels that encode the key. -->
+         on day paper. -->
     <filter id="plot-day" color-interpolation-filters="sRGB">
       <feComponentTransfer>
         <feFuncR type="gamma" amplitude="1.092" exponent="1.65" offset="0"/>
@@ -12,63 +11,7 @@
         <feFuncB type="gamma" amplitude="1.092" exponent="1.65" offset="0"/>
       </feComponentTransfer>
     </filter>
-    <filter x="0%" y="0%" width="100%" height="100%" id="plot-night" color-interpolation-filters="sRGB">
-      <feColorMatrix in="SourceGraphic" values="0 1 0 0 0  0 0 1 0 0  1 0 0 0 0  0 0 0 1 0" result="gbr"/>
-      <feColorMatrix in="SourceGraphic" values="0 0 1 0 0  1 0 0 0 0  0 1 0 0 0  0 0 0 1 0" result="brg"/>
-      <feBlend in="gbr" in2="brg" mode="darken" result="pair"/>
-      <feBlend in="pair" in2="SourceGraphic" mode="darken" result="low"/>
-      <feColorMatrix in="low" values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0"/>
-      <feComposite in2="SourceGraphic" operator="arithmetic" k2="1.89" k3=".92" k4="-.89"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="0 .17 .32 .46 .58 .69 .80 .91 1"/>
-        <feFuncG type="table" tableValues="0 .14 .27 .41 .54 .66 .775 .875 .945"/>
-        <feFuncB type="table" tableValues="0 .10 .20 .35 .49 .63 .77 .885 .98"/>
-      </feComponentTransfer>
-    </filter>
-    <!-- Keep tile fills below the brightness of the digits. Use the
-         channel range for hue and the brightest channel for ink density. -->
-    <filter x="0%" y="0%" width="100%" height="100%" id="banks-night" color-interpolation-filters="sRGB">
-      <feColorMatrix in="SourceGraphic" values="0 1 0 0 0  0 0 1 0 0  1 0 0 0 0  0 0 0 1 0" result="gbr"/>
-      <feColorMatrix in="SourceGraphic" values="0 0 1 0 0  1 0 0 0 0  0 1 0 0 0  0 0 0 1 0" result="brg"/>
-      <feBlend in="gbr" in2="brg" mode="darken" result="pair"/>
-      <feBlend in="pair" in2="SourceGraphic" mode="darken" result="low"/>
-      <feBlend in="gbr" in2="brg" mode="lighten" result="bright"/>
-      <feBlend in="bright" in2="SourceGraphic" mode="lighten" result="high"/>
-      <feColorMatrix in="low" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="il"/>
-      <feColorMatrix in="high" values="-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0" result="ih"/>
-      <!-- Boost the indigo axis lettering separately from the blue cells. -->
-      <feColorMatrix in="SourceGraphic" values="2 -4 2 0 0  2 -4 2 0 0  2 -4 2 0 0  0 0 0 1 0" result="blue"/>
-      <feColorMatrix in="SourceGraphic" values="-3 3 0 0 .26  -3 3 0 0 .26  -3 3 0 0 .26  0 0 0 1 0" result="cool"/>
-      <feBlend in="cool" in2="blue" mode="darken" result="indigo"/>
-      <feComposite in="il" in2="SourceGraphic" operator="arithmetic" k2=".49" k3=".42"/>
-      <feComposite in2="ih" operator="arithmetic" k2="1" k3=".65" k4="-.36"/>
-      <feComposite in2="indigo" operator="arithmetic" k2="1" k3=".7"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="0 .17 .32 .46 .58 .69 .80 .91 1"/>
-        <feFuncG type="table" tableValues="0 .14 .27 .41 .54 .66 .775 .875 .945"/>
-        <feFuncB type="table" tableValues="0 .10 .20 .35 .49 .63 .77 .885 .98"/>
-      </feComponentTransfer>
-    </filter>
-    <!-- Raise faint hatching without washing out saturated paths. -->
-    <filter id="fine-hatch" color-interpolation-filters="sRGB">
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
-        <feFuncG type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
-        <feFuncB type="table" tableValues="0 .2 .44 .59 .71 .8 .86 .92 1"/>
-      </feComponentTransfer>
-    </filter>
-    <filter id="ink-copper" color-interpolation-filters="sRGB">
-      <feColorMatrix values=".78 .16 .06 0 0
-                             .78 .16 .06 0 0
-                             .78 .16 .06 0 0
-                             0 0 0 1 0"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="1 .98 .94 .87 .79 .68 .56 .39 .096"/>
-        <feFuncG type="table" tableValues=".935 .89 .82 .73 .63 .50 .385 .26 .08"/>
-        <feFuncB type="table" tableValues=".82 .75 .65 .54 .43 .32 .23 .17 .06"/>
-      </feComponentTransfer>
-    </filter>
-    <!-- Apply the paper palette after the source-specific contrast correction.
+    <!-- Apply the graphite palette after the source-specific contrast correction.
          Weight red more heavily to separate warm and cool series by value. -->
     <filter id="ink-press" color-interpolation-filters="sRGB">
       <feColorMatrix values=".78 .16 .06 0 0
@@ -76,9 +19,22 @@
                              .78 .16 .06 0 0
                              0 0 0 1 0"/>
       <feComponentTransfer>
-        <feFuncR type="table" tableValues=".10 .21 .35 .48 .61 .72 .83 .91 1"/>
-        <feFuncG type="table" tableValues=".08 .15 .25 .35 .47 .59 .72 .85 1"/>
-        <feFuncB type="table" tableValues=".06 .10 .17 .23 .33 .44 .58 .76 1"/>
+        <feFuncR type="table" tableValues=".089 .179 .299 .413 .536 .650 .769 .875 1"/>
+        <feFuncG type="table" tableValues=".082 .159 .265 .369 .489 .606 .732 .855 1"/>
+        <feFuncB type="table" tableValues=".076 .142 .238 .328 .441 .555 .684 .824 1"/>
+      </feComponentTransfer>
+    </filter>
+    <!-- The same press with more ink in the light tones, for lettering that
+         shrinks on a phone or was drawn faint. -->
+    <filter id="ink-press-deep" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             .78 .16 .06 0 0
+                             0 0 0 1 0"/>
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues=".089 .169 .274 .378 .482 .580 .690 .815 1"/>
+        <feFuncG type="table" tableValues=".082 .149 .243 .337 .438 .536 .649 .788 1"/>
+        <feFuncB type="table" tableValues=".076 .132 .216 .300 .393 .485 .599 .750 1"/>
       </feComponentTransfer>
     </filter>
     <filter id="ink-mapping" color-interpolation-filters="sRGB">
@@ -173,29 +129,141 @@
       </feComponentTransfer>
     </filter>
 
-    <!-- TurboQuant uses two different skies behind its white and gold
-         vector plots. Flatten each sky below the dimmest arrow. -->
-    <filter id="ink-night" color-interpolation-filters="sRGB">
-      <feColorMatrix values=".69 .24 .07 0 0
-                             .69 .24 .07 0 0
-                             .69 .24 .07 0 0
+    <!-- Diagrams that key their groups by hue. Sort every stroke by hue
+         first, then give each hue its own cut: a solid line, or a diagonal
+         hatch that breaks a line into dashes and fills an area with
+         engraving. Black, gray and white pass through untouched, so labels
+         never change. ink-press supplies the graphite.
+         name : solid red green blue yellow : hatched red green blue yellow
+         : pitch of the hatch in even pixels : lightness between its lines
+         "tiled" reads its first and third slots as violet and cyan. -->
+    {%- assign cuts = 'cache:1.2 0.0 0.5 0.0:0.0 1.0 0.0 0.9:6:1|threads:1.3 0.0 0.6 0.0:0.0 1.3 0.0 0.6:8:1|cubes:2.0 0.0 0.62 0.0:0:0:0|waves:0.9 1.2 0.6 0.0:0.0 0.0 0.0 1.1:6:1|quarters:1.1 0.0 0.5 0.0:0.0 1.2 0.0 0.8:6:0.62|chunks:2.4 0.0 0.3 0.0:0.0 1.3 0.0 0.8:6:0.85|pools:1.3 0.3 0.6 0.5:0:0:0|probe:0.75 0.0 0.5 0.0:0:0:0|stages:1.7 0.7 0.5 0.5:0:0:0|residuals:1.5 0.8 0.65 0.5:0:0:0|schema:1.7 0.25 0.0 0.5:0.0 0.0 0.75 0.0:4:0.86|bell:1.9 0.5 0.55 0.0:0:0:0|efforts:0.0 0.0 0.0 0.0:0.0 0.0 0.65 0.0:6:1|softmax:0.6 0.3 0.6 0.5:0:0:0|tiled:1.8 1.6 0.0 0.0:0.0 0.0 1.0 0.0:6:1' | split: '|' -%}
+    {%- for cut in cuts -%}
+    {%- assign part = cut | split: ':' -%}
+    {%- assign pitch = part[3] | plus: 0 -%}
+    {%- assign span = pitch | times: 3 %}
+    <filter id="ink-{{ part[0] }}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feFlood flood-color="#fff"/>
+      <feMerge result="art"><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      {%- if part[0] == 'schema' or part[0] == 'bell' %}
+      <!-- These slides were set on a warm gray. Lift it to white. -->
+      <feColorMatrix in="art" values="1.1 0 0 0 0  0 1.1 0 0 0  0 0 1.1 0 0  0 0 0 0 1" result="art"/>
+      {%- endif %}
+      {%- if part[0] == 'efforts' %}
+      <!-- Only blue is hatched. The other series separate by tone alone. -->
+      <feColorMatrix in="art" values="0 0 0 0 0  0 0 0 0 0  -1.9 .6 1.4 0 -.25  0 0 0 0 1" result="hue"/>
+      <feColorMatrix in="art" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="yellow"/>
+      <feColorMatrix in="art" values="-.24 1.41 -.01 0 -.09  -.24 1.41 -.01 0 -.09  -.24 1.41 -.01 0 -.09  0 0 0 0 1" result="key"/>
+      {%- else %}
+      <!-- Red, green and blue each have to beat both of their rivals. -->
+      <feColorMatrix in="art" values="{% if part[0] == 'tiled' %}0 -1 1 0 0  -1 1 0 0 0  -1 2.5 -1.5 0 0{% else %}1 -2 1 0 0  -1 1 0 0 0  -1 0 1 0 0{% endif %}  0 0 0 0 1" result="a"/>
+      <feColorMatrix in="art" values="{% if part[0] == 'tiled' %}0 0 0 0 1  0 1 -1 0 0  -1 0 1 0 0{% else %}1 0 -1 0 0  0 1 -1 0 0  0 -.7 .8 0 0{% endif %}  0 0 0 0 1" result="b"/>
+      <feBlend in="a" in2="b" mode="darken" result="hue"/>
+      <feColorMatrix in="art" values="1 0 -1 0 0  1 0 -1 0 0  1 0 -1 0 0  0 0 0 0 1" result="a"/>
+      <feColorMatrix in="art" values="0 1 -1 0 0  0 1 -1 0 0  0 1 -1 0 0  0 0 0 0 1" result="b"/>
+      <feBlend in="a" in2="b" mode="darken" result="yellow"/>
+      <!-- The key plate: what remains when the hue is lifted off. -->
+      <feColorMatrix in="art" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1" result="a"/>
+      <feColorMatrix in="art" values="0 1 0 0 0  0 1 0 0 0  0 1 0 0 0  0 0 0 0 1" result="b"/>
+      <feBlend in="a" in2="b" mode="lighten" result="a"/>
+      <feColorMatrix in="art" values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 0 1" result="b"/>
+      <feBlend in="a" in2="b" mode="lighten" result="a"/>
+      <feColorMatrix in="hue" values=".3 1 .6 0 0  .3 1 .6 0 0  .3 1 .6 0 0  0 0 0 0 1" result="b"/>
+      <feComposite in="a" in2="b" operator="arithmetic" k2="1" k3="1" result="key"/>
+      {%- endif %}
+      {%- for kind in (1..2) -%}
+      {%- assign w = part[kind] | split: ' ' -%}
+      {%- if w.size == 4 %}
+      <feColorMatrix in="hue" values="{% for i in (0..2) %}-{{ w[0] }} -{{ w[1] | times: 2 }} -{{ w[2] | times: 2 }} 0 1  {% endfor %}0 0 0 0 1" result="a"/>
+      <feColorMatrix in="yellow" values="{% for i in (0..2) %}-{{ w[3] }} 0 0 0 1  {% endfor %}0 0 0 0 1" result="b"/>
+      <feBlend in="a" in2="b" mode="multiply" result="cut{{ kind }}"/>
+      {%- endif -%}
+      {%- endfor -%}
+      {%- if pitch > 0 %}
+      <!-- One tile of the hatch: a dash that steps one pixel on every row. -->
+      <feFlood flood-color="#000" x="0" y="0" width="{{ pitch | divided_by: 2 }}" height="1"/>
+      <feOffset x="0" y="0" width="{{ pitch }}" height="1"/>
+      <feTile x="0" y="0" width="{{ span }}" height="1" result="row"/>
+      {%- assign steps = '1,2,4' | split: ',' -%}
+      {%- for step in steps %}{% assign shift = step | plus: 0 %}{% if shift < pitch %}
+      <feOffset in="row" dx="{{ step }}" dy="{{ step }}" x="0" y="0" width="{{ span }}" height="{{ pitch }}" result="next"/>
+      <feMerge x="0" y="0" width="{{ span }}" height="{{ pitch }}" result="row"><feMergeNode in="row"/><feMergeNode in="next"/></feMerge>
+      {%- endif %}{% endfor %}
+      <feOffset in="row" x="{{ pitch }}" y="0" width="{{ pitch }}" height="{{ pitch }}"/>
+      <feTile result="lines"/>
+      {%- assign gap = part[4] | times: 255 | round %}
+      <feFlood flood-color="rgb({{ gap }},{{ gap }},{{ gap }})" result="gap"/>
+      <feMerge result="lines"><feMergeNode in="gap"/><feMergeNode in="lines"/></feMerge>
+      <feBlend in="cut2" in2="lines" mode="lighten" result="cut2"/>
+      <feBlend in="cut1" in2="cut2" mode="multiply" result="cut1"/>
+      {%- endif %}
+      <feBlend in="cut1" in2="key" mode="multiply"/>
+    </filter>
+    {%- endfor %}
+
+    <!-- Plots whose series differ in tone once the channels are weighed.
+         violet: magenta dark, purple between, blue pale, for paper at #f2f2f2.
+         polar, duet and latent also turn a black ground into paper. -->
+    <filter id="ink-violet" color-interpolation-filters="sRGB">
+      <feColorMatrix values="-0.24 1.41 -0.01 0 -0.09
+                             -0.24 1.41 -0.01 0 -0.09
+                             -0.24 1.41 -0.01 0 -0.09
                              0 0 0 1 0"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="1 1 1 .69 .48 .38 .29 .24 .21 .19 .17"/>
-        <feFuncG type="table" tableValues="1 1 1 .61 .39 .28 .21 .17 .15 .13 .12"/>
-        <feFuncB type="table" tableValues="1 1 1 .55 .34 .23 .16 .13 .12 .1 .08"/>
-      </feComponentTransfer>
+    </filter>
+    <!-- Green at half strength over its own pale band, blue dark. -->
+    <filter id="ink-lanes" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".59 .42 .09 0 -.04
+                             .59 .42 .09 0 -.04
+                             .59 .42 .09 0 -.04
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-polar" color-interpolation-filters="sRGB">
+      <feColorMatrix values=".53 -.76 -.86 0 1.05
+                             .53 -.76 -.86 0 1.05
+                             .53 -.76 -.86 0 1.05
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-duet" color-interpolation-filters="sRGB">
+      <feColorMatrix values="1.36 -1.72 -0.64 0 1
+                             1.36 -1.72 -0.64 0 1
+                             1.36 -1.72 -0.64 0 1
+                             0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-latent" color-interpolation-filters="sRGB">
+      <feColorMatrix values="-.16 -1.84 1 0 1
+                             -.16 -1.84 1 0 1
+                             -.16 -1.84 1 0 1
+                             0 0 0 1 0"/>
+    </filter>
+
+    <!-- TurboQuant draws white and gold vectors on two different skies, with
+         one vector in red. Night keeps whatever is brighter than its sky in
+         red light. Dusk keeps what is nearly white. Ember also keeps what is
+         redder than the clouds. -->
+    <filter id="ink-night" color-interpolation-filters="sRGB">
+      <feColorMatrix values="-1.6 0 0 0 1.26
+                             -1.6 0 0 0 1.26
+                             -1.6 0 0 0 1.26
+                             0 0 0 1 0"/>
+      <feColorMatrix values=".84 0 0 0 .16  .84 0 0 0 .16  .84 0 0 0 .16  0 0 0 1 0"/>
     </filter>
     <filter id="ink-dusk" color-interpolation-filters="sRGB">
-      <feColorMatrix values="1.1 -.1 0 0 0
-                             1.1 -.1 0 0 0
-                             1.1 -.1 0 0 0
-                             0 0 0 1 0"/>
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="1 1 1 1 1 .99 .61 .35 .26 .22 .17"/>
-        <feFuncG type="table" tableValues="1 1 1 1 1 .99 .48 .33 .24 .2 .14"/>
-        <feFuncB type="table" tableValues="1 1 1 1 1 .99 .36 .32 .22 .19 .12"/>
-      </feComponentTransfer>
+      <feColorMatrix in="SourceGraphic" values="-2.1 0 0 0 1.69  -2.1 0 0 0 1.69  -2.1 0 0 0 1.69  0 0 0 1 0" result="r"/>
+      <feColorMatrix in="SourceGraphic" values="0 -2.1 0 0 1.69  0 -2.1 0 0 1.69  0 -2.1 0 0 1.69  0 0 0 1 0" result="g"/>
+      <feColorMatrix in="SourceGraphic" values="0 0 -2.1 0 1.69  0 0 -2.1 0 1.69  0 0 -2.1 0 1.69  0 0 0 1 0" result="b"/>
+      <feBlend in="r" in2="g" mode="lighten" result="r"/>
+      <feBlend in="r" in2="b" mode="lighten"/>
+      <feColorMatrix values=".84 0 0 0 .16  .84 0 0 0 .16  .84 0 0 0 .16  0 0 0 1 0"/>
+    </filter>
+    <filter id="ink-ember" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values="-2.1 0 0 0 1.69  -2.1 0 0 0 1.69  -2.1 0 0 0 1.69  0 0 0 1 0" result="r"/>
+      <feColorMatrix in="SourceGraphic" values="0 -2.1 0 0 1.69  0 -2.1 0 0 1.69  0 -2.1 0 0 1.69  0 0 0 1 0" result="g"/>
+      <feColorMatrix in="SourceGraphic" values="0 0 -2.1 0 1.69  0 0 -2.1 0 1.69  0 0 -2.1 0 1.69  0 0 0 1 0" result="b"/>
+      <feBlend in="r" in2="g" mode="lighten" result="r"/>
+      <feBlend in="r" in2="b" mode="lighten" result="white"/>
+      <feColorMatrix in="SourceGraphic" values="-6 6 0 0 1.93  -6 6 0 0 1.93  -6 6 0 0 1.93  0 0 0 1 0" result="red"/>
+      <feBlend in="white" in2="red" mode="darken"/>
+      <feColorMatrix values=".84 0 0 0 .16  .84 0 0 0 .16  .84 0 0 0 .16  0 0 0 1 0"/>
     </filter>
 
     <!-- Normalized windows for repeated composite layouts. The empty
@@ -208,7 +276,8 @@
       <rect width="1" height=".045"/>
       <rect x=".043" y=".079" width=".375" height=".374"/>
       <rect x=".584" y=".079" width=".369" height=".351"/>
-      <rect width="1" y=".493" height=".042"/>
+      <rect width=".5" y=".493" height=".0475"/>
+      <rect x=".5" width=".5" y=".493" height=".0435"/>
       <rect x=".043" y=".572" width=".366" height=".354"/>
       <rect x=".586" y=".585" width=".358" height=".356"/>
     </clipPath>
@@ -216,7 +285,8 @@
       <rect width="1" height=".045"/>
       <rect x=".046" y=".104" width=".363" height=".327"/>
       <rect x=".586" y=".104" width=".368" height=".327"/>
-      <rect width="1" y=".493" height=".042"/>
+      <rect width=".5" y=".493" height=".0486"/>
+      <rect x=".5" width=".5" y=".493" height=".0435"/>
       <rect x=".04" y=".594" width=".375" height=".338"/>
       <rect x=".577" y=".6" width=".384" height=".325"/>
     </clipPath>

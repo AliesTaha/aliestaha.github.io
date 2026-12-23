@@ -117,6 +117,7 @@ a {
 
 .site-header nav {
   display: flex;
+  min-height: 20px;
   gap: clamp(14px, 4.5vw, 20px);
   color: var(--muted);
   font-style: italic;
@@ -206,11 +207,12 @@ h1 {
 }
 
 /* Decorative plates have no intrinsic layout. The browser requests
-   just one engraving for the selected light and screen size. */
+   just one engraving for the screen size. */
 [data-filter=mind] { --engraving: url("../images/window-mind.webp"); }
 [data-filter=soul] { --engraving: url("../images/window-soul.webp"); }
 [data-filter=body] { --engraving: url("../images/window-body.webp"); }
-@media (max-width: 640px) {
+/* At 128px at most, the small plates still cover a 2x screen. */
+@media (max-width: 640px), (max-resolution: 2dppx) {
   [data-filter=mind] { --engraving: url("../images/mobile/window-mind.webp"); }
   [data-filter=soul] { --engraving: url("../images/mobile/window-soul.webp"); }
   [data-filter=body] { --engraving: url("../images/mobile/window-body.webp"); }
@@ -256,7 +258,7 @@ h1 {
   position: absolute;
   inset: auto 3% 5px;
   height: 1px;
-  background: linear-gradient(to right, transparent, #bba78b 18% 82%, transparent);
+  background: linear-gradient(to right, transparent, #b3aa9f 18% 82%, transparent);
 }
 
 .city-line i {
@@ -264,7 +266,7 @@ h1 {
   width: 5px;
   height: 5px;
   margin-bottom: 3px;
-  border: 1px solid #a48a69;
+  border: 1px solid #8a7f74;
   border-radius: 50%;
   background: var(--paper);
 }
@@ -451,67 +453,16 @@ h1 {
   }
 }
 
-.city-view {
-  aspect-ratio: 4;
-  margin: 0 auto 12px;
-  background: url("../images/bay-bridge.webp") center / cover no-repeat;
-  mix-blend-mode: multiply;
-  filter: brightness(1.02);
-  mask-image: linear-gradient(to right, transparent, black 9% 91%, transparent);
-  opacity: .78;
-}
-
-[data-section="soul"] .city-view {
-  background-image: url("../images/gym-bay.webp");
-  background-position: center 72%;
-}
-
 /* Both margins look into the same print, exactly one stop apart. A step
    brings the view on the right to the left without changing its scale. */
-.city-margin {
-  position: fixed;
-  inset-block: 0;
-  width: calc((100% - var(--content)) / 2 - 5px);
-  /* Keep the tower tops and waterline in frame on ultrawide displays. */
-  max-width: 62svh;
-  container-type: size;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(to var(--inside), black 46%, #000c 68%, #0004 89%, transparent);
-  opacity: .32;
-}
 
 .west { left: 0; --inside: right; --offset: 0; }
 .east { right: 0; --inside: left; --offset: 1; }
 
-.city-track {
-  /* The bridge tower sits 10.5% across the print. Cap the stride so
-     that the last view reaches the sailboat without overshooting. */
-  --bridge: max(50cqw, 10.5%);
-  --stride: min(27%, (100% - 50cqw - var(--bridge)) / 3);
-  width: max(400%, 150cqh);
-  height: 100%;
-  background: var(--paper) url("../images/embarcadero.webp") 50% 42% / cover no-repeat;
-  background-blend-mode: multiply;
-  transform: translate3d(calc(50cqw - var(--bridge) - var(--stride) * (var(--offset) + var(--stop))), 0, 0);
-}
-
 /* Where there is no room beside the text, use the shore as a watermark. */
 @media (max-width: 939px) {
   .portfolio { isolation: isolate; }
-  .city-margin {
-    z-index: -1;
-    width: 46%;
-    mask-image: linear-gradient(to var(--inside), black, #0009 48%, transparent),
-                linear-gradient(transparent 4%, black 23% 92%, transparent 99%);
-    mask-composite: intersect;
-    opacity: .095;
-  }
-  [data-section="soul"] .city-margin { opacity: .27; }
-  [data-section="soul"]:has(.reading) .city-margin { opacity: .11; }
-  [data-section="body"] .city-margin { opacity: .07; }
   @media (prefers-reduced-motion: no-preference) {
-    .ready .city-margin { transition: opacity var(--journey); }
   }
 }
 
@@ -665,15 +616,6 @@ h1 {
   .writing :focus-visible { scroll-margin-top: 60px; }
   .writing .writing-page[hidden], .writing .health-page[hidden] { display: none !important; }
   .writing-page { grid-template-rows: auto auto; }
-  .city-track { background-image: url("../images/mobile/embarcadero.webp"); }
-  .city-margin {
-    top: 24svh;
-    mask-image: linear-gradient(to var(--inside), black, #0007 52%, transparent),
-                linear-gradient(transparent, #0005 42%, black 86%, transparent);
-  }
-  [data-section="soul"] .city-margin { opacity: .22; }
-  [data-section="soul"]:has(.reading) .city-margin { opacity: .065; }
-  [data-section="body"] .city-margin { opacity: .05; }
 
   /* One narrow timeline gives the titles the full reading measure. */
   .post-list { gap: 16px; }
@@ -713,7 +655,6 @@ h1 {
   min-height: 36px;
 }
 .imprint svg { width: 26px; height: 26px; }
-.imprint:hover { color: var(--ink); }
 @media (max-width: 360px) {
   .imprint { gap: 3px; font-size: 12px; }
   .imprint svg { width: 21px; height: 21px; }

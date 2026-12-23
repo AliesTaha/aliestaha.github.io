@@ -1,0 +1,49 @@
+{% assign sides = '/assets/images/sides/' | relative_url %}
+<div class="foot">
+  <noscript><style>.site-shell .hills { visibility: visible !important; }</style></noscript>
+  <div class="hills" aria-hidden="true">
+    <div class="hill"><picture><source type="image/avif" srcset="{{ sides }}side-left-480.avif?v={{ site.asset_version }} 480w, {{ sides }}side-left.avif?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px"><img srcset="{{ sides }}side-left-480.webp?v={{ site.asset_version }} 480w, {{ sides }}side-left.webp?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px" src="{{ sides }}side-left.webp?v={{ site.asset_version }}" width="1024" height="1536" alt="" decoding="async" loading="lazy"></picture></div>
+    <div class="hill"><picture><source type="image/avif" srcset="{{ sides }}side-right-480.avif?v={{ site.asset_version }} 480w, {{ sides }}side-right.avif?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px"><img srcset="{{ sides }}side-right-480.webp?v={{ site.asset_version }} 480w, {{ sides }}side-right.webp?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px" src="{{ sides }}side-right.webp?v={{ site.asset_version }}" width="1024" height="1536" alt="" decoding="async" loading="lazy"></picture><picture class="tree"><source type="image/avif" srcset="{{ sides }}tree-right-480.avif?v={{ site.asset_version }} 480w, {{ sides }}tree-right.avif?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px"><img srcset="{{ sides }}tree-right-480.webp?v={{ site.asset_version }} 480w, {{ sides }}tree-right.webp?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px" src="{{ sides }}tree-right.webp?v={{ site.asset_version }}" width="1024" height="1165" alt="" decoding="async" loading="lazy"></picture><img class="cable-car" src="{{ sides }}car.webp?v={{ site.asset_version }}" width="260" height="260" alt="" decoding="async" loading="lazy"><picture><source type="image/avif" srcset="{{ sides }}side-right-near-480.avif?v={{ site.asset_version }} 480w, {{ sides }}side-right-near.avif?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px"><img srcset="{{ sides }}side-right-near-480.webp?v={{ site.asset_version }} 480w, {{ sides }}side-right-near.webp?v={{ site.asset_version }} 1024w" sizes="(max-width: 640px) 150px, 460px" src="{{ sides }}side-right-near.webp?v={{ site.asset_version }}" width="1024" height="1536" alt="" decoding="async" loading="lazy"></picture></div>
+  </div>
+  <script>
+    // The upper city hangs above the hills, and the two always meet: on a taller
+    // page both are drawn larger, until the window would crop the tower itself.
+    // What is still missing then is open sky above it.
+    (() => { const hill = document.querySelector('.hill'), foot = document.querySelector('.foot'), crests = document.querySelector('.crests'); if (!hill || !crests) return;
+      const set = () => { const b = hill.getBoundingClientRect(); if (!b.width) return; const seen = b.right, tall = b.bottom + scrollY, least = Math.max(seen, innerWidth < 1240 ? 320 : 300), most = Math.max(least, seen * 1.28), near = tall - most * 2.7 < most * .9, wide = near ? Math.min(most, Math.max(least, tall / 2.7)) : least, sky = near ? Math.max(0, tall - wide * 2.7) : 0, top = tall - wide * 1.5 - sky;
+        if (innerWidth > 640) foot.style.setProperty('--fit', wide.toFixed(1) + 'px'); for (const [name, v] of [['--rise', top], ['--wide', wide], ['--in', seen - wide], ['--sky', sky]]) crests.style.setProperty(name, v.toFixed(1) + 'px'); crests.toggleAttribute('data-low', top < wide * .3); };
+      const show = () => { set(); crests.dataset.ready = ''; }; document.fonts?.ready.then(() => requestAnimationFrame(show)); setTimeout(show, 900);
+      set(); new ResizeObserver(set).observe(document.querySelector('.site-shell')); addEventListener('resize', set); })();
+  </script>
+<div class="bay">
+  {% assign city = '/assets/city/' | relative_url %}{% capture v %}?v={{ site.asset_version }}{% endcapture %}
+  <div class="strand" aria-hidden="true">
+    <picture><source type="image/avif" media="(max-width: 640px)" srcset="{{ city }}still-1248.avif{{ v }}">
+      <source type="image/avif" sizes="max(100vw, 1200px)" srcset="{{ city }}still-1632.avif{{ v }} 1632w, {{ city }}still-2172.avif{{ v }} 2172w, {{ city }}still-3456.avif{{ v }} 3456w">
+      <source media="(max-width: 640px)" sizes="1040px" srcset="{{ city }}still-1248.webp{{ v }} 1248w, {{ city }}still-2172.webp{{ v }} 2172w"><img class="city-still" alt="" width="2172" height="604" decoding="async" loading="lazy" sizes="(max-width: 640px) 1040px, max(100vw, 1200px)"
+      srcset="{{ city }}still-1248.webp{{ v }} 1248w, {{ city }}still-2172.webp{{ v }} 2172w, {{ city }}still-3456.webp{{ v }} 3456w"
+      src="{{ city }}still-2172.webp{{ v }}"></picture>
+    {% include inlet.svg %}
+  </div>
+</div>
+</div>
+<script type="module">
+  // Without either file the drawing simply stays as it is.
+  // A machine that has to imagine its graphics card keeps the drawings still.
+  const able = (() => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (!gl) return false;
+      const name = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER); gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch { return false; }
+  })();
+  if (!able) document.documentElement.dataset.plain = '';
+  const load = async file => able ? import(file).catch(problem => (console.warn(problem), null)) : null;
+  // The city in the round is fetched only when the foot of the page is near.
+  const strand = document.querySelector('.strand');
+  const near = new IntersectionObserver(async reports => { const e = reports.at(-1); if (!e.isIntersecting) return; near.disconnect(); (await load("{{ '/assets/js/city.js' | relative_url }}{{ v }}"))?.mount(strand); }, { rootMargin: '700px' });
+  near.observe(strand);
+  const foot = document.querySelector('.foot');
+  const haze = new IntersectionObserver(async reports => { const e = reports.at(-1); if (!e.isIntersecting) return; haze.disconnect(); if (!matchMedia('(forced-colors: active)').matches) (await import("{{ '/assets/js/fog.js' | relative_url }}{{ v }}").catch(() => null))?.roll(foot); }, { rootMargin: '500px' });
+  haze.observe(foot);
+</script>

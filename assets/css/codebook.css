@@ -14,7 +14,6 @@
   text-align:center;
   scroll-margin-block:calc(var(--pin) + var(--running,62px)) 9px;
 }
-[data-tone=night] .reader .polar-key { --brass:var(--gold); }
 .reader .polar-key :is(summary,button,[role=slider]) { -webkit-tap-highlight-color:transparent; }
 .reader .polar-key :is(summary,button) {
   display:flex; align-items:center; justify-content:center;
@@ -107,3 +106,7 @@
   .reader .polar-key th.pq-hit { border-bottom:3px solid Highlight; }
 }
 @media print { .reader .polar-key { display:none; } }
+
+/* The angles, level by level (assets/js/angles.js). */
+.reader .angles { max-width: 640px; margin-inline: auto; min-height: min(577px, 183px + 66vw); }
+.reader .angles canvas { aspect-ratio: 640 / 424; }

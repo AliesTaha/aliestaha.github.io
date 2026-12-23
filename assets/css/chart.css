@@ -1,28 +1,25 @@
 .site-shell:has(.chart) { --content: 960px; }
 .chart {
-  --metal: var(--gold, #90451e);
+  --metal: #6f6358;
   --ghost: color-mix(in srgb, currentColor 26%, transparent);
   line-height: 1.28;
   color: var(--ink);
 }
-.chart ~ .city-view { display:none; }
 .chart svg { display:block; fill: none; stroke: currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
 .chart .chart-dies { position:absolute; }
 .chart-plate {
   margin: 12px 0 0;
   position: relative;
   aspect-ratio: 1120/410;
-  color: var(--accent);
-  border-block: 1px solid var(--line);
+  color: #5f554c;
   isolation:isolate;
-  background:linear-gradient(90deg,transparent 0 45.5%,#67350d07 49.89%,#8b5b2f17 50%,#fff8ee36 50.12%,transparent 54%);
 }
 .chart-plate::before,.chart-plate::after {
   content:"";
   position:absolute;
   inset:3px 0 auto;
   height: 3px;
-  background: repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 12px);
+  display: none;
   opacity:.39;
 }
 .chart-plate::after { inset:auto 0 3px; }
@@ -241,9 +238,6 @@ html:has(.chart) { scroll-behavior:auto; }
 .chart-title h1 svg:last-child { left:104%; transform:scaleX(-1); }
 @media screen and (max-width:690px) { .chart-title h1 svg { width:34%; left:-38%; } .chart-title h1 svg:last-child { left:104%; } }
 
-[data-tone=night] .chart-plate {
-  background:linear-gradient(90deg,transparent 0 47%,#fff5dc06 49.89%,#fff8d416 50%,#08080844 50.12%,transparent 53%);
-}
 .chart:has(#blackwell:target) .chart-mill span, .chart:has(#quantization:target) .chart-sphere span,
 .chart:has(#systems:target) .chart-bridge span, .chart:has(#models:target) .chart-oak span {
   color: var(--metal);
@@ -377,3 +371,4 @@ html:has(.chart) { scroll-behavior:auto; }
 /* A moving stroke inside <use> can replace the pointer target between
    press and release. Keep the entire plate a single native link. */
 .chart nav a > svg { pointer-events: none; }
+/* This page is wider than the others, so the corner branches draw back. */

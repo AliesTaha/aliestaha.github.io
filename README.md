@@ -40,11 +40,15 @@ Use `source_url` and `source_name` for attribution. Keep `external_url` for link
 
 Keep media under `assets/writing/`. Link a preview image to the full file with `<a class="enlarge" href="...">`. Use relative site-root paths. All article content works without JavaScript. The script adds figure zoom, heading navigation, reading progress and code copying.
 
-For illustrations, choose a `data-ink` treatment on the preview link or its `.plate-art` panel. Use `sketch` for drawings and `plot` for white-backed charts. Leave photos in color. Use HTML for code and data that readers need to copy. Check the interior of each illustration as well as its edges in both the inline reader and zoom view.
+For illustrations, choose a `data-ink` treatment on the preview link or its `.plate-art` panel. Use `sketch` for drawings and `plot` for white-backed charts. Leave photos in color. When color separates groups, use one of the `cuts` in `_includes/figure-ink.svg`: each gives red, green, blue and yellow its own tone or hatch. If neither can keep the groups apart, or the text names a color, keep the color and set `data-diagram` instead. Add `data-fine` to a diagram whose lettering is too small to read on a phone. It shows “Tap to enlarge” there. Use HTML for code and data that readers need to copy. Check the interior of each illustration as well as its edges in both the inline reader and zoom view.
 
 Build with `bundle exec jekyll build`, then run `python3 scripts/check_writing.py`. The check covers generated local links, assets, unique IDs, XML and reader page counts. Verify coauthor credit and republication rights before deploying company editions.
 
 `redirects/` preserves old links. It contains no articles.
+
+### Link previews
+
+Run `python3 scripts/link_previews.py [slug ...]` after adding a post or changing a title. It draws `assets/og/<slug>.png` from the post's engraving and title. Describe the engraving in `_data/previews.yml` for the alt text. Posts missing from that file use `assets/og.png`.
 
 ## Preview
 

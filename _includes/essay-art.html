@@ -1,0 +1,4 @@
+{%- assign drawn = 'on-purpose elements-a-reflection how-to-find-your-purpose' | split: ' ' -%}
+{%- if drawn contains include.slug -%}
+<img class="frontispiece" src="{{ '/assets/images/posts/' | append: include.slug | append: '-760.webp' | relative_url }}?v={{ site.asset_version }}" width="760" height="380" alt="" aria-hidden="true" decoding="async" draggable="false"{% if include.later %} loading="lazy"{% endif %}>
+{%- endif -%}

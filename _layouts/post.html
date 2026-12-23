@@ -9,6 +9,7 @@ layout: default
   <article>
     <header class="post-header">
       {% if page.category == 'personal' %}
+      {% assign slug = page.url | split: '/' | last %}{% include essay-art.html slug=slug %}
       <p class="post-byline">
         <time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: "%B %-d, %Y" }}</time>
       </p>
@@ -28,23 +29,3 @@ layout: default
     {% include post-follow-up.html post=page %}
   </article>
 </main>
-
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  "headline": {{ page.title | jsonify }},
-  "description": {{ page.description | jsonify }},
-  "datePublished": "{{ page.date | date_to_xmlschema }}",
-  "mainEntityOfPage": {{ page.url | absolute_url | jsonify }},
-  "author": {
-    "@type": "Person",
-    "name": "Ali Taha",
-    "url": {{ site.url | jsonify }}
-  },
-  "publisher": {
-    "@type": "Person",
-    "name": "Ali Taha"
-  }
-}
-</script>

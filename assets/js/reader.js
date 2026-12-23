@@ -51,7 +51,7 @@
     changes.observe(root, { attributes: true, attributeFilter: ["data-still"] });
     reduce.addEventListener("change", preference);
     document.addEventListener("visibilitychange", preference);
-    const view = "IntersectionObserver" in window && new IntersectionObserver(([entry]) => {
+    const view = "IntersectionObserver" in window && new IntersectionObserver(reports => { const entry = reports.at(-1);
       if (modal.open) return;
       if (!entry.isIntersecting) return stop();
       if (entry.intersectionRatio < .25 || played || document.hidden) return;
@@ -275,7 +275,14 @@
       modal.style.setProperty("--ratio", panel ? unit("w") / unit("h") : width / height);
       setZoom(false);
       animation?.open(link.hasAttribute("data-animation") ? art : null);
+      const seen = source.getBoundingClientRect();
       modal.showModal();
+      // On a phone the fitted figure is no larger than the one just tapped.
+      // Start magnified, on the detail under the finger.
+      if (innerWidth <= 640 && image.offsetWidth < seen.width * 1.25)
+        setZoom(true,
+          event.detail ? (event.clientX - seen.left) / seen.width : 0,
+          event.detail ? (event.clientY - seen.top) / seen.height : 0);
       if (!link.hasAttribute("data-animation") && !thumb.hasAttribute("data-lossless") && thumb.src !== link.href) {
         const full = new Image();
         full.src = link.href;
@@ -331,34 +338,6 @@
       drag = null;
     });
     return animation;
-  }
-
-  // Use the very same article for its permalink and the in-page reader.
-  // Carry the one lighting button into the running head when the masthead
-  // scrolls out of view. Neither slot changes size as the button travels.
-  function readingLight(reader) {
-    const home = document.querySelector(".site-header .light-control");
-    const light = home?.querySelector("button");
-    if (!light || !("IntersectionObserver" in window)) return;
-    const slot = reader.querySelector(".running.top .light-control");
-    if (!slot) return;
-
-    function move(to) {
-      if (light.parentNode === to) return;
-      const focused = document.activeElement === light;
-      to.append(light);
-      if (focused) light.focus({ preventScroll: true });
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!slot.isConnected) return;
-      const rect = entry.boundingClientRect;
-      move(rect.height && rect.bottom <= 0 ? slot : home);
-    });
-    observer.observe(home.closest(".site-header"));
-    return () => {
-      observer.disconnect();
-      move(home);
-    };
   }
 
   function setupClip(reader) {
@@ -440,7 +419,7 @@
     button.addEventListener("click", toggle);
     clip.addEventListener("viewchange", sync);
     if (!reader.querySelector("dialog")?.showModal) clip.addEventListener("click", toggle);
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver(reports => { const entry = reports.at(-1);
       visible = entry.intersectionRatio >= .2;
       sync();
     }, {threshold:[0,.2]});
@@ -562,7 +541,7 @@
     } else if (history.state?.bookmark) settleFragment(reader, null, null, life.signal);
     const ferry = reader.querySelector("[data-ferry]");
     if (ferry && "IntersectionObserver" in window) {
-      const watch = new IntersectionObserver(([entry]) => {
+      const watch = new IntersectionObserver(reports => { const entry = reports.at(-1);
         if (!entry.isIntersecting) return;
         watch.disconnect();
         import(ferry.dataset.ferry).then(({ mount }) => {
@@ -574,7 +553,6 @@
     }
     plotIterations(reader);
     const stopClip = setupClip(reader);
-    const restoreLight = readingLight(reader);
     const chapters = reader.querySelector(".chapters");
     for (const heading of reader.querySelectorAll(".prose h2, .prose h3")) {
       if (heading.closest(".botany, .anatomy") || !heading.id || !heading.textContent.trim()) continue;
@@ -656,6 +634,43 @@
       event.currentTarget.scrollLeft += event.key === "ArrowRight" ? 48 : -48;
     }
     for (const line of wideLines) line.addEventListener("keydown", panLine);
+    // A note opens beside its marker: under a pointer, on focus, or at a tap.
+    const marks = reader.querySelectorAll(".note-mark");
+    let card = null, closing;
+    function closeNote() { clearTimeout(closing); card?.remove(); card = null; }
+    function openNote(mark) {
+      clearTimeout(closing);
+      if (card?.mark === mark) return;
+      closeNote();
+      const note = reader.querySelector(mark.hash), prose = mark.closest(".prose");
+      if (!note || !prose) return;
+      card = Object.assign(document.createElement("div"), { className: "note-card", innerHTML: note.innerHTML, mark });
+      card.setAttribute("aria-hidden", "true");
+      card.querySelector(".note-back")?.remove();
+      for (const link of card.querySelectorAll("a")) link.tabIndex = -1;
+      prose.append(card);
+      const frame = prose.getBoundingClientRect(), box = mark.getBoundingClientRect(), gap = 8;
+      const left = Math.max(0, Math.min(frame.width - card.offsetWidth, box.left + box.width / 2 - frame.left - card.offsetWidth / 2));
+      const above = box.bottom + gap + card.offsetHeight > innerHeight - 12;
+      card.style.left = left + "px";
+      card.style.top = (above ? box.top - gap - card.offsetHeight : box.bottom + gap) - frame.top + "px";
+      card.addEventListener("pointerenter", () => clearTimeout(closing));
+      card.addEventListener("pointerleave", leaveNote);
+    }
+    function leaveNote() { clearTimeout(closing); closing = setTimeout(closeNote, 220); }
+    for (const mark of marks) {
+      mark.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") openNote(mark); }, { signal: life.signal });
+      mark.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") leaveNote(); }, { signal: life.signal });
+      mark.addEventListener("focus", () => { if (mark.matches(":focus-visible")) openNote(mark); }, { signal: life.signal });
+      mark.addEventListener("blur", leaveNote, { signal: life.signal });
+      // The first tap reads the note here. A second goes down to it.
+      mark.addEventListener("click", e => { if (matchMedia("(hover: none)").matches && card?.mark !== mark) { e.preventDefault(); e.stopPropagation(); openNote(mark); } else closeNote(); }, { signal: life.signal });
+    }
+    if (marks.length) {
+      document.addEventListener("pointerdown", e => { if (card && !card.contains(e.target) && !e.target.closest?.(".note-mark")) closeNote(); }, { signal: life.signal });
+      document.addEventListener("keydown", e => { if (e.key === "Escape" && card) { e.stopImmediatePropagation(); closeNote(); } }, { signal: life.signal, capture: true });
+      addEventListener("resize", closeNote, { signal: life.signal });
+    }
     // Large text may wrap the date or enlarge the row of section names.
     const heading = reader.querySelector(".running.top");
     const menu = reader.matches("#mind-reader") && document.querySelector(".writing-heading");
@@ -669,28 +684,42 @@
       reader.style.setProperty("--running", Math.max(62, heading.offsetHeight + 12) + "px");
       updateLines();
     }
-    const observer = window.ResizeObserver && new ResizeObserver(measure);
+    const observer = window.ResizeObserver && new ResizeObserver(() => requestAnimationFrame(() => { measure(); retrack(); }));
     observer?.observe(reader);
     if (menu) observer?.observe(menu);
     observer?.observe(heading);
     for (const row of selectors) observer?.observe(row);
     measure();
-    const bar = reader.querySelector(".paper-edge");
+    // The cable car runs from the way back to the date as the page is read.
+    const bar = reader.querySelector(".paper-edge"), car = reader.querySelector(".ride");
+    let rail = null;
+    function track() {
+      if (car) car.hidden = false;
+      const nav = heading.getBoundingClientRect(), from = heading.querySelector("a").getBoundingClientRect().right - nav.left + 12;
+      const to = heading.querySelector("span").getBoundingClientRect().left - nav.left - 12, run = to - from - (car?.offsetWidth || 0);
+      rail = { from, run: Math.max(0, run) };
+      if (car) car.hidden = run < 24;
+      bar.style.left = from + "px"; bar.style.right = nav.width - to + "px";
+    }
+    function retrack() { rail = null; progress(); }
     function progress() {
-      const length = document.documentElement.scrollHeight - innerHeight;
-      bar.style.transform = "scaleX(" + Math.min(1, Math.max(0, scrollY / Math.max(1, length))) + ")";
+      if (!rail) track();
+      const box = reader.getBoundingClientRect(), length = box.height - innerHeight + 120;
+      const read = Math.min(1, Math.max(0, -box.top / Math.max(1, length)));
+      bar.style.transform = "scaleX(" + read + ")";
+      if (car) car.style.transform = "translateX(" + (rail.from + read * rail.run) + "px)";
     }
     addEventListener("scroll", progress, { passive: true });
-    addEventListener("resize", progress);
+    addEventListener("resize", retrack);
     progress();
+    document.fonts?.ready.then(retrack);
     return () => {
       life.abort();
       stopClip?.();
       animation?.destroy();
-      restoreLight?.();
       observer?.disconnect();
       removeEventListener("scroll", progress);
-      removeEventListener("resize", progress);
+      removeEventListener("resize", retrack);
     };
   }
 

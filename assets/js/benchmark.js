@@ -51,7 +51,7 @@ export function mount(reader, signal) {
   const reserve = () => box.style.setProperty('--axis', controls.offsetHeight + 'px');
   reserve();
   if (window.ResizeObserver) {
-    const resize = new ResizeObserver(reserve);
+    const resize = new ResizeObserver(() => requestAnimationFrame(() => reserve()));
     resize.observe(controls);
     signal.addEventListener('abort', () => resize.disconnect(), {once: true});
   }
@@ -186,7 +186,7 @@ function compaction(reader, signal) {
     select(dest);
   }, {signal});
   select(index);
-  const resize = new ResizeObserver(mark);
+  const resize = new ResizeObserver(() => requestAnimationFrame(() => mark()));
   resize.observe(frame);
   resize.observe(math);
   signal.addEventListener('abort', () => resize.disconnect(), {once:true});

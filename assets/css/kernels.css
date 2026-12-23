@@ -1,0 +1,10 @@
+/* Ten kernels, one pipeline (assets/js/kernels.js). */
+.reader .kernels { max-width: 700px; margin-inline: auto; min-height: 470px; }
+.reader .kernels canvas[data-pull] { height: 262px; }
+.reader .kernels .slide-read { min-height: 44px; }
+.reader .kernels .slide-read span:first-child { font-style: italic; }
+.reader .kernels-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 20px; margin-top: 4px; font-size: 15px; color: var(--muted); }
+.reader .kernels-key i { display: inline-block; width: 15px; height: 11px; margin-right: 6px; vertical-align: -.5px; border: 1px solid #5f554c; background: #5f554c8c; }
+.reader .kernels-key span + span i { border-color: #b35d3e; background: #b35d3e8c; }
+.reader .kernels-note { margin-top: 7px; font-size: 15px; font-style: italic; line-height: 1.35; text-align: center; text-wrap: balance; color: var(--muted); }
+@media (max-width: 640px) { .reader .kernels { min-height: 493px; } }

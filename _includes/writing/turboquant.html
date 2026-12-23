@@ -6,12 +6,12 @@
   <div class="study">
   <div class="study-part">
     <div class="study-label">Before conditioning</div>
-    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/4b1376105c024d3a11.jpeg"><span class="plate-art" data-ink="night" style="--canvas: 1480; --x: 52; --y: 172; --w: 618; --h: 445"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/4b1376105c024d3a11.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/4b1376105c024d3a11.jpeg"><span class="plate-art" data-ink="night" style="--canvas: 1480; --x: 78; --y: 190; --w: 540; --h: 417"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/4b1376105c024d3a11.webp"/></span></a>
     <div class="study-note">Vectors hug the axes.</div>
   </div>
   <div class="study-part">
     <div class="study-label">After conditioning</div>
-    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/4b1376105c024d3a11.jpeg"><span class="plate-art" data-ink="dusk" style="--canvas: 1480; --x: 814; --y: 184; --w: 614; --h: 441"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/4b1376105c024d3a11.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/4b1376105c024d3a11.jpeg"><span class="plate-art" data-ink="dusk" style="--canvas: 1480; --x: 872; --y: 194; --w: 540; --h: 417"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/4b1376105c024d3a11.webp"/></span></a>
     <div class="study-note">Vectors cluster toward the diagonal.</div>
   </div>
   </div>
@@ -36,7 +36,7 @@
 <figure>
 <div class="plate">
   <div class="plate-title">Attention is all you need</div>
-  <a aria-label="Open figure 3 at full resolution · Attention KV cache" class="enlarge" href="/assets/writing/4b6adc72f36127992a.png"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 215; --y: 246; --w: 1065; --h: 599"><img alt="Attention KV cache" decoding="async" height="1008" loading="lazy" src="/assets/writing/4b6adc72f36127992a.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 3 at full resolution · Attention KV cache" class="enlarge" data-fine href="/assets/writing/4b6adc72f36127992a.png"><span class="plate-art" data-ink="faint" style="--canvas: 1480; --x: 215; --y: 246; --w: 1065; --h: 599"><img alt="Attention KV cache" decoding="async" height="1008" loading="lazy" src="/assets/writing/4b6adc72f36127992a.webp" width="1600"/></span></a>
   <ul class="plate-key">
     <li data-key="rose"><em>KV Cache</em></li>
   </ul>
@@ -46,12 +46,12 @@
 <figure>
 <div class="plate">
   <div class="plate-title">KV Cache and Memory Requirement</div>
-  <a aria-label="Open figure 4 at full resolution · kv cache and memory requirement" class="enlarge" href="/assets/writing/1fa5904aa49e04fa1c.png"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 54; --y: 155; --w: 1373; --h: 729"><img alt="kv cache and memory requirement" decoding="async" height="979" loading="lazy" src="/assets/writing/1fa5904aa49e04fa1c.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 4 at full resolution · kv cache and memory requirement" class="enlarge" data-fine href="/assets/writing/1fa5904aa49e04fa1c.png"><span class="plate-art" data-ink="faint" style="--canvas: 1480; --x: 54; --y: 155; --w: 1373; --h: 729"><img alt="kv cache and memory requirement" decoding="async" height="979" loading="lazy" src="/assets/writing/1fa5904aa49e04fa1c.webp" width="1600"/></span></a>
 </div>
 </figure><div>
 <h2 id="quantization-existing-solutions">Quantization: Existing solutions</h2></div>
 <p>Currently, the most aggressive quantization solution is NVFP4 two layer quantization. This was covered in previous posts, but, to give a brief overview, here's how it works:</p>
-<figure><a aria-label="Open figure 5 at full resolution · NVFP4 two layer quantization" class="enlarge" href="/assets/writing/caeef5155066e932ce.png"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 222; --y: 33; --w: 1034; --h: 866"><img alt="NVFP4 two layer quantization" decoding="async" height="1008" loading="lazy" src="/assets/writing/caeef5155066e932ce.webp" width="1600"/></span></a></figure>
+<figure><a aria-label="Open figure 5 at full resolution · NVFP4 two layer quantization" class="enlarge" data-fine href="/assets/writing/caeef5155066e932ce.png"><span class="plate-art" data-ink="vellum" style="clip-path: polygon(0 0,100% 0,100% 100%,.2% 100%,.2% 2.45%,0 2.45%); --canvas: 1480; --x: 219.6; --y: 30.6; --w: 1037; --h: 868"><img alt="NVFP4 two layer quantization" decoding="async" height="1008" loading="lazy" src="/assets/writing/caeef5155066e932ce.webp" width="1600"/></span></a></figure>
 <p>You scan through the entire matrix. You find the global maximum value in the matrix. You then find the maximum value for each block of 16 elements. This gives you a local and global granularity. You divide the number down by the local maximum, and you divide the scales by the global maximum. You then cast the numbers into the closest 4-bit bucket. You do this for both matrices (weights and activations). You multiply the two, making use of specialized cores, which internally will take your scaling factors, reconstruct them, and multiply the result of your matrix multiplication with the inverse of the scaling factors to yank them back into full-precision.</p><div>
 <h2 id="the-bucketing-problem">The bucketing problem</h2></div><div>
 <p>Every quantization method is, at its core, a mapping. You take a continuous number and assign it to the nearest bucket. With 4 bits you have 16 buckets. With 2 bits you have 4. The problem isn't the mapping itself: it's that you need to know where to place the buckets, and that requires measuring your data first.</p>
@@ -87,7 +87,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
     for ax, d in zip(axes, dims):
         x = torch.randn(n_samples, d)
         norms = torch.norm(x, dim=1).numpy()</pre></div></div>
-<figure><a aria-label="Open figure 7 at full resolution · fact1" class="enlarge" href="/assets/writing/2e143d9bfe1bef291d.png"><span class="plate-art" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 309; --y: 52; --w: 858; --h: 826"><img alt="fact1" decoding="async" height="1008" loading="lazy" src="/assets/writing/2e143d9bfe1bef291d.webp" width="1600"/></span></a></figure><div>
+<figure><a aria-label="Open figure 7 at full resolution · fact1" class="enlarge" data-fine href="/assets/writing/2e143d9bfe1bef291d.png"><span class="plate-art" data-ink="bell" style="clip-path: url(#frame-norms); --canvas: 1480; --x: 309; --y: 52; --w: 858; --h: 826"><img alt="fact1" decoding="async" height="1008" loading="lazy" src="/assets/writing/2e143d9bfe1bef291d.webp" width="1600"/></span></a></figure><div>
 <p>Distribution proof of fact 1</p><div><div></div>
 <pre>    tokenizer = AutoTokenizer.from_pretrained("gpt2")
     model = GPT2LMHeadModel.from_pretrained("gpt2")
@@ -111,7 +111,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
     y_all = y_all.squeeze(-1) </pre></div>
 <p>Proving the second fact, that for any vector x, if S is a random matrix with i.i.d. normal entries, the vector matrix product has a multivariate normal distribution, is just as simple. We pick one token, in this case head 0, layer 5, token 5. It has 64 dimensions. In this case, this token happens to have a norm of 9.85.</p>
 <p>We then draw 10k random matrices. We multiply each of these randomized matrices with the vector x. We then analyze the distributions of each dimension.</p></div>
-<figure><a aria-label="Open figure 8 at full resolution · fact2" class="enlarge" href="/assets/writing/777044961bc8d9c892.png"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-coordinates); --canvas: 1480; --x: 291; --y: 33; --w: 901; --h: 866"><img alt="fact2" decoding="async" height="1008" loading="lazy" src="/assets/writing/777044961bc8d9c892.webp" width="1600"/></span></a></figure><div>
+<figure><a aria-label="Open figure 8 at full resolution · fact2" class="enlarge" data-fine href="/assets/writing/777044961bc8d9c892.png"><span class="plate-art" data-ink="vellum" style="clip-path: url(#frame-coordinates); --canvas: 1480; --x: 291; --y: 33; --w: 901; --h: 866"><img alt="fact2" decoding="async" height="1008" loading="lazy" src="/assets/writing/777044961bc8d9c892.webp" width="1600"/></span></a></figure><div>
 <p>This proves to us that, after random preconditioning, vectors behave like Gaussians. Every feature of the vector, sampled across all the products, follow the distribution of a normal random variable.</p>
 <p>Satisfied with the above and having seen it work, we can begin to develop some intuition for it.</p>
 <p>So we've established two things. First, multiplying any vector by a random matrix produces Gaussian output. Second, the length of a Gaussian vector concentrates tightly around √d. But what does pre-conditioning actually do?</p>
@@ -123,12 +123,12 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
   <div class="study">
   <div class="study-part">
     <div class="study-label">Before conditioning</div>
-    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/39f4dd79799537af63.jpeg"><span class="plate-art" data-ink="night" style="--canvas: 1480; --x: 159; --y: 136; --w: 351; --h: 290"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/39f4dd79799537af63.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Vectors scattered around the axes" href="/assets/writing/39f4dd79799537af63.jpeg"><span class="plate-art" data-ink="night" style="clip-path: polygon(0 0,93% 0,93% 12%,100% 12%,100% 94%,72% 94%,72% 100%,26% 100%,26% 92%,0 92%); --canvas: 1480; --x: 168; --y: 136; --w: 318; --h: 317"><img alt="Vectors scattered around the axes" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/39f4dd79799537af63.webp"/></span></a>
     <div class="study-note">Vectors hug the axes.</div>
   </div>
   <div class="study-part">
     <div class="study-label">After conditioning</div>
-    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/39f4dd79799537af63.jpeg"><span class="plate-art" data-ink="dusk" style="clip-path: polygon(0 0,100% 0,100% 100%,7% 100%,7% 54%,0 54%); --canvas: 1480; --x: 988; --y: 190; --w: 354; --h: 332"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/39f4dd79799537af63.webp"/></span></a>
+    <a class="enlarge" aria-label="Enlarge Vectors clustered around the diagonal" href="/assets/writing/39f4dd79799537af63.jpeg"><span class="plate-art" data-ink="ember" style="clip-path: polygon(0 0,100% 0,100% 100%,9% 100%,9% 60%,0 60%); --canvas: 1480; --x: 988; --y: 201; --w: 318; --h: 317"><img alt="Vectors clustered around the diagonal" decoding="async" loading="lazy" width="1600" height="727" src="/assets/writing/39f4dd79799537af63.webp"/></span></a>
     <div class="study-note">Vectors cluster toward the diagonal.</div>
   </div>
   </div>
@@ -145,8 +145,8 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <figure>
 <div class="plate">
   <div class="plate-title">PolarQuant</div>
-  <a aria-label="Open figure 10 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/4e1d4ea29a02f25ada.jpeg"><span class="plate-art" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="635" loading="lazy" src="/assets/writing/4e1d4ea29a02f25ada.webp" width="1600"/></span></a>
-  <ul class="plate-key source-key">
+  <a aria-label="Open figure 10 at full resolution · Polar quantization bubbling up" class="enlarge" href="/assets/writing/4e1d4ea29a02f25ada.jpeg"><span class="plate-art" data-ink="polar" style="--canvas: 1480; --x: 520; --y: 48; --w: 894; --h: 473"><img alt="Polar quantization bubbling up" decoding="async" height="635" loading="lazy" src="/assets/writing/4e1d4ea29a02f25ada.webp" width="1600"/></span></a>
+  <ul class="plate-key tree-key">
     <li data-key="rose"><em>Cartesian → Polar</em> · transform (x, y) pairs into (r, θ)</li>
     <li data-key="ochre"><em>Recursive Pairing</em> · gather radii and repeat transform</li>
     <li data-key="blue"><em>Final Output</em> · 1 radius + angle vectors</li>
@@ -166,7 +166,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <figure>
 <div class="plate long-key">
   <div class="plate-title">Fact 1</div>
-  <a aria-label="Open figure 11 at full resolution · Distributions visualized in Desmos" class="enlarge" href="/assets/writing/7a2b4a977ac199b697.jpeg"><span class="plate-art" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="804" loading="lazy" src="/assets/writing/7a2b4a977ac199b697.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 11 at full resolution · Distributions visualized in Desmos" class="enlarge" data-diagram="source" href="/assets/writing/7a2b4a977ac199b697.jpeg"><span class="plate-art" style="--canvas: 1480; --x: 534; --y: 85; --w: 882; --h: 536"><img alt="Distributions visualized in Desmos" decoding="async" height="804" loading="lazy" src="/assets/writing/7a2b4a977ac199b697.webp" width="1600"/></span></a>
   <ul class="plate-key">
     <li data-key="rose"><em>Distributions</em> · <span>d=16, centers at 3.87 = √15</span> <span>d=9, centers at 2.82 = √8</span> <span>d=4, centers at 1.73 = √3</span></li>
     <li data-key="plain">At d=4 (the broad curve), one sample might be 1.2, the other might be 2.8. Ratio = 0.43. arctan(0.43) = 23°. Far from 45°.</li>
@@ -176,7 +176,7 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 </figure><div>
 <p>At level 3, each radius summarizes 4. At level 4, each radius summarizes 8. And Fact 1 told us: the longer the sub-vector, the more tightly its norm concentrates around its expected value. A 2D norm can still vary a lot. An 8D norm barely varies at all. So when you divide two 8D norms, the ratio is extremely close to 1, and arctan is extremely close to 45°.</p>
 <p>Level 3 pairs radii that are norms of 4D sub-vectors (d=4 curve, narrower, angles tighter). Level 4 pairs radii of 8D sub-vectors (d=8, even tighter).</p>
-<p>Level 7 is a 128D vector, you're pairing norms of 64D sub-vectors. Basically constant at 45 degrees. Can be quantized with one bit / basically needs one bucket as they all map to same value.</p>
+<p>Level 7 is a 128D vector, you're pairing norms of 64D sub-vectors. Basically constant at 45 degrees. Can be quantized with one bit / basically needs one bucket as they all map to same value.</p>{% endraw %}{% include angles.html %}{% raw %}
 <p>This is what Lemma 2 captures. The distribution at level ℓ is:</p>
 <p>The joint distribution of a Gaussian vector's polar angles factors into independent per-level distributions where level 1 is uniform, and levels 2+ follow sin^(2^(ℓ-1)-1) which peaks harder at π/4 with each level.</p>
 <p>And here's the scary math that says this:</p><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><mrow><mi>R</mi><mo>,</mo><msub><mi>Ψ</mi><mi>d</mi></msub></mrow></msub><mo>(</mo><mi>r</mi><mo>,</mo><msub><mi>ψ</mi><mi>d</mi></msub><mo>(</mo><mi>x</mi><mo>)</mo><mo>)</mo><mo>=</mo><msub><mi>f</mi><mi>R</mi></msub><mo>(</mo><mi>r</mi><mo>)</mo><mo>⋅</mo><munderover><mo>∏</mo><mrow><mi>ℓ</mi><mo>=</mo><mn>1</mn></mrow><mrow><msub><mrow><mi>log</mi><mo>⁡</mo></mrow><mn>2</mn></msub><mi>d</mi></mrow></munderover><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup></msub><mtext> ⁣</mtext><mrow><mo>(</mo><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup><mo>)</mo></mrow></mrow><annotation encoding="application/x-tex">f_{R, \Psi_d}(r, \psi_d(x)) = f_R(r) \cdot \prod_{\ell=1}^{\log_2 d} f_{\psi^{(\ell)}}\!\left(\psi^{(\ell)}\right)</annotation></semantics></math></span></div><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mn>1</mn><mo>)</mo></mrow></msup></msub><mo>:</mo><mo>[</mo><mn>0</mn><mo>,</mo><mn>2</mn><mi>π</mi><msup><mo>)</mo><mrow><mi>d</mi><mi>/</mi><mn>2</mn></mrow></msup><mo>→</mo><mo>(</mo><mn>2</mn><mi>π</mi><msup><mo>)</mo><mrow><mo>−</mo><mi>d</mi><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">f_{\psi^{(1)}}: [0, 2\pi)^{d/2} \to (2\pi)^{-d/2}</annotation></semantics></math></span></div><div><span class="katex-display"><math display="block"><semantics><mrow><msub><mi>f</mi><msup><mi>ψ</mi><mrow><mo>(</mo><mi>ℓ</mi><mo>)</mo></mrow></msup></msub><mo>(</mo><mi>ψ</mi><mo>)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mrow><mi>d</mi><mi>/</mi><msup><mn>2</mn><mi>ℓ</mi></msup></mrow></munderover><mfrac><mrow><mi>Γ</mi><mo>(</mo><msup><mn>2</mn><mi>ℓ</mi></msup><mo>−</mo><mn>1</mn><mo>)</mo></mrow><mrow><msup><mn>2</mn><mrow><msup><mn>2</mn><mrow><mi>ℓ</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>2</mn></mrow></msup><mo>⋅</mo><mi>Γ</mi><mo>(</mo><msup><mn>2</mn><mi>ℓ</mi></msup><mo>−</mo><mn>2</mn><msup><mo>)</mo><mn>2</mn></msup></mrow></mfrac><msup><mrow><mi>sin</mi><mo>⁡</mo></mrow><mrow><mo>(</mo><msup><mn>2</mn><mrow><mi>ℓ</mi><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mn>1</mn><mo>)</mo></mrow></msup><mo>(</mo><mn>2</mn><msub><mi>ψ</mi><mi>i</mi></msub><mo>)</mo></mrow><annotation encoding="application/x-tex">f_{\psi^{(\ell)}}(\psi) = \prod_{i=1}^{d/2^\ell} \frac{\Gamma(2^{\ell}-1)}{2^{2^{\ell-1}-2} \cdot \Gamma(2^\ell - 2)^2} \sin^{(2^{\ell-1}-1)}(2\psi_i)</annotation></semantics></math></span></div></div><div>
@@ -188,11 +188,11 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
   <div class="study">
   <div class="study-part">
     <div class="study-label">Paper</div>
-    <a class="enlarge" aria-label="Enlarge Preconditioning algorithm" href="/assets/writing/331a8d103dbbf51e26.jpeg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 57; --y: 219; --w: 673; --h: 234"><img alt="Preconditioning algorithm" decoding="async" loading="lazy" width="1600" height="605" src="/assets/writing/331a8d103dbbf51e26.webp"/></span></a>
+    <a class="enlarge" data-fine aria-label="Enlarge Preconditioning algorithm" href="/assets/writing/331a8d103dbbf51e26.jpeg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 57; --y: 219; --w: 673; --h: 234"><img alt="Preconditioning algorithm" decoding="async" loading="lazy" width="1600" height="605" src="/assets/writing/331a8d103dbbf51e26.webp"/></span></a>
   </div>
   <div class="study-part">
     <div class="study-label">Implementation</div>
-    <a class="enlarge" aria-label="Enlarge Preconditioning code" href="/assets/writing/331a8d103dbbf51e26.jpeg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 783; --y: 228; --w: 648; --h: 286"><img alt="Preconditioning code" decoding="async" loading="lazy" width="1600" height="605" src="/assets/writing/331a8d103dbbf51e26.webp"/></span></a>
+    <a class="enlarge" data-fine aria-label="Enlarge Preconditioning code" href="/assets/writing/331a8d103dbbf51e26.jpeg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 783; --y: 228; --w: 648; --h: 286"><img alt="Preconditioning code" decoding="async" loading="lazy" width="1600" height="605" src="/assets/writing/331a8d103dbbf51e26.webp"/></span></a>
   </div>
   </div>
 </div>
@@ -264,12 +264,12 @@ f_R(r) = \frac{2}{2^{d/2} \cdot \Gamma(d/2)} r^{d-1} \exp\left(-r^2/2\right)
 <p>We draw boundaries at midpoints between adjacent centroids (with the absolute low being 0, and the absolute high being 2π for level 0, or π/2 for subsequent levels, as discussed earlier).</p>
 <p>We then recompute each centroid as the probability-weighted average of all points in its bin (so centroids get pulled toward the peak, not the geometric center), repeat until nothing moves. Out come 4 perfectly centered centroids. </p>
 <p>Here's a visual:</p></div>
-<figure><a aria-label="Open figure 13 at full resolution · My artwork" class="enlarge" data-ink="sketch" data-size="wide" href="/assets/writing/441686442bb43aa747.jpeg"><img alt="My artwork" decoding="async" height="485" loading="lazy" src="/assets/writing/441686442bb43aa747.webp" width="1600"/></a></figure>
+<figure><a aria-label="Open figure 13 at full resolution · My artwork" class="enlarge" data-fine data-ink="sketch" data-size="wide" href="/assets/writing/441686442bb43aa747.jpeg"><img alt="My artwork" decoding="async" height="485" loading="lazy" src="/assets/writing/441686442bb43aa747.webp" width="1600"/></a></figure>
 <p>Just kidding. I would never. Here you go:</p>
 <figure>
 <div class="plate">
   <div class="plate-title">KL Divergence — Distribution Levels<small>Normalized density distributions across quantization levels</small></div>
-  <a aria-label="Open figure 14 at full resolution · Claude's translation of my artwork" class="enlarge" href="/assets/writing/1dab7023a1342da498.jpeg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 112; --w: 1436; --h: 434"><img alt="Claude's translation of my artwork" decoding="async" height="630" loading="lazy" src="/assets/writing/1dab7023a1342da498.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 14 at full resolution · Claude's translation of my artwork" class="enlarge" data-fine href="/assets/writing/1dab7023a1342da498.jpeg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 112; --w: 1436; --h: 434"><img alt="Claude's translation of my artwork" decoding="async" height="630" loading="lazy" src="/assets/writing/1dab7023a1342da498.webp" width="1600"/></span></a>
 </div>
 </figure><div>
 <p>We KNOW all our angles (at this level) are going to be quantized to one of these 4 centroids. We're certain of this. So, we precompute cos and sin of each centroid. And that, is the codebook. A 4-entry lookup table.</p><div>python<div></div>
@@ -281,11 +281,11 @@ sin_table = torch.sin(centroids)</pre></div>
   <div class="study">
   <div class="study-part">
     <div class="study-label">Paper</div>
-    <a class="enlarge" aria-label="Enlarge Quantization algorithm" href="/assets/writing/5bfe24a0d401b5edc7.jpeg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 43; --y: 173; --w: 689; --h: 188"><img alt="Quantization algorithm" decoding="async" loading="lazy" width="1600" height="628" src="/assets/writing/5bfe24a0d401b5edc7.webp"/></span></a>
+    <a class="enlarge" data-fine aria-label="Enlarge Quantization algorithm" href="/assets/writing/5bfe24a0d401b5edc7.jpeg"><span class="plate-art" data-ink="plot" style="--canvas: 1480; --x: 43; --y: 173; --w: 689; --h: 188"><img alt="Quantization algorithm" decoding="async" loading="lazy" width="1600" height="628" src="/assets/writing/5bfe24a0d401b5edc7.webp"/></span></a>
   </div>
   <div class="study-part">
     <div class="study-label">Implementation</div>
-    <a class="enlarge" aria-label="Enlarge Quantization code" href="/assets/writing/5bfe24a0d401b5edc7.jpeg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 781; --y: 177; --w: 656; --h: 367"><img alt="Quantization code" decoding="async" loading="lazy" width="1600" height="628" src="/assets/writing/5bfe24a0d401b5edc7.webp"/></span></a>
+    <a class="enlarge" data-fine aria-label="Enlarge Quantization code" href="/assets/writing/5bfe24a0d401b5edc7.jpeg"><span class="plate-art" data-ink="terminal" style="--canvas: 1480; --x: 781; --y: 177; --w: 656; --h: 367"><img alt="Quantization code" decoding="async" loading="lazy" width="1600" height="628" src="/assets/writing/5bfe24a0d401b5edc7.webp"/></span></a>
   </div>
   </div>
 </div>
@@ -294,7 +294,7 @@ sin_table = torch.sin(centroids)</pre></div>
 <figure>
 <div class="plate">
   <div class="plate-title">KL Divergence — Distribution Levels<small>Normalized density distributions across quantization levels</small></div>
-  <a aria-label="Open figure 16 at full resolution · Distribution Visualized" class="enlarge" href="/assets/writing/691ab97e0b2a29ce4f.jpeg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 105; --w: 1440; --h: 423"><img alt="Distribution Visualized" decoding="async" height="593" loading="lazy" src="/assets/writing/691ab97e0b2a29ce4f.webp" width="1600"/></span></a>
+  <a aria-label="Open figure 16 at full resolution · Distribution Visualized" class="enlarge" data-fine href="/assets/writing/691ab97e0b2a29ce4f.jpeg"><span class="plate-art" data-ink="vellum" style="--canvas: 1480; --x: 20; --y: 105; --w: 1440; --h: 423"><img alt="Distribution Visualized" decoding="async" height="593" loading="lazy" src="/assets/writing/691ab97e0b2a29ce4f.webp" width="1600"/></span></a>
 </div>
 </figure>
 <p>This is why PolarQuant can design codebooks without seeing any data. After preconditioning, the angles only depend on the distribution of S·x, which is Gaussian regardless of what the original embeddings looked like. The relative error and dot product preservation is also perfect.</p>

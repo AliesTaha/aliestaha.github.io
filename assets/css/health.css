@@ -151,7 +151,10 @@
     background: var(--paper);
     z-index: 4;
     scroll-margin-top: 52px;
+    /* Let go with the last row, so the switch never rides over the city. */
+    margin-bottom: 130px;
   }
+  .body-toolbar ~ .body-views { margin-top: -122px; }
   .body-views > section { scroll-margin-top: 125px; }
   /* Both pinned rows must clear keyboard focus when tabbing back up. */
   .writing .body-views :focus-visible { scroll-margin-block: 145px 85px; }
@@ -225,12 +228,12 @@
   position: absolute;
   pointer-events: none;
   inset: 0;
-  background: url("../images/ink/bay-bridge.webp") center 52% / 76% auto no-repeat;
+  background: url("../images/ink/bay-bridge.webp?v={{ site.asset_version }}") center 52% / 76% auto no-repeat;
   opacity: .29;
   mask-image: linear-gradient(to right, transparent 4%, #0003 19%, black 35% 65%, #0003 81%, transparent 96%);
 }
 @media (max-width: 640px) {
-  .health-body-map::before { background-image: url("../images/mobile/ink/bay-bridge.webp"); }
+  .health-body-map::before { background-image: url("../images/mobile/ink/bay-bridge.webp?v={{ site.asset_version }}"); }
 }
 
 .health-figure {
@@ -428,4 +431,19 @@
   .body-toolbar { padding-top: 4px; }
   .body-views { margin-top: 5px; }
   .health-card-chart { height: 35px; }
+}
+
+/* The other sections run wider on a large window and end where their list
+   does. Body keeps the measure its calendar, windows and figure were drawn
+   for, and fills the first screen down to where the page foot would sit. */
+@media (min-width: 800px) {
+  .writing > .health-page { min-height: 607px; }
+}
+@media (min-width: 940px) {
+  .portfolio main:has(> .writing > .health-page:not([hidden])) {
+    min-height: calc(100svh - 37px - 2 * clamp(3px, 2svh - 12px, 12px) - clamp(5px, 4svh - 26px, 20px));
+  }
+}
+@media (min-width: 1240px) {
+  .writing > .health-page { width: 100%; max-width: 824px; margin-inline: auto; }
 }

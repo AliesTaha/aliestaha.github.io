@@ -1,0 +1,20 @@
+# What each link preview in assets/og/ shows, for its alt text. A page whose slug is
+# missing here falls back to assets/og.png. Render with scripts/link_previews.py.
+22580-from-gpt2-to-kimi3-explained: a spreading oak with an acorn at its roots
+22580-x: a spreading oak with an acorn at its roots
+elements-a-reflection: a crescent moon over a calm sea
+fastest-video-kernel-in-the-world: a film reel with a galloping horse leaping off the end of the film
+four-bits: an abacus with four rows of beads and a magnifying glass
+how-to-find-your-purpose: a small sailing boat on open water
+inside-glm-5-4-largest-looping-model: a snake in a ring, swallowing its own tail
+matrix-multiplication-on-blackwell-part-1: two spools of thread and a needle weaving a small square of cloth
+matrix-multiplication-on-blackwell-part-2: a loom driven by punched cards
+matrix-multiplication-on-blackwell-part-3: a belt-driven steam engine with flywheels and a pressure gauge
+matrix-multiplication-on-blackwell-part-4: a steam locomotive
+nibbling-report: a mouse nibbling cheese on a mousetrap
+on-purpose: a path winding up a hill to a tower
+optimizing-flux-2-on-b200: a wooden bellows camera
+quantization-aware-distillation-for-qwen-2512: a distillation apparatus with a flask over a burner
+turboquant: an armillary sphere
+turboquant-x: an armillary sphere
+waterloo-intern-head-of-infra: a young driver in a vintage racing car with a chequered flag

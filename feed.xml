@@ -3,11 +3,12 @@ layout: null
 permalink: /feed.xml
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
     <title>{{ site.title | xml_escape }}</title>
     <description>{{ site.description | xml_escape }}</description>
     <link>{{ site.url }}</link>
+    <atom:link href="{{ '/feed.xml' | absolute_url }}" rel="self" type="application/rss+xml" />
     <language>{{ site.lang }}</language>
     {% assign blogs = site.pages | where_exp: "entry", "entry.path contains 'blogs/'" | sort: 'date' | reverse %}
     {% for post in blogs limit: 20 %}
@@ -22,6 +23,7 @@ permalink: /feed.xml
         <link>{{ post_link }}</link>
         <guid isPermaLink="true">{{ post_link }}</guid>
         <pubDate>{{ post.date | date_to_rfc822 }}</pubDate>
+        {% assign slug = post.url | split: '/' | last %}{% if site.data.previews[slug] %}<media:content url="{{ '/assets/og/' | append: slug | append: '.png' | absolute_url }}" medium="image" type="image/png" width="1200" height="630" />{% endif %}
       </item>
     {% endfor %}
   </channel>

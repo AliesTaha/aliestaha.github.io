@@ -1,0 +1,13 @@
+---
+layout: null
+permalink: /search.json
+---
+{%- comment -%} Every post as plain text for assets/js/search.js, one block after another: ␞ starts a block, ␟ a heading. It is built with the site, so a new post is found at once. {%- endcomment -%}
+{%- assign posts = site.pages | where_exp: 'post', "post.path contains 'blogs/'" | sort: 'date' | reverse -%}
+[
+{%- for post in posts -%}
+{%- capture text -%}{%- if post.manuscript -%}{%- include {{ post.manuscript }} -%}{%- else -%}{{ post.content | markdownify }}{%- endif -%}{%- endcapture -%}
+{%- assign text = text | replace: '<h2 id="', '␞␟' | replace: '<h3 id="', '␞␟' | replace: '<h4 id="', '␞␟' | replace: '<p', '␞<p' | replace: '<li', '␞<li' | replace: '<pre', '␞<pre' | replace: '<tr', '␞<tr' | replace: '<figcaption', '␞<figcaption' | replace: '<br', ' <br' | replace: '</td>', ' ' | replace: '</th>', ' ' | replace: '</h', '␞</h' | replace: '</p>', '␞' | replace: '</li>', '␞' | replace: '</pre>', '␞' | replace: '</figcaption>', '␞' | replace: '<annotation', '<script' | replace: '</annotation>', '</script>' | strip_html | normalize_whitespace -%}
+{"url":{{ post.url | relative_url | jsonify }},"title":{{ post.title | jsonify }},"kind":"{% if post.category == 'personal' %}soul{% else %}mind{% endif %}","date":"{{ post.date | date: '%b %-d, %Y' }}","text":{{ text | jsonify }}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]

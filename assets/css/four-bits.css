@@ -13,7 +13,6 @@
   white-space:nowrap;
   scroll-margin-block:calc(var(--pin) + var(--running,62px)) 16px;
 }
-[data-tone=night] .reader .blockwise { --copper:var(--gold); }
 .reader .blockwise summary {
   font-size:18px;
   color:var(--copper);
