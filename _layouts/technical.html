@@ -37,7 +37,7 @@ layout: default
     </header>
     <details class="chapters" hidden><summary>Contents</summary><ol></ol></details>
     {% capture article %}{% if page.manuscript %}{% include {{ page.manuscript }} %}{% else %}{{ content }}{% endif %}{% endcapture %}
-    {% if page.attention_tree or page.part or page.permalink == '/writing/nibbling-report/' or page.permalink == '/writing/four-bits/' or page.permalink == '/writing/turboquant/' or page.permalink == '/writing/inside-glm-5-4-largest-looping-model/' or page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}
+    {% if page.attention_tree or page.part or page.permalink == '/writing/four-bits/' or page.permalink == '/writing/turboquant/' or page.permalink == '/writing/inside-glm-5-4-largest-looping-model/' or page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}
       {% if page.attention_tree %}{% assign art = 'attention' %}{% elsif page.part %}{% assign art = 'anatomy' %}{% elsif page.permalink == '/writing/four-bits/' %}{% assign art = 'four-bits' %}{% elsif page.permalink == '/writing/turboquant/' %}{% assign art = 'codebook' %}{% elsif page.permalink == '/writing/inside-glm-5-4-largest-looping-model/' %}{% assign art = 'loops' %}{% elsif page.permalink == '/writing/fastest-video-kernel-in-the-world/' %}{% assign art = 'kernels' %}{% else %}{% assign art = 'benchmark' %}{% endif %}
       <link rel="stylesheet" href="{{ '/assets/css/' | relative_url }}{{ art }}.css?v={{ site.asset_version }}" data-plate {% unless page.part == 4 %}data-art="{{ '/assets/js/' | relative_url }}{{ art }}.js?v={{ site.asset_version }}"{% endunless %}>
     {% endif %}

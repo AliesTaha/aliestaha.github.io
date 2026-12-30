@@ -9,6 +9,6 @@ source_url: https://labs.baseten.co/articles/nibbling-open-source-post-training
 source_name: Base Labs
 views: 200K views
 byline: Harry Partridge, Charles O'Neill, Paras Stefanopoulos, Yuhang Yang, Ali Taha
-minutes: 33
+minutes: 1
 manuscript: writing/nibbling-report.html
 ---

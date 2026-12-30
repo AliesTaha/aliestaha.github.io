@@ -135,27 +135,6 @@
     [0, "section-9", "Applying to Shapes in Production"],
     [0, "section-10", "Summary"]
   ],
-  "nibbling-report": [
-    [0, "introduction-1", "1 Introduction"],
-    [1, "making-open-source-models-more-efficient-9", "Making open-source models more efficient"],
-    [0, "data-2", "2 Data"],
-    [1, "environment-creation-10", "Environment creation"],
-    [1, "environment-auditing-11", "Environment auditing"],
-    [0, "infrastructure-for-large-scale-rl-3", "3 Infrastructure for large-scale RL"],
-    [1, "setting-up-the-fft-trainer-for-long-context-12", "Setting up the FFT Trainer for long context"],
-    [1, "generating-long-context-rollouts-at-scale-13", "Generating long context rollouts at scale"],
-    [0, "training-4", "4 Training"],
-    [1, "algorithm-14", "Algorithm"],
-    [1, "three-domains-15", "Three domains"],
-    [1, "mopd-16", "MOPD"],
-    [0, "results-5", "5 Results"],
-    [1, "held-out-environments-17", "Held-out environments"],
-    [1, "out-of-distribution-benchmarks-18", "Out-of-distribution benchmarks"],
-    [0, "conclusion-6", "6 Conclusion"],
-    [0, "references-7", "7 References"],
-    [0, "appendix-8", "8 Appendix"],
-    [1, "infrastructure-19", "Infrastructure"]
-  ],
   "optimizing-flux-2-on-b200": [
     [0, "section-2", "The Flux Model"],
     [0, "section-3", "How does FLUX.2 [dev] run inference?"],
